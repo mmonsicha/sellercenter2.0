@@ -103,14 +103,23 @@
 
 	let unsubscribe: () => void = () => {};
 	let unsubscribeTheme: () => void = () => {};
+	// DEMO ONLY (for PO review): light mode and its toggle exist only in the mock/demo build
+	// (VITE_MOCK_API — the Vercel preview). Production and staging stay dark, no button.
 	// ?theme=light|dark on the URL wins and is remembered; otherwise the saved choice (dark).
+	const THEME_DEMO = !!import.meta.env.VITE_MOCK_API;
 	let theme: DisplayTheme = 'dark';
+	function toggleTheme() {
+		theme = theme === 'dark' ? 'light' : 'dark';
+		setDisplayTheme(theme);
+	}
 	onMount(() => {
 		document.title = 'จอลูกค้า';
-		const fromUrl = parseDisplayTheme(new URLSearchParams(location.search).get('theme'));
-		if (fromUrl) setDisplayTheme(fromUrl);
-		theme = fromUrl ?? getDisplayTheme();
-		unsubscribeTheme = onDisplayThemeChange((next) => (theme = next));
+		if (THEME_DEMO) {
+			const fromUrl = parseDisplayTheme(new URLSearchParams(location.search).get('theme'));
+			if (fromUrl) setDisplayTheme(fromUrl);
+			theme = fromUrl ?? getDisplayTheme();
+			unsubscribeTheme = onDisplayThemeChange((next) => (theme = next));
+		}
 		unsubscribe = subscribeToPos({ onState, onPosSeen: () => (posSeen = true) });
 	});
 	onDestroy(() => {
@@ -232,6 +241,23 @@
 				</p>
 			{/if}
 		</section>
+	{/if}
+
+	{#if THEME_DEMO}
+		<button
+			type="button"
+			class="theme-toggle"
+			data-testid="customer-display.theme-toggle"
+			title={t(
+				theme === 'dark' ? 'payment.v3.display.theme.to_light' : 'payment.v3.display.theme.to_dark'
+			)}
+			aria-label={t(
+				theme === 'dark' ? 'payment.v3.display.theme.to_light' : 'payment.v3.display.theme.to_dark'
+			)}
+			on:click={toggleTheme}
+		>
+			<ssk-icon name={theme === 'dark' ? 'outline-sun' : 'outline-moon'} size="md"></ssk-icon>
+		</button>
 	{/if}
 
 	{#if !posSeen}
@@ -456,6 +482,27 @@
 		margin: 0;
 		font-size: clamp(2rem, 5vmin, 4rem);
 		color: var(--cd-soft);
+	}
+
+	/* DEMO ONLY — see THEME_DEMO. Quiet corner button; the display itself hides the cursor. */
+	.theme-toggle {
+		position: absolute;
+		top: 1rem;
+		right: 1rem;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		width: 2.75rem;
+		height: 2.75rem;
+		border: 1px solid var(--cd-rule-strong);
+		border-radius: 50%;
+		background: transparent;
+		color: var(--cd-muted);
+		cursor: pointer;
+		opacity: 0.6;
+	}
+	.theme-toggle:hover {
+		opacity: 1;
 	}
 
 	.hint {

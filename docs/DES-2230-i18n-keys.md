@@ -80,8 +80,8 @@ Demo-only: BroadcastChannel between two windows of the same browser, opt-in via 
 | Key | Thai | English |
 |---|---|---|
 | `payment.v3.display.open` | เปิดจอลูกค้า | Open customer display |
-| `payment.v3.display.theme.to_light` | จอลูกค้า: โหมดมืด (กดเพื่อเปลี่ยนเป็นโหมดสว่าง) | Customer display: dark (switch to light) |
-| `payment.v3.display.theme.to_dark` | จอลูกค้า: โหมดสว่าง (กดเพื่อเปลี่ยนเป็นโหมดมืด) | Customer display: light (switch to dark) |
+| `payment.v3.display.theme.to_light` | เปลี่ยนเป็นโหมดสว่าง (demo เท่านั้น) | Switch to light mode (demo only) |
+| `payment.v3.display.theme.to_dark` | เปลี่ยนเป็นโหมดมืด (demo เท่านั้น) | Switch to dark mode (demo only) |
 | `payment.v3.qr.target.customer_display_ready` | จอลูกค้า | Customer display |
 | `payment.v3.qr.display.showing` | กำลังแสดง QR บนจอลูกค้า | Showing QR on the customer display |
 | `payment.v3.qr.display.cancel` | ยกเลิกการแสดง | Stop showing |

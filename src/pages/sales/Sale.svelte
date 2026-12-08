@@ -43,7 +43,6 @@
 	import { openCustomerDisplay } from '$lib/customer-display/channel';
 	import { startCartSync } from '$lib/customer-display/pos-sync';
 	import { payV3Fallback } from '$lib/payment-v3-text';
-	import { getDisplayTheme, setDisplayTheme, type DisplayTheme } from '$lib/customer-display/theme';
 	import { getContext, onDestroy, onMount } from 'svelte';
 	import { useLocation } from 'svelte-routing';
 	import { getCustomerById, updateCustomerWithAccess } from '../../service/customer-book-v2-rest';
@@ -350,12 +349,6 @@
 
 	// Customer display (DES-2230 L2, demo): mirror the cart to the second screen.
 	const customerDisplayEnabled = isPaymentV3Enabled();
-	// Customer display light/dark — saved in this browser; an open display switches live.
-	let displayTheme: DisplayTheme = getDisplayTheme();
-	function toggleDisplayTheme() {
-		displayTheme = displayTheme === 'dark' ? 'light' : 'dark';
-		setDisplayTheme(displayTheme);
-	}
 	onMount(() => (customerDisplayEnabled ? startCartSync() : undefined));
 
 	onDestroy(() => {
@@ -465,27 +458,6 @@
 									on:click={openCustomerDisplay}
 								>
 									{payV3Fallback('payment.v3.display.open')}
-								</button>
-								<button
-									type="button"
-									class="open-display display-theme"
-									data-testid="sales.customer-display-theme"
-									title={payV3Fallback(
-										displayTheme === 'dark'
-											? 'payment.v3.display.theme.to_light'
-											: 'payment.v3.display.theme.to_dark'
-									)}
-									aria-label={payV3Fallback(
-										displayTheme === 'dark'
-											? 'payment.v3.display.theme.to_light'
-											: 'payment.v3.display.theme.to_dark'
-									)}
-									on:click={toggleDisplayTheme}
-								>
-									<ssk-icon
-										name={displayTheme === 'dark' ? 'outline-moon' : 'outline-sun'}
-										size="sm"
-									></ssk-icon>
 								</button>
 							{/if}
 							<div class="grid-density" role="group" aria-label="จำนวนสินค้าต่อแถว">
@@ -657,14 +629,6 @@
 
 	.open-display:hover {
 		background: var(--ssk-colors-gray-50);
-	}
-
-	.display-theme {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		width: 40px;
-		padding: 0;
 	}
 
 	.grid-density {

@@ -1,10 +1,10 @@
 /**
- * Customer display colour theme. Dark is the original look and stays the default.
+ * Customer display colour theme — DEMO ONLY for PO review (the display uses it only in the
+ * mock/demo build). Dark is the original look and stays the default.
  *
- * The POS and the display run in the same browser (they talk over BroadcastChannel), so
- * the choice lives in localStorage: the POS toggle writes it and an open display follows
- * live through the `storage` event. `?theme=light|dark` on the display URL sets it too,
- * for a display set up on its own.
+ * The choice lives in localStorage: the toggle on the display writes it, and another open
+ * display window follows live through the `storage` event. `?theme=light|dark` on the
+ * display URL sets it too.
  */
 export type DisplayTheme = 'dark' | 'light';
 
