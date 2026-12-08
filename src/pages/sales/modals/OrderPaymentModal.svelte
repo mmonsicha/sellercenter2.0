@@ -206,6 +206,9 @@
 	// Online order paying by PromptPay QR (DES-2230 wireframe 7.3): share-with-customer view,
 	// "close, pay later" footer — no display targets, no primary confirm button.
 	$: isOnlineQr = paymentV3 && $paymentModal.channel === 'online' && isQrMethod;
+	// Online right after saving (PAT-2858 §5.4): closing leaves the order unpaid, so the left
+	// button says so. Paying later from the order list (record context) keeps plain ปิด.
+	$: closeLabelPayLater = paymentV3 && $paymentModal.channel === 'online' && !isRecordContext;
 
 	// v3 tab state (QR / card). Cash / bank state stays below, unchanged.
 	let qrDataUrl = '';
@@ -1116,11 +1119,15 @@
 					disabled={hideCloseButton}
 					data-testid="order-payment.button.close"
 				>
-					<ssk-i18n-translate
-						key="patona-sellercenter-sales-modal-clear-button-close"
-						lang={$currentLanguage.code}
-						fallbackLang="default"
-					/>
+					{#if closeLabelPayLater}
+						{t('payment.v3.qr.online.close_later')}
+					{:else}
+						<ssk-i18n-translate
+							key="patona-sellercenter-sales-modal-clear-button-close"
+							lang={$currentLanguage.code}
+							fallbackLang="default"
+						/>
+					{/if}
 				</ssk-button>
 				<ssk-button
 					themeColor="primary"
