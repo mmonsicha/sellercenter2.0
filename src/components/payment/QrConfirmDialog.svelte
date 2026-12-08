@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { formatPriceWithBath } from '$utils/format-number';
+	import { cleanReference, ONLINE_REF_MAX } from '$utils/qr-share';
 
 	export let show = false;
 	export let amount = 0;
@@ -10,6 +11,9 @@
 	// TODO(DES-2230): the reference is collected for the cashier's own check but NOT sent —
 	// submit-payment has no field for a bank reference number yet.
 	export let reference = '';
+	// 'pos': customer is at the counter, cashier types the last 4 from the bank app.
+	// 'online': customer sends a slip in chat, admin types the full reference from the slip.
+	export let mode: 'pos' | 'online' = 'pos';
 	export let onCancel: () => void = () => {};
 	export let onConfirm: () => void = () => {};
 
@@ -17,21 +21,32 @@
 		? `${String(generatedAt.getHours()).padStart(2, '0')}:${String(generatedAt.getMinutes()).padStart(2, '0')}`
 		: '-';
 
+	$: refLimit = mode === 'online' ? ONLINE_REF_MAX : 4;
+	$: refPrefix = mode === 'online' ? 'payment.v3.qr_confirm.slip_ref' : 'payment.v3.qr_confirm.ref';
+
 	function handleRefInput(e: Event) {
 		const target = e.target as HTMLInputElement;
-		const cleaned = target.value.replace(/[^a-zA-Z0-9]/g, '').slice(0, 4);
+		const cleaned = cleanReference(target.value, refLimit);
 		target.value = cleaned;
 		reference = cleaned;
 	}
 </script>
 
-<ssk-modal {show} on:close={onCancel} width="400px" hideCloseButton data-testid="order-payment.qr-confirm">
+<ssk-modal
+	{show}
+	on:close={onCancel}
+	width="400px"
+	hideCloseButton
+	data-testid="order-payment.qr-confirm"
+>
 	<div slot="header" class="header">
 		<ssk-heading level="3" fontWeight="medium">{t('payment.v3.qr_confirm.title')}</ssk-heading>
 	</div>
 
 	<div slot="body" class="body">
-		<div class="amount" data-testid="order-payment.qr-confirm.amount">{formatPriceWithBath(amount)}</div>
+		<div class="amount" data-testid="order-payment.qr-confirm.amount">
+			{formatPriceWithBath(amount)}
+		</div>
 
 		<div class="info-box">
 			<div class="info-row">
@@ -48,10 +63,11 @@
 
 		<ssk-input
 			size="md"
-			label={t('payment.v3.qr_confirm.ref_label')}
-			helperText={t('payment.v3.qr_confirm.ref_helper')}
+			label={t(`${refPrefix}_label`)}
+			placeholder={mode === 'online' ? t('payment.v3.qr_confirm.slip_ref_placeholder') : ''}
+			helperText={t(`${refPrefix}_helper`)}
 			value={reference}
-			limit={4}
+			limit={refLimit}
 			on:input={handleRefInput}
 			{disabled}
 			data-testid="order-payment.qr-confirm.reference-input"

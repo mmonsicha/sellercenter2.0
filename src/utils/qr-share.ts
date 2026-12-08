@@ -17,7 +17,12 @@ export interface QrShareTextArgs {
  * a data: URL of the PNG is deliberately NOT copied (huge, and chat apps do not render it).
  * Replace this with the hosted URL once the backend returns one.
  */
-export function buildQrShareText({ storeName, orderSerial, amount, payload }: QrShareTextArgs): string {
+export function buildQrShareText({
+	storeName,
+	orderSerial,
+	amount,
+	payload
+}: QrShareTextArgs): string {
 	const lines = [
 		storeName ? `ชำระเงินกับร้าน ${storeName}` : 'ชำระเงินผ่านพร้อมเพย์',
 		orderSerial ? `ออเดอร์ ${orderSerial}` : '',
@@ -41,4 +46,15 @@ export function downloadUrl(url: string, filename: string): void {
 	document.body.appendChild(a);
 	a.click();
 	a.remove();
+}
+
+/** Longest bank reference seen on Thai transfer / PromptPay slips (with margin). */
+export const ONLINE_REF_MAX = 25;
+
+/** Keep letters and digits only (slips often show spaces or dashes), upper-cased, cut to `max`. */
+export function cleanReference(value: string, max: number): string {
+	return value
+		.replace(/[^a-zA-Z0-9]/g, '')
+		.toUpperCase()
+		.slice(0, max);
 }

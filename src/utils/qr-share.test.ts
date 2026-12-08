@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildQrShareText, qrFileName } from './qr-share';
+import { buildQrShareText, cleanReference, ONLINE_REF_MAX, qrFileName } from './qr-share';
 
 describe('buildQrShareText', () => {
 	it('includes shop, order, amount and the payload', () => {
@@ -31,5 +31,13 @@ describe('qrFileName', () => {
 		expect(qrFileName('a b/c')).toBe('qr-a-b-c.png');
 		expect(qrFileName('')).toBe('qr-payment.png');
 		expect(qrFileName(undefined)).toBe('qr-payment.png');
+	});
+});
+
+describe('cleanReference', () => {
+	it('strips spaces/dashes, upper-cases and cuts to max', () => {
+		expect(cleanReference('0163-4215 38ab', 25)).toBe('0163421538AB');
+		expect(cleanReference('abcdef', 4)).toBe('ABCD');
+		expect(cleanReference('x'.repeat(40), ONLINE_REF_MAX)).toHaveLength(ONLINE_REF_MAX);
 	});
 });

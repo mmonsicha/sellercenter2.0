@@ -1084,6 +1084,7 @@
 		generatedAt={qrGeneratedAt}
 		{t}
 		disabled={status !== PaymentModalStatus.Idle}
+		mode={isOnlineQr ? 'online' : 'pos'}
 		bind:reference={qrReference}
 		onCancel={() => (qrConfirmOpen = false)}
 		onConfirm={submitQrPayment}

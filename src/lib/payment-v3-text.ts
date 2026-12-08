@@ -20,7 +20,10 @@ export const PAYMENT_V3_TEXT: Record<string, { th: string; en: string }> = {
 		th: 'จอลูกค้า · ยังไม่ได้จับคู่',
 		en: 'Customer display · not paired'
 	},
-	'payment.v3.qr.target.edc': { th: 'เครื่อง EDC · ยังไม่ได้เชื่อม', en: 'EDC terminal · not connected' },
+	'payment.v3.qr.target.edc': {
+		th: 'เครื่อง EDC · ยังไม่ได้เชื่อม',
+		en: 'EDC terminal · not connected'
+	},
 	'payment.v3.qr.note': {
 		th: 'ลูกค้าสแกนแล้ว ตรวจเงินเข้าในแอปธนาคารของร้านก่อนกดยืนยัน',
 		en: "After the customer scans, check the money arrived in the store's banking app before confirming"
@@ -56,6 +59,18 @@ export const PAYMENT_V3_TEXT: Record<string, { th: string; en: string }> = {
 		th: 'ช่วยให้ตรวจสอบรายการย้อนหลังได้ง่ายขึ้น',
 		en: 'Makes the transaction easier to trace later'
 	},
+	'payment.v3.qr_confirm.slip_ref_label': {
+		th: 'เลขอ้างอิงจากสลิป (ไม่บังคับ)',
+		en: 'Reference number from the slip (optional)'
+	},
+	'payment.v3.qr_confirm.slip_ref_placeholder': {
+		th: 'เช่น 016342153829ABC',
+		en: 'e.g. 016342153829ABC'
+	},
+	'payment.v3.qr_confirm.slip_ref_helper': {
+		th: 'ดูจากสลิปที่ลูกค้าส่งมาทางแชท ใช้ตรวจสอบรายการย้อนหลัง',
+		en: 'From the slip the customer sent in chat, for tracing the payment later'
+	},
 	'payment.v3.qr_confirm.not_yet': { th: 'ยังไม่เห็นเงินเข้า', en: 'Money not received yet' },
 	'payment.v3.qr_confirm.received': { th: 'เงินเข้าแล้ว', en: 'Money received' },
 
@@ -71,12 +86,21 @@ export const PAYMENT_V3_TEXT: Record<string, { th: string; en: string }> = {
 	'payment.v3.card.amount_label': { th: 'ยอดที่รูด', en: 'Amount charged' },
 	'payment.v3.card.full_amount': { th: '(เต็มยอด)', en: '(full amount)' },
 	'payment.v3.card.edc_label': { th: 'เครื่อง EDC / ธนาคาร', en: 'EDC terminal / bank' },
-	'payment.v3.card.edc_placeholder': { th: 'เลือกเครื่อง EDC / ธนาคาร', en: 'Select EDC terminal / bank' },
+	'payment.v3.card.edc_placeholder': {
+		th: 'เลือกเครื่อง EDC / ธนาคาร',
+		en: 'Select EDC terminal / bank'
+	},
 	'payment.v3.card.approval_label': { th: 'รหัสอนุมัติ', en: 'Approval code' },
 	'payment.v3.card.approval_placeholder': { th: 'เช่น A1B2C3', en: 'e.g. A1B2C3' },
-	'payment.v3.card.last4_label': { th: 'เลข 4 ตัวท้าย (ไม่บังคับ)', en: 'Last 4 digits (optional)' },
+	'payment.v3.card.last4_label': {
+		th: 'เลข 4 ตัวท้าย (ไม่บังคับ)',
+		en: 'Last 4 digits (optional)'
+	},
 	'payment.v3.card.last4_placeholder': { th: 'เช่น 1234', en: 'e.g. 1234' },
-	'payment.v3.card.error.type_required': { th: 'กรุณาเลือกประเภทบัตร', en: 'Please select a card type' },
+	'payment.v3.card.error.type_required': {
+		th: 'กรุณาเลือกประเภทบัตร',
+		en: 'Please select a card type'
+	},
 	'payment.v3.card.error.approval_required': {
 		th: 'กรุณากรอกรหัสอนุมัติ',
 		en: 'Please enter the approval code'
@@ -92,7 +116,10 @@ export const PAYMENT_V3_TEXT: Record<string, { th: string; en: string }> = {
 	'payment.v3.card.cta.save': { th: 'บันทึกการรูดบัตร', en: 'Save card payment' },
 
 	'payment.v3.cod.title': { th: 'ยอดที่ต้องเก็บปลายทาง', en: 'Amount to collect on delivery' },
-	'payment.v3.cod.includes': { th: 'รวมค่าจัดส่ง/ค่าเดินทาง', en: 'Includes delivery / travel fee' },
+	'payment.v3.cod.includes': {
+		th: 'รวมค่าจัดส่ง/ค่าเดินทาง',
+		en: 'Includes delivery / travel fee'
+	},
 	'payment.v3.cod.warning': {
 		th: 'ออเดอร์จะรอเก็บเงินตอนส่งมอบ ไม่ต้องรับเงินตอนนี้',
 		en: 'The order waits for payment at handover. Do not collect money now'
@@ -106,7 +133,10 @@ export const PAYMENT_V3_TEXT: Record<string, { th: string; en: string }> = {
 	'payment.v3.cod_saved.print_label': { th: 'พิมพ์ใบปะหน้า', en: 'Print shipping label' },
 	'payment.v3.cod_saved.print_work_order': { th: 'พิมพ์ใบงาน', en: 'Print work order' },
 	'payment.v3.cod_saved.print_sales_order': { th: 'พิมพ์ใบสั่งขาย', en: 'Print sales order' },
-	'payment.v3.cod_saved.print_failed': { th: 'พิมพ์เอกสารไม่สำเร็จ', en: 'Could not print the document' },
+	'payment.v3.cod_saved.print_failed': {
+		th: 'พิมพ์เอกสารไม่สำเร็จ',
+		en: 'Could not print the document'
+	},
 	'payment.v3.cod_saved.next_sale': { th: 'ขายรายการถัดไป', en: 'Next sale' },
 
 	// Customer display (second screen) — cashier side
@@ -118,7 +148,10 @@ export const PAYMENT_V3_TEXT: Record<string, { th: string; en: string }> = {
 	},
 	'payment.v3.qr.display.cancel': { th: 'ยกเลิกการแสดง', en: 'Stop showing' },
 	'payment.v3.qr.display.lost': { th: 'เชื่อมจอลูกค้าไม่ได้', en: 'Customer display disconnected' },
-	'payment.v3.qr.display.show_here': { th: 'แสดงเต็มจอที่นี่แทน', en: 'Show full screen here instead' },
+	'payment.v3.qr.display.show_here': {
+		th: 'แสดงเต็มจอที่นี่แทน',
+		en: 'Show full screen here instead'
+	},
 
 	// Customer display (second screen) — customer side
 	'payment.v3.display.idle.welcome': { th: 'ยินดีต้อนรับ', en: 'Welcome' },
