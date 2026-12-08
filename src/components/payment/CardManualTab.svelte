@@ -4,88 +4,65 @@
 
 <script lang="ts">
 	import { formatPriceWithBath } from '$utils/format-number';
-	import type { PaymentChannel } from '$lib/entities/payment/payment';
+	import { CARD_NOTE_MAX, CARD_REFERENCE_MAX, cardReferenceError } from '$utils/card-payment';
 
-	// PCI: this tab must NEVER collect a full card number, expiry or CVV. Only the card type,
-	// the EDC approval code and (optionally) the last 4 digits are recorded by the cashier.
+	// PAT-2858 §3.1 — card payments are recorded by hand: the cashier charges the card on the
+	// store's own terminal, or the customer pays through the store's payment-provider link.
+	// PCI: this tab must NEVER collect a card number, expiry or CVV.
 
 	export let amount = 0;
 	export let t: (key: string) => string;
 	export let disabled = false;
-	/** The store's enabled EDC channels (name / bank-terminal description) — options for the EDC select. */
-	export let edcChannels: PaymentChannel[] = [];
 
-	export let cardType: CardType | '' = '';
-	export let edcId = '';
-	export let approvalCode = '';
-	export let last4 = '';
+	// Credit is preselected (§3.1); the cashier can switch to debit.
+	export let cardType: CardType = 'credit';
+	export let reference = '';
+	export let note = '';
 	// Bound out so the modal can enable/disable its confirm button.
 	export let isValid = false;
 
-	let touched: Record<string, boolean> = {};
+	let touched = false;
 
-	const APPROVAL_RE = /^[A-Z0-9]{6}$/;
-	const LAST4_RE = /^\d{4}$/;
+	$: referenceErrorKey = cardReferenceError(reference);
+	$: isValid = !referenceErrorKey && note.length <= CARD_NOTE_MAX;
+	// An empty reference waits for a submit; a bad character shows as soon as it is typed.
+	$: showReferenceError = !!referenceErrorKey && (touched || reference !== '');
 
-	$: approvalError =
-		approvalCode === ''
-			? t('payment.v3.card.error.approval_required')
-			: !APPROVAL_RE.test(approvalCode)
-				? t('payment.v3.card.error.approval_invalid')
-				: '';
-	$: last4Error = last4 !== '' && !LAST4_RE.test(last4) ? t('payment.v3.card.error.last4_invalid') : '';
-	$: typeError = cardType === '' ? t('payment.v3.card.error.type_required') : '';
-	$: isValid = !typeError && !approvalError && !last4Error;
-
-	/** Mark every field touched so all validation errors show (called on submit). */
+	/** Show every validation error (called on submit). */
 	export function touchAll() {
-		touched = { type: true, approval: true, last4: true };
+		touched = true;
 	}
 
 	export function reset() {
-		cardType = '';
-		edcId = '';
-		approvalCode = '';
-		last4 = '';
-		touched = {};
+		cardType = 'credit';
+		reference = '';
+		note = '';
+		touched = false;
 	}
 
 	function selectType(type: CardType) {
 		if (disabled) return;
 		cardType = type;
-		touched = { ...touched, type: true };
 	}
 
-	function handleApprovalInput(e: Event) {
+	function handleReferenceInput(e: Event) {
 		const target = e.target as HTMLInputElement;
-		const cleaned = target.value.replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 6);
+		// Spaces never belong in a reference; any other character stays so the error can explain it.
+		const cleaned = target.value.replace(/\s/g, '').slice(0, CARD_REFERENCE_MAX);
 		target.value = cleaned;
-		approvalCode = cleaned;
-		touched = { ...touched, approval: true };
+		reference = cleaned;
 	}
 
-	function handleLast4Input(e: Event) {
-		const target = e.target as HTMLInputElement;
-		const cleaned = target.value.replace(/\D/g, '').slice(0, 4);
-		target.value = cleaned;
-		last4 = cleaned;
-		touched = { ...touched, last4: true };
+	function handleNoteInput(e: Event) {
+		note = (e.target as HTMLTextAreaElement).value;
 	}
 </script>
 
 <div class="card-tab" data-testid="order-payment.card-tab">
-	<div class="mode-row">
-		<span class="mode-pill">{t('payment.v3.card.mode')}</span>
-		<ssk-text size="sm" color="gray.500">{t('payment.v3.card.no_edc')}</ssk-text>
-	</div>
-
-	<div class="warning">
-		<ssk-icon name="outline-exclamation-triangle" size="md" color="warning.600"></ssk-icon>
-		<ssk-text size="sm" color="gray.800">{t('payment.v3.card.warning')}</ssk-text>
-	</div>
-
 	<div class="field">
-		<ssk-text size="sm" color="gray.700">{t('payment.v3.card.type_label')} <span class="req">*</span></ssk-text>
+		<ssk-text size="sm" color="gray.700"
+			>{t('payment.v3.card.type_label')} <span class="req">*</span></ssk-text
+		>
 		<div class="chips" role="radiogroup" aria-label={t('payment.v3.card.type_label')}>
 			<button
 				type="button"
@@ -112,57 +89,42 @@
 				{t('payment.v3.card.type.debit')}
 			</button>
 		</div>
-		{#if touched.type && typeError}
-			<ssk-text size="xs" color="error.500">{typeError}</ssk-text>
-		{/if}
 	</div>
 
 	<ssk-input
 		size="md"
-		label={`${t('payment.v3.card.amount_label')} ${t('payment.v3.card.full_amount')}`}
+		label={t('payment.v3.card.amount_label')}
 		value={formatPriceWithBath(amount)}
 		disabled
 		data-testid="order-payment.card-amount"
-	>
-		<ssk-input-addon slot="prefix">
-			<ssk-text size="md" color="gray.500">฿</ssk-text>
-		</ssk-input-addon>
-	</ssk-input>
-
-	<label class="field">
-		<ssk-text size="sm" color="gray.700">{t('payment.v3.card.edc_label')}</ssk-text>
-		<select bind:value={edcId} {disabled} class="select" data-testid="order-payment.card-edc-select">
-			<option value="">{t('payment.v3.card.edc_placeholder')}</option>
-			{#each edcChannels as ch (ch.id)}
-				<option value={ch.id} title={ch.data.description}>{ch.data.name}</option>
-			{/each}
-		</select>
-	</label>
+	></ssk-input>
 
 	<ssk-input
 		required
 		size="md"
-		label={t('payment.v3.card.approval_label')}
-		placeholder={t('payment.v3.card.approval_placeholder')}
-		value={approvalCode}
-		helperText={touched.approval ? approvalError : ''}
-		error={!!(touched.approval && approvalError)}
-		on:input={handleApprovalInput}
+		label={t('payment.v3.card.reference_label')}
+		placeholder={t('payment.v3.card.reference_placeholder')}
+		value={reference}
+		helperText={showReferenceError ? t(referenceErrorKey) : t('payment.v3.card.reference_hint')}
+		error={showReferenceError}
+		on:input={handleReferenceInput}
 		{disabled}
-		data-testid="order-payment.card-approval-input"
+		data-testid="order-payment.card-reference-input"
 	></ssk-input>
 
-	<ssk-input
-		size="md"
-		label={t('payment.v3.card.last4_label')}
-		placeholder={t('payment.v3.card.last4_placeholder')}
-		value={last4}
-		helperText={touched.last4 ? last4Error : ''}
-		error={!!(touched.last4 && last4Error)}
-		on:input={handleLast4Input}
-		{disabled}
-		data-testid="order-payment.card-last4-input"
-	></ssk-input>
+	<label class="field">
+		<ssk-text size="sm" color="gray.700">{t('payment.v3.card.note_label')}</ssk-text>
+		<textarea
+			class="note"
+			rows="2"
+			maxlength={CARD_NOTE_MAX}
+			placeholder={t('payment.v3.card.note_placeholder')}
+			value={note}
+			on:input={handleNoteInput}
+			{disabled}
+			data-testid="order-payment.card-note-input"
+		></textarea>
+	</label>
 </div>
 
 <style>
@@ -171,31 +133,6 @@
 		flex-direction: column;
 		gap: 0.875rem;
 		padding: 16px;
-	}
-
-	.mode-row {
-		display: flex;
-		align-items: center;
-		gap: 0.5rem;
-	}
-
-	.mode-pill {
-		padding: 0.25rem 0.75rem;
-		border-radius: 999px;
-		background: var(--ssk-colors-primary-50);
-		color: var(--ssk-colors-primary-700);
-		font-size: 0.875rem;
-		font-weight: 500;
-	}
-
-	.warning {
-		display: flex;
-		align-items: flex-start;
-		gap: 0.5rem;
-		padding: 0.75rem 1rem;
-		border-radius: 8px;
-		background: var(--ssk-colors-warning-50);
-		border: 1px solid var(--ssk-colors-warning-200);
 	}
 
 	.field {
@@ -236,12 +173,13 @@
 		opacity: 0.6;
 	}
 
-	.select {
+	.note {
 		padding: 0.625rem 0.75rem;
 		border: 1px solid var(--ssk-colors-gray-300);
 		border-radius: 8px;
 		background: var(--ssk-colors-white, #fff);
 		font: inherit;
 		color: var(--ssk-colors-gray-800);
+		resize: vertical;
 	}
 </style>

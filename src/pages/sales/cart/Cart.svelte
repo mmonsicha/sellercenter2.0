@@ -78,6 +78,8 @@
 		type DeliveryGroup
 	} from '$lib/entities/order/delivery-group';
 	import { isMultiParcelEnabled, isPaymentV3Enabled } from '$lib/feature-flags';
+	import { resolveAvailablePaymentMethods } from '$stores/payment/payment-transaction';
+	import { PaymentMethod } from '$lib/entities/payment/payment-method';
 	import {
 		ResetPhysicalLineFulfilment,
 		SetCartItemPickupStore,
@@ -153,7 +155,12 @@
 	// selectable too, cart contents or not), a cashier picking it by hand on a mixed cart is
 	// a real choice, not a stale leftover value — auto-reverting it the next tick undid that
 	// choice before it ever painted, so this branch is gone.
-	$: if (isPos && cartList?.length > 0 && isAllDigitalCart && fullfilmentType !== FullfilmentType.DigitalDelivery) {
+	$: if (
+		isPos &&
+		cartList?.length > 0 &&
+		isAllDigitalCart &&
+		fullfilmentType !== FullfilmentType.DigitalDelivery
+	) {
 		fullfilmentType = FullfilmentType.DigitalDelivery;
 		setSalesChannel({
 			...$orderData.saleChannel,
@@ -280,11 +287,7 @@
 	let pileSoleKind: DeliveryGroupKind | undefined;
 	$: isSingleBucket = cartList?.length > 0 ? pileBucketCount <= 1 : totalBucketCount <= 1;
 	// The one kind the single-bucket inline rows belong to (undefined once 2+ buckets).
-	$: soleKind = !isSingleBucket
-		? undefined
-		: cartList?.length > 0
-			? pileSoleKind
-			: presentKinds[0];
+	$: soleKind = !isSingleBucket ? undefined : cartList?.length > 0 ? pileSoleKind : presentKinds[0];
 	// The collapsed "รูปแบบการรับสินค้า" trigger must say what's actually IN the cart, not
 	// the sale's raw default — a line added through "เพิ่มตัวเลือกรับสินค้า" carries its own
 	// override, so whenever every line in the cart agrees on one kind, that kind is what
@@ -344,7 +347,8 @@
 	// here used to leave this card stuck showing forever: pick Digital, then add an ordinary
 	// physical or service item instead, and "ส่งสินค้าดิจิทัลไปที่" kept appearing underneath
 	// a cart that had moved on to something else entirely.
-	$: needsDigitalContact = hasDigital || (isPos && displayFullfilmentType === FullfilmentType.DigitalDelivery);
+	$: needsDigitalContact =
+		hasDigital || (isPos && displayFullfilmentType === FullfilmentType.DigitalDelivery);
 	// The one-and-only group a plain, unsplit sale already has (syncDeliveryGroups' own
 	// "default group" step) — reused here instead of duplicating its address/fee fields.
 	$: singleDeliveryGroup = liveGroups[0];
@@ -456,7 +460,10 @@
 		recipientAddressId: idAddress,
 		recipientEmail: buyer?.email,
 		// Basic mode fields — see LineFulfilmentCtx / syncBasicGroups.
-		channel: (isOnline ? 'online' : isLinkBill ? 'linkbill' : 'pos') as 'pos' | 'online' | 'linkbill',
+		channel: (isOnline ? 'online' : isLinkBill ? 'linkbill' : 'pos') as
+			| 'pos'
+			| 'online'
+			| 'linkbill',
 		subChannel,
 		// Only decides how a Shipping group ships (courier "ตามแพลตฟอร์ม") — a marketplace
 		// sale still picks รูปแบบการรับสินค้า freely (see syncBasicGroups' lineCtx).
@@ -504,13 +511,14 @@
 	// Digital for a cart that plainly isn't any more. Checked first, ahead of physicalKindFor,
 	// so this one display fallback alone knows about Digital without loosening
 	// physicalKindFor's own real contract.
-	$: presentKinds = liveGroups.length > 0
-		? Array.from(new Set(liveGroups.map((g) => g.kind)))
-		: [
-				isPos && cartList?.length === 0 && fullfilmentType === FullfilmentType.DigitalDelivery
-					? DeliveryGroupKind.Digital
-					: physicalKindFor(fullfilmentType, isDelivery)
-			];
+	$: presentKinds =
+		liveGroups.length > 0
+			? Array.from(new Set(liveGroups.map((g) => g.kind)))
+			: [
+					isPos && cartList?.length === 0 && fullfilmentType === FullfilmentType.DigitalDelivery
+						? DeliveryGroupKind.Digital
+						: physicalKindFor(fullfilmentType, isDelivery)
+				];
 	let editingKind: DeliveryGroupKind | undefined;
 	// รับภายหลัง only — which branch's own pile is open in the settings drawer, so the
 	// drawer, pickupLaterGroupFor and onSelectPickupBranch all stay scoped to the same one
@@ -610,25 +618,63 @@
 	// Online's ONE payment choice for the whole order — a dropdown styled like
 	// ช่องทางการขาย. No ไม่ระบุ: an online order must always say how it is paid.
 	// `hidden` options are planned but not offered yet (QR code — no backend flow).
-	const ONLINE_PAYMENT_OPTIONS: { value: string; label: string; icon: string; hidden?: boolean }[] = [
-		{ value: PaymentType.BankTransfer, label: 'โอนผ่านธนาคาร', icon: 'outline-building-library' },
-		// v3 (DES-2230, wireframe 7.2): order โอน · พร้อมเพย์ QR · COD; QR only behind the flag.
-		{ value: 'qrCode', label: 'พร้อมเพย์ QR', icon: 'outline-qr-code', hidden: !isPaymentV3Enabled() },
-		{ value: PaymentType.Cod, label: 'เก็บเงินปลายทาง (COD)', icon: 'outline-truck' }
-	];
+	const ONLINE_PAYMENT_OPTIONS: { value: string; label: string; icon: string; hidden?: boolean }[] =
+		[
+			{ value: PaymentType.BankTransfer, label: 'โอนผ่านธนาคาร', icon: 'outline-building-library' },
+			// v3 (DES-2230, wireframe 7.2): order โอน · พร้อมเพย์ QR · COD; QR only behind the flag.
+			{
+				value: 'qrCode',
+				label: 'พร้อมเพย์ QR',
+				icon: 'outline-qr-code',
+				hidden: !isPaymentV3Enabled()
+			},
+			// PAT-2858 §1: card is offered online too, only while the branch accepts cards.
+			{
+				value: PaymentType.CreditCard,
+				label: 'บัตรเครดิต/เดบิต',
+				icon: 'outline-credit-card',
+				hidden: !isPaymentV3Enabled()
+			},
+			{ value: PaymentType.Cod, label: 'เก็บเงินปลายทาง (COD)', icon: 'outline-truck' }
+		];
+	// Whether the selling branch has an enabled card channel — same lookup the payment modal's
+	// tabs use. Re-checked when the branch changes; a failed lookup keeps the option (the
+	// modal re-checks before opening).
+	let cardAccepted = false;
+	let cardCheckKey = '';
+	$: cardKey = `${$currentCompany?.id ?? ''}:${$currentStore?.id ?? ''}`;
+	$: if (isOnline && isPaymentV3Enabled() && cardKey !== cardCheckKey) checkCardAccepted(cardKey);
+	async function checkCardAccepted(key: string) {
+		cardCheckKey = key;
+		const [companyId, storeId] = key.split(':');
+		if (!companyId || !storeId) {
+			cardAccepted = false;
+			return;
+		}
+		const methods = await resolveAvailablePaymentMethods(companyId, storeId, [
+			PaymentMethod.CREDIT_CARD
+		]);
+		if (cardCheckKey === key) cardAccepted = methods.length > 0;
+	}
 	// COD is collected by the courier on delivery, so it needs a parcel going out AND no
 	// รับภายหลัง group — goods the customer collects at a branch can't be paid on delivery.
 	$: codAllowed = hasShip && !hasPickupLater;
 	$: onlinePaymentOptions = ONLINE_PAYMENT_OPTIONS.filter(
-		(o) => !o.hidden && (codAllowed || o.value !== PaymentType.Cod)
+		(o) =>
+			!o.hidden &&
+			(codAllowed || o.value !== PaymentType.Cod) &&
+			(cardAccepted || o.value !== PaymentType.CreditCard)
 	);
 	$: onlinePaymentOption = ONLINE_PAYMENT_OPTIONS.find((o) => o.value === $orderData.paymentType);
-	$: if (isOnline && !codAllowed && $orderData.paymentType === PaymentType.Cod) setPaymentType('unknown');
+	$: if (isOnline && !codAllowed && $orderData.paymentType === PaymentType.Cod)
+		setPaymentType('unknown');
 	const paymentLabel = (value?: string): string =>
 		ONLINE_PAYMENT_OPTIONS.find((o) => o.value === value)?.label ??
 		getLabelFromValue(value ?? '', 'paymentMethods');
 	$: paymentMissing =
-		isOnline && !isMarketplaceOnline && (!$orderData.paymentType?.trim() || $orderData.paymentType === 'unknown');
+		isOnline &&
+		!isMarketplaceOnline &&
+		(!$orderData.paymentType?.trim() || $orderData.paymentType === 'unknown');
 
 	// Resolves the specific รับภายหลัง group a pile's settings button means — an undefined
 	// target (the single-kind inline row, where there is no ambiguity to begin with) must
@@ -691,7 +737,8 @@
 			draftVehicleType = group?.vehicleType ?? 'unknown';
 			draftFee = group?.shippingFee !== undefined ? String(group.shippingFee) : '';
 		} else if (kind === DeliveryGroupKind.OnSite) {
-			draftTravelFee = onSiteGroup?.shippingFee !== undefined ? String(onSiteGroup.shippingFee) : '';
+			draftTravelFee =
+				onSiteGroup?.shippingFee !== undefined ? String(onSiteGroup.shippingFee) : '';
 			draftOnSiteLocation = onSiteGroup?.onSiteLocation;
 			draftOnSiteStoreId = onSiteGroup?.onSiteStoreId ?? '';
 		} else if (kind === DeliveryGroupKind.PickupLater) {
@@ -767,12 +814,17 @@
 	}
 	$: itemsOfKind = (kind: DeliveryGroupKind): TCartItem[] => {
 		const ids = new Set(liveGroups.filter((g) => g.kind === kind).flatMap((g) => g.itemIds));
-		return liveGroups.length > 0 ? (cartList ?? []).filter((i) => !!i.lineId && ids.has(i.lineId)) : cartList ?? [];
+		return liveGroups.length > 0
+			? (cartList ?? []).filter((i) => !!i.lineId && ids.has(i.lineId))
+			: cartList ?? [];
 	};
 	// Labels only ("หลายรูปแบบ (N หมวด)"): a pile the cashier just opened via
 	// "+เพิ่มตัวเลือกรับสินค้า" counts the moment it exists, before any item is moved in.
 	$: labelKinds = Array.from(
-		new Set([...displayKinds, ...(isOnline ? onlineOpenPiles : $openFulfilmentPiles).map((p) => p.kind)])
+		new Set([
+			...displayKinds,
+			...(isOnline ? onlineOpenPiles : $openFulfilmentPiles).map((p) => p.kind)
+		])
 	);
 	$: isMultiFulfilment = labelKinds.length > 1;
 	$: hasShip = presentKinds.includes(DeliveryGroupKind.Shipping);
@@ -1004,7 +1056,9 @@
 		// back to PickupImmediate here would pick a row that isn't even in online's own
 		// fullfilmentOptions list.
 		fullfilmentType =
-			next === SaleChannelUI.Online ? FullfilmentType.ShopDelivery : FullfilmentType.PickupImmediate;
+			next === SaleChannelUI.Online
+				? FullfilmentType.ShopDelivery
+				: FullfilmentType.PickupImmediate;
 		subChannel = next === SaleChannelUI.Online ? DEFAULT_SUB_CHANNEL : '';
 		setSalesChannel({
 			...$orderData.saleChannel,
@@ -1163,7 +1217,9 @@
 			label: 'รับทันที',
 			hint: 'รับสินค้าไปเลย',
 			icon: 'outline-shopping-bag',
-			disabled: presentKinds.includes(DeliveryGroupKind.PickupInStore) || hasOpenPile(DeliveryGroupKind.PickupInStore)
+			disabled:
+				presentKinds.includes(DeliveryGroupKind.PickupInStore) ||
+				hasOpenPile(DeliveryGroupKind.PickupInStore)
 		},
 		{
 			kind: DeliveryGroupKind.PickupLater,
@@ -1184,7 +1240,9 @@
 			// Once a Shipping pile already exists, a second one is about PICKING a different
 			// address, not about there being room for another plain pile — same reasoning
 			// pickupLaterBranchOptions.length === 0 already uses for PickupLater below.
-			disabled: hasShip ? shippingAddressOptions.length === 0 : hasOpenPile(DeliveryGroupKind.Shipping)
+			disabled: hasShip
+				? shippingAddressOptions.length === 0
+				: hasOpenPile(DeliveryGroupKind.Shipping)
 		},
 		{
 			kind: DeliveryGroupKind.OnSite,
@@ -1194,7 +1252,8 @@
 			label: 'ให้บริการ',
 			hint: 'เฉพาะสินค้าประเภทบริการ',
 			icon: 'outline-wrench-screwdriver',
-			disabled: presentKinds.includes(DeliveryGroupKind.OnSite) || hasOpenPile(DeliveryGroupKind.OnSite)
+			disabled:
+				presentKinds.includes(DeliveryGroupKind.OnSite) || hasOpenPile(DeliveryGroupKind.OnSite)
 		},
 		{
 			kind: DeliveryGroupKind.Digital,
@@ -1204,7 +1263,8 @@
 			// Same single-instance rule as รับทันที above — Digital can never have more than
 			// one bucket (see needsDigitalContact's own comment), so a second pile would have
 			// nothing of its own to collect that the first one doesn't already.
-			disabled: presentKinds.includes(DeliveryGroupKind.Digital) || hasOpenPile(DeliveryGroupKind.Digital)
+			disabled:
+				presentKinds.includes(DeliveryGroupKind.Digital) || hasOpenPile(DeliveryGroupKind.Digital)
 		}
 	];
 	$: pileTypeOptions = isOnline
@@ -1222,7 +1282,9 @@
 			.filter((p) => p.kind === DeliveryGroupKind.PickupLater)
 			.map((p) => p.pickupStoreId ?? pickupStoreId)
 	]);
-	$: pickupLaterBranchOptions = branches.filter((b) => !!b.id && !usedPickupLaterBranchIds.has(b.id));
+	$: pickupLaterBranchOptions = branches.filter(
+		(b) => !!b.id && !usedPickupLaterBranchIds.has(b.id)
+	);
 	let showAddPileBranchModal = false;
 
 	// Every address a Shipping pile already open is using — a new one must pick a DIFFERENT
@@ -1419,9 +1481,7 @@
 >
 	<ssk-drawer-header
 		slot="header"
-		title={editingKind
-				? `ตั้งค่า${basicCategoryLabel(editingKind)}`
-				: ''}
+		title={editingKind ? `ตั้งค่า${basicCategoryLabel(editingKind)}` : ''}
 		close={() => {
 			editingKind = undefined;
 			editingPickupStoreId = undefined;
@@ -1429,48 +1489,226 @@
 		}}
 	/>
 	<div class="settings-body" slot="body">
-				{#if editingKind === DeliveryGroupKind.Shipping && editingAddressId}
-					<!-- A "เพิ่มตัวเลือกรับสินค้า" Shipping pile ships to its OWN address, picked from
+		{#if editingKind === DeliveryGroupKind.Shipping && editingAddressId}
+			<!-- A "เพิ่มตัวเลือกรับสินค้า" Shipping pile ships to its OWN address, picked from
 					     the customer's address book — not the sale's shared customer drawer, which
 					     only ever holds the ONE default address every other pile falls back to. -->
-					{@const pileAddress = addresses.find((a) => String(a.id) === editingAddressId)}
-					<button
-						type="button"
-						class="pile-row"
-						on:click={() => {
-							pileAddressPickerTarget = editingAddressId;
-							showPileAddressModal = true;
-						}}
-						data-testid="sales.pile.shipping.address"
-					>
-						<ssk-icon name="outline-map-pin" size="xs" themeColor="primary"></ssk-icon>
-						<span class="pile-row-label">ส่งไปที่</span>
-						<span class="pile-row-value">
-							{pileAddress ? addressToDisplay(pileAddress) : 'เลือกที่อยู่จัดส่ง'}
-						</span>
-						<ssk-icon name="solid-chevron-right" size="xs" themeColor="stroke"></ssk-icon>
-					</button>
-				{:else if editingKind === DeliveryGroupKind.Shipping}
-					<button
-						type="button"
-						class="pile-row"
-						class:warn={!selectedAddress}
-						on:click={() => openCustomerFromSettings(buyer?.name ? 'address' : 'customer')}
-						data-testid={`sales.pile.${editingKind}.address`}
-					>
-						<ssk-icon name="outline-map-pin" size="xs" themeColor={selectedAddress ? 'primary' : 'error'}></ssk-icon>
-						<span class="pile-row-label">ส่งไปที่</span>
-						<span class="pile-row-value">
-							{selectedAddress ? addressToDisplay(selectedAddress) : 'ยังไม่มีที่อยู่ลูกค้า — เพิ่มที่อยู่'}
-						</span>
-						<ssk-icon name="solid-chevron-right" size="xs" themeColor="stroke"></ssk-icon>
-					</button>
-				{:else if editingKind === DeliveryGroupKind.OnSite}
-					<!-- A service item isn't always done at the customer's own address — staff
+			{@const pileAddress = addresses.find((a) => String(a.id) === editingAddressId)}
+			<button
+				type="button"
+				class="pile-row"
+				on:click={() => {
+					pileAddressPickerTarget = editingAddressId;
+					showPileAddressModal = true;
+				}}
+				data-testid="sales.pile.shipping.address"
+			>
+				<ssk-icon name="outline-map-pin" size="xs" themeColor="primary"></ssk-icon>
+				<span class="pile-row-label">ส่งไปที่</span>
+				<span class="pile-row-value">
+					{pileAddress ? addressToDisplay(pileAddress) : 'เลือกที่อยู่จัดส่ง'}
+				</span>
+				<ssk-icon name="solid-chevron-right" size="xs" themeColor="stroke"></ssk-icon>
+			</button>
+		{:else if editingKind === DeliveryGroupKind.Shipping}
+			<button
+				type="button"
+				class="pile-row"
+				class:warn={!selectedAddress}
+				on:click={() => openCustomerFromSettings(buyer?.name ? 'address' : 'customer')}
+				data-testid={`sales.pile.${editingKind}.address`}
+			>
+				<ssk-icon
+					name="outline-map-pin"
+					size="xs"
+					themeColor={selectedAddress ? 'primary' : 'error'}
+				></ssk-icon>
+				<span class="pile-row-label">ส่งไปที่</span>
+				<span class="pile-row-value">
+					{selectedAddress
+						? addressToDisplay(selectedAddress)
+						: 'ยังไม่มีที่อยู่ลูกค้า — เพิ่มที่อยู่'}
+				</span>
+				<ssk-icon name="solid-chevron-right" size="xs" themeColor="stroke"></ssk-icon>
+			</button>
+		{:else if editingKind === DeliveryGroupKind.OnSite}
+			<!-- A service item isn't always done at the customer's own address — staff
 					     can just as well have the customer come to the store instead, same choice
 					     a product sale already gets (รับทันที vs จัดส่งให้ลูกค้า). -->
+			<div class="inline-settings">
+				<span class="field-label">รับบริการที่</span>
+				<ssk-tab-header
+					class="tabs"
+					variant="button"
+					size="sm"
+					align="center"
+					color="primary"
+					buttonwidth="auto"
+				>
+					<ssk-tab-button
+						variant="button"
+						size="sm"
+						align="center"
+						buttonwidth="auto"
+						width="100%"
+						active={draftOnSiteLocation === 'customer'}
+						on:click={() => (draftOnSiteLocation = 'customer')}
+					>
+						<div class="tab-text">ที่อยู่ลูกค้า</div>
+					</ssk-tab-button>
+					<ssk-tab-button
+						variant="button"
+						size="sm"
+						align="center"
+						buttonwidth="auto"
+						width="100%"
+						active={draftOnSiteLocation === 'store'}
+						on:click={() => (draftOnSiteLocation = 'store')}
+					>
+						<div class="tab-text">ที่ร้าน</div>
+					</ssk-tab-button>
+				</ssk-tab-header>
+			</div>
+			{#if draftOnSiteLocation === 'customer'}
+				<!-- Same card picker DrawerCustomerAddress's own ที่อยู่จัดส่ง section uses —
+						     expanded inline here too, same "no second drawer" fix as ที่ร้าน's branch
+						     list below. No customer yet still needs the full customer drawer (there's
+						     no address book to show without one), same as today. -->
+				{#if !buyer?.name}
+					<button
+						type="button"
+						class="pile-row warn"
+						on:click={() => openCustomerFromSettings('customer')}
+						data-testid="sales.pile.onSite.address"
+					>
+						<ssk-icon name="outline-map-pin" size="xs" themeColor="error"></ssk-icon>
+						<span class="pile-row-value">ยังไม่มีลูกค้า — เลือกลูกค้าก่อน</span>
+						<ssk-icon name="solid-chevron-right" size="xs" themeColor="stroke"></ssk-icon>
+					</button>
+				{:else}
 					<div class="inline-settings">
-						<span class="field-label">รับบริการที่</span>
+						<span class="field-label-row">
+							<span class="field-label">ที่อยู่ลูกค้า<span class="required">*</span></span>
+							{#if addresses.length > 0}
+								<button
+									type="button"
+									class="link"
+									on:click={() => openCustomerFromSettings('address')}
+									data-testid="sales.pile.onSite.address.add"
+								>
+									เพิ่มที่อยู่ใหม่
+								</button>
+							{/if}
+						</span>
+						{#if addresses.length === 0}
+							<button
+								type="button"
+								class="pile-row warn"
+								on:click={() => openCustomerFromSettings('address')}
+								data-testid="sales.pile.onSite.address.create"
+							>
+								<ssk-icon name="outline-map-pin" size="xs" themeColor="error"></ssk-icon>
+								<span class="pile-row-value">เพิ่มที่อยู่จัดส่งของลูกค้ารายนี้</span>
+								<ssk-icon name="solid-chevron-right" size="xs" themeColor="stroke"></ssk-icon>
+							</button>
+						{:else}
+							<PickList
+								label="ที่อยู่ลูกค้า"
+								count={addresses.length}
+								selectedIndex={addresses.findIndex((a) => String(a.id) === idAddress)}
+								onMove={(i) => {
+									const next = addresses[i];
+									if (next) onSelectOnSiteAddress(next);
+								}}
+							>
+								{#each addresses as address, index (address.id ?? index)}
+									<PickCard
+										title={address.contactName || 'ที่อยู่จัดส่ง'}
+										badge={address.isDefault ? 'ที่อยู่หลัก' : ''}
+										lines={[
+											addressToDisplay(address),
+											address.phone ? `โทร ${address.phone}` : ''
+										].filter(Boolean)}
+										selected={String(address.id) === idAddress}
+										tabbable={String(address.id) === idAddress || (!selectedAddress && index === 0)}
+										onSelect={() => onSelectOnSiteAddress(address)}
+										testId={`sales.pile.onSite.address.${address.id ?? index}`}
+									/>
+								{/each}
+							</PickList>
+						{/if}
+					</div>
+				{/if}
+			{:else if draftOnSiteLocation === 'store'}
+				<!-- Any of the company's own branches is a legal choice here — unlike
+						     รับภายหลัง's branch (which only ever means the ONE actually collecting),
+						     every branch can equally offer the service, so the list is never
+						     pre-filtered (see its own "ที่ร้านจะเป็นสาขาทั้งหมดของร้าน" comment).
+						     Expanded inline, not a button into a second modal — this already IS
+						     the "ตั้งค่า" drawer, so a tab pick should show the cards right there. -->
+				<PickList
+					label="สาขาที่ให้บริการ"
+					count={branches.length}
+					selectedIndex={branches.findIndex((b) => b.id === draftOnSiteStoreId)}
+					onMove={(i) => (draftOnSiteStoreId = branches[i]?.id ?? draftOnSiteStoreId)}
+				>
+					{#each branches as branch, index (branch.id ?? index)}
+						<PickCard
+							title={branch.name}
+							badge={branch.id === $currentStore?.id ? 'สาขาที่ขาย' : ''}
+							lines={[addressToDisplay(branch.address), branch.phone ? `โทร ${branch.phone}` : '']
+								.filter(Boolean)
+								.map(String)}
+							selected={branch.id === draftOnSiteStoreId}
+							tabbable={branch.id === draftOnSiteStoreId || (!draftOnSiteStoreId && index === 0)}
+							onSelect={() => (draftOnSiteStoreId = branch.id ?? draftOnSiteStoreId)}
+							testId={`sales.pile.onSite.branch.${branch.id ?? index}`}
+						/>
+					{/each}
+				</PickList>
+				{#if branches.length === 0}
+					<p class="pick-empty">บริษัทนี้มีสาขาเดียว จึงไม่มีสาขาอื่นให้เลือก</p>
+				{/if}
+			{/if}
+		{/if}
+		{#if editingKind === DeliveryGroupKind.Shipping}
+			{#if isBasicMarketplaceShip}
+				<div class="pile-row static" data-testid="sales.pile.shipping.courier.platform">
+					<ssk-icon name="outline-truck" size="xs" themeColor="primary"></ssk-icon>
+					<span class="pile-row-label">ขนส่ง</span>
+					<span class="pile-row-value">ตามแพลตฟอร์ม ({subChannelOption?.label ?? subChannel})</span>
+				</div>
+				<!-- Courier is the platform's call, never the merchant's — but the fee is
+						     still the merchant's own, same field as every other shipping fee. -->
+				<div class="inline-settings">
+					<div class="fee-field">
+						<ssk-input
+							size="lg"
+							label="ค่าจัดส่ง"
+							placeholder="ระบุค่าจัดส่ง"
+							autoComplete="off"
+							value={draftFee}
+							on:input={onDraftFeeInput}
+							on:change={onDraftFeeInput}
+							data-testid="sales.pile.shipping.fee"
+						/>
+						<ssk-button
+							size="lg"
+							variant="outline"
+							themeColor="primary"
+							on:click={() => (draftFee = '0')}
+							data-testid="sales.pile.shipping.fee.free"
+						>
+							ฟรี
+						</ssk-button>
+					</div>
+				</div>
+			{:else}
+				<!-- Basic mode inline — never opens DrawerDelivery (the group-order drawer),
+						     per the rule that basic mode has nothing to do with it. -->
+				<div class="inline-settings">
+					<span class="field-label">วิธีการจัดส่ง<span class="required">*</span></span>
+					<div class="shipping-method">
 						<ssk-tab-header
 							class="tabs"
 							variant="button"
@@ -1485,10 +1723,10 @@
 								align="center"
 								buttonwidth="auto"
 								width="100%"
-								active={draftOnSiteLocation === 'customer'}
-								on:click={() => (draftOnSiteLocation = 'customer')}
+								active={draftShippingType === ShippingType.Standard}
+								on:click={() => onSelectDraftShippingType(ShippingType.Standard)}
 							>
-								<div class="tab-text">ที่อยู่ลูกค้า</div>
+								<div class="tab-text">Standard</div>
 							</ssk-tab-button>
 							<ssk-tab-button
 								variant="button"
@@ -1496,312 +1734,144 @@
 								align="center"
 								buttonwidth="auto"
 								width="100%"
-								active={draftOnSiteLocation === 'store'}
-								on:click={() => (draftOnSiteLocation = 'store')}
+								active={draftShippingType === ShippingType.SameDay}
+								on:click={() => onSelectDraftShippingType(ShippingType.SameDay)}
 							>
-								<div class="tab-text">ที่ร้าน</div>
+								<div class="tab-text">Same Day</div>
 							</ssk-tab-button>
 						</ssk-tab-header>
+						<CustomFancyRadioGroup
+							label=""
+							options={renderDeliveryOptions(
+								draftShippingType === ShippingType.Standard ? standardDeliveries : sameDayDeliveries
+							)}
+							optionsPerRow={2}
+							value={draftMethod}
+							onChange={(v) => (draftMethod = v)}
+						/>
 					</div>
-					{#if draftOnSiteLocation === 'customer'}
-						<!-- Same card picker DrawerCustomerAddress's own ที่อยู่จัดส่ง section uses —
-						     expanded inline here too, same "no second drawer" fix as ที่ร้าน's branch
-						     list below. No customer yet still needs the full customer drawer (there's
-						     no address book to show without one), same as today. -->
-						{#if !buyer?.name}
-							<button
-								type="button"
-								class="pile-row warn"
-								on:click={() => openCustomerFromSettings('customer')}
-								data-testid="sales.pile.onSite.address"
-							>
-								<ssk-icon name="outline-map-pin" size="xs" themeColor="error"></ssk-icon>
-								<span class="pile-row-value">ยังไม่มีลูกค้า — เลือกลูกค้าก่อน</span>
-								<ssk-icon name="solid-chevron-right" size="xs" themeColor="stroke"></ssk-icon>
-							</button>
-						{:else}
-							<div class="inline-settings">
-								<span class="field-label-row">
-									<span class="field-label">ที่อยู่ลูกค้า<span class="required">*</span></span>
-									{#if addresses.length > 0}
-										<button
-											type="button"
-											class="link"
-											on:click={() => openCustomerFromSettings('address')}
-											data-testid="sales.pile.onSite.address.add"
-										>
-											เพิ่มที่อยู่ใหม่
-										</button>
-									{/if}
-								</span>
-								{#if addresses.length === 0}
-									<button
-										type="button"
-										class="pile-row warn"
-										on:click={() => openCustomerFromSettings('address')}
-										data-testid="sales.pile.onSite.address.create"
-									>
-										<ssk-icon name="outline-map-pin" size="xs" themeColor="error"></ssk-icon>
-										<span class="pile-row-value">เพิ่มที่อยู่จัดส่งของลูกค้ารายนี้</span>
-										<ssk-icon name="solid-chevron-right" size="xs" themeColor="stroke"></ssk-icon>
-									</button>
-								{:else}
-									<PickList
-										label="ที่อยู่ลูกค้า"
-										count={addresses.length}
-										selectedIndex={addresses.findIndex((a) => String(a.id) === idAddress)}
-										onMove={(i) => {
-											const next = addresses[i];
-											if (next) onSelectOnSiteAddress(next);
-										}}
-									>
-										{#each addresses as address, index (address.id ?? index)}
-											<PickCard
-												title={address.contactName || 'ที่อยู่จัดส่ง'}
-												badge={address.isDefault ? 'ที่อยู่หลัก' : ''}
-												lines={[
-													addressToDisplay(address),
-													address.phone ? `โทร ${address.phone}` : ''
-												].filter(Boolean)}
-												selected={String(address.id) === idAddress}
-												tabbable={String(address.id) === idAddress ||
-													(!selectedAddress && index === 0)}
-												onSelect={() => onSelectOnSiteAddress(address)}
-												testId={`sales.pile.onSite.address.${address.id ?? index}`}
-											/>
-										{/each}
-									</PickList>
-								{/if}
-							</div>
-						{/if}
-					{:else if draftOnSiteLocation === 'store'}
-						<!-- Any of the company's own branches is a legal choice here — unlike
-						     รับภายหลัง's branch (which only ever means the ONE actually collecting),
-						     every branch can equally offer the service, so the list is never
-						     pre-filtered (see its own "ที่ร้านจะเป็นสาขาทั้งหมดของร้าน" comment).
-						     Expanded inline, not a button into a second modal — this already IS
-						     the "ตั้งค่า" drawer, so a tab pick should show the cards right there. -->
-						<PickList
-							label="สาขาที่ให้บริการ"
-							count={branches.length}
-							selectedIndex={branches.findIndex((b) => b.id === draftOnSiteStoreId)}
-							onMove={(i) => (draftOnSiteStoreId = branches[i]?.id ?? draftOnSiteStoreId)}
-						>
-							{#each branches as branch, index (branch.id ?? index)}
-								<PickCard
-									title={branch.name}
-									badge={branch.id === $currentStore?.id ? 'สาขาที่ขาย' : ''}
-									lines={[addressToDisplay(branch.address), branch.phone ? `โทร ${branch.phone}` : '']
-										.filter(Boolean)
-										.map(String)}
-									selected={branch.id === draftOnSiteStoreId}
-									tabbable={branch.id === draftOnSiteStoreId ||
-										(!draftOnSiteStoreId && index === 0)}
-									onSelect={() => (draftOnSiteStoreId = branch.id ?? draftOnSiteStoreId)}
-									testId={`sales.pile.onSite.branch.${branch.id ?? index}`}
-								/>
-							{/each}
-						</PickList>
-						{#if branches.length === 0}
-							<p class="pick-empty">บริษัทนี้มีสาขาเดียว จึงไม่มีสาขาอื่นให้เลือก</p>
-						{/if}
-					{/if}
-				{/if}
-				{#if editingKind === DeliveryGroupKind.Shipping}
-					{#if isBasicMarketplaceShip}
-						<div class="pile-row static" data-testid="sales.pile.shipping.courier.platform">
-							<ssk-icon name="outline-truck" size="xs" themeColor="primary"></ssk-icon>
-							<span class="pile-row-label">ขนส่ง</span>
-							<span class="pile-row-value">ตามแพลตฟอร์ม ({subChannelOption?.label ?? subChannel})</span>
-						</div>
-						<!-- Courier is the platform's call, never the merchant's — but the fee is
-						     still the merchant's own, same field as every other shipping fee. -->
-						<div class="inline-settings">
-							<div class="fee-field">
-								<ssk-input
-									size="lg"
-									label="ค่าจัดส่ง"
-									placeholder="ระบุค่าจัดส่ง"
-									autoComplete="off"
-									value={draftFee}
-									on:input={onDraftFeeInput}
-									on:change={onDraftFeeInput}
-									data-testid="sales.pile.shipping.fee"
-								/>
-								<ssk-button
-									size="lg"
-									variant="outline"
-									themeColor="primary"
-									on:click={() => (draftFee = '0')}
-									data-testid="sales.pile.shipping.fee.free"
-								>
-									ฟรี
-								</ssk-button>
-							</div>
-						</div>
-					{:else}
-						<!-- Basic mode inline — never opens DrawerDelivery (the group-order drawer),
-						     per the rule that basic mode has nothing to do with it. -->
-						<div class="inline-settings">
-							<span class="field-label">วิธีการจัดส่ง<span class="required">*</span></span>
-							<div class="shipping-method">
-								<ssk-tab-header
-									class="tabs"
-									variant="button"
-									size="sm"
-									align="center"
-									color="primary"
-									buttonwidth="auto"
-								>
-									<ssk-tab-button
-										variant="button"
-										size="sm"
-										align="center"
-										buttonwidth="auto"
-										width="100%"
-										active={draftShippingType === ShippingType.Standard}
-										on:click={() => onSelectDraftShippingType(ShippingType.Standard)}
-									>
-										<div class="tab-text">Standard</div>
-									</ssk-tab-button>
-									<ssk-tab-button
-										variant="button"
-										size="sm"
-										align="center"
-										buttonwidth="auto"
-										width="100%"
-										active={draftShippingType === ShippingType.SameDay}
-										on:click={() => onSelectDraftShippingType(ShippingType.SameDay)}
-									>
-										<div class="tab-text">Same Day</div>
-									</ssk-tab-button>
-								</ssk-tab-header>
-								<CustomFancyRadioGroup
-									label=""
-									options={renderDeliveryOptions(
-										draftShippingType === ShippingType.Standard ? standardDeliveries : sameDayDeliveries
-									)}
-									optionsPerRow={2}
-									value={draftMethod}
-									onChange={(v) => (draftMethod = v)}
-								/>
-							</div>
-							{#if draftShippingType === ShippingType.SameDay}
-								<!-- Same Day only — which vehicle the courier dispatches. Frontend-only
+					{#if draftShippingType === ShippingType.SameDay}
+						<!-- Same Day only — which vehicle the courier dispatches. Frontend-only
 								     field for now (see DeliveryGroup.vehicleType's own comment); nothing
 								     downstream reads it until a backend field exists. -->
-								<div class="inline-settings">
-									<span class="field-label">ประเภทยานพาหนะ</span>
-									<CustomFancyRadioGroup
-										label=""
-										options={renderDeliveryOptions(vehicleTypes)}
-										optionsPerRow={2}
-										value={draftVehicleType}
-										onChange={(v) => (draftVehicleType = v)}
-									/>
-								</div>
-							{/if}
-							<div class="fee-field">
-								<ssk-input
-									size="lg"
-									label="ค่าจัดส่ง"
-									placeholder="ระบุค่าจัดส่ง"
-									autoComplete="off"
-									value={draftFee}
-									on:input={onDraftFeeInput}
-									on:change={onDraftFeeInput}
-									data-testid="sales.pile.shipping.fee"
-								/>
-								<ssk-button
-									size="lg"
-									variant="outline"
-									themeColor="primary"
-									on:click={() => (draftFee = '0')}
-									data-testid="sales.pile.shipping.fee.free"
-								>
-									ฟรี
-								</ssk-button>
-							</div>
+						<div class="inline-settings">
+							<span class="field-label">ประเภทยานพาหนะ</span>
+							<CustomFancyRadioGroup
+								label=""
+								options={renderDeliveryOptions(vehicleTypes)}
+								optionsPerRow={2}
+								value={draftVehicleType}
+								onChange={(v) => (draftVehicleType = v)}
+							/>
 						</div>
 					{/if}
-				{:else if editingKind === DeliveryGroupKind.OnSite}
-					<div class="inline-settings">
-						<div class="fee-field">
-							<ssk-input
-								size="lg"
-								label="ค่าเดินทาง"
-								placeholder="ระบุค่าเดินทาง"
-								autoComplete="off"
-								value={draftTravelFee}
-								on:input={onDraftTravelFeeInput}
-								on:change={onDraftTravelFeeInput}
-								data-testid="sales.pile.onSite.travelfee"
-							/>
-							<ssk-button
-								size="lg"
-								variant="outline"
-								themeColor="primary"
-								on:click={() => (draftTravelFee = '0')}
-								data-testid="sales.pile.onSite.travelfee.free"
-							>
-								ฟรี
-							</ssk-button>
-						</div>
+					<div class="fee-field">
+						<ssk-input
+							size="lg"
+							label="ค่าจัดส่ง"
+							placeholder="ระบุค่าจัดส่ง"
+							autoComplete="off"
+							value={draftFee}
+							on:input={onDraftFeeInput}
+							on:change={onDraftFeeInput}
+							data-testid="sales.pile.shipping.fee"
+						/>
+						<ssk-button
+							size="lg"
+							variant="outline"
+							themeColor="primary"
+							on:click={() => (draftFee = '0')}
+							data-testid="sales.pile.shipping.fee.free"
+						>
+							ฟรี
+						</ssk-button>
 					</div>
-				{:else if editingKind === DeliveryGroupKind.PickupLater}
-					<button
-						type="button"
-						class="pile-row"
-						on:click={() => runFromSettings(() => (showPickupModal = true))}
-						data-testid="sales.pile.pickupLater.branch"
+				</div>
+			{/if}
+		{:else if editingKind === DeliveryGroupKind.OnSite}
+			<div class="inline-settings">
+				<div class="fee-field">
+					<ssk-input
+						size="lg"
+						label="ค่าเดินทาง"
+						placeholder="ระบุค่าเดินทาง"
+						autoComplete="off"
+						value={draftTravelFee}
+						on:input={onDraftTravelFeeInput}
+						on:change={onDraftTravelFeeInput}
+						data-testid="sales.pile.onSite.travelfee"
+					/>
+					<ssk-button
+						size="lg"
+						variant="outline"
+						themeColor="primary"
+						on:click={() => (draftTravelFee = '0')}
+						data-testid="sales.pile.onSite.travelfee.free"
 					>
-						<ssk-icon name="outline-building-storefront" size="xs" themeColor="primary"></ssk-icon>
-						<span class="pile-row-label">รับที่สาขา</span>
-						<span class="pile-row-value">{editingPickupBranch ? editingPickupBranch.name : 'เลือกสาขา'}</span>
-						<ssk-icon name="solid-chevron-right" size="xs" themeColor="stroke"></ssk-icon>
-					</button>
-					<div class="inline-settings">
-						<div class="pickup-date-field">
-							<span class="field-label">วันที่และเวลารับสินค้า<span class="required">*</span></span>
-							<ssk-date-picker
-								size="md"
-								format="dd/MM/yyyy HH:mm"
-								showTime
-								timeFormat="hm"
-								displayOk
-								locale="th"
-								placeholder="เลือกวันที่และเวลา"
-								value={draftPickupDateValue}
-								on:change={onDraftPickupDateChange}
-								data-testid="sales.pile.pickupLater.date"
-							/>
-						</div>
-					</div>
-				{:else if editingKind === DeliveryGroupKind.PickupInStore}
-					<div class="pile-row static">
-						<ssk-icon name="outline-shopping-bag" size="xs" themeColor="success"></ssk-icon>
-						<span class="pile-row-value">ส่งมอบที่เคาน์เตอร์หลังชำระเงิน</span>
-					</div>
-				{:else if editingKind === DeliveryGroupKind.Digital}
-					<!-- Nothing drafted/saved here — the contact itself lives on the buyer, so this
+						ฟรี
+					</ssk-button>
+				</div>
+			</div>
+		{:else if editingKind === DeliveryGroupKind.PickupLater}
+			<button
+				type="button"
+				class="pile-row"
+				on:click={() => runFromSettings(() => (showPickupModal = true))}
+				data-testid="sales.pile.pickupLater.branch"
+			>
+				<ssk-icon name="outline-building-storefront" size="xs" themeColor="primary"></ssk-icon>
+				<span class="pile-row-label">รับที่สาขา</span>
+				<span class="pile-row-value"
+					>{editingPickupBranch ? editingPickupBranch.name : 'เลือกสาขา'}</span
+				>
+				<ssk-icon name="solid-chevron-right" size="xs" themeColor="stroke"></ssk-icon>
+			</button>
+			<div class="inline-settings">
+				<div class="pickup-date-field">
+					<span class="field-label">วันที่และเวลารับสินค้า<span class="required">*</span></span>
+					<ssk-date-picker
+						size="md"
+						format="dd/MM/yyyy HH:mm"
+						showTime
+						timeFormat="hm"
+						displayOk
+						locale="th"
+						placeholder="เลือกวันที่และเวลา"
+						value={draftPickupDateValue}
+						on:change={onDraftPickupDateChange}
+						data-testid="sales.pile.pickupLater.date"
+					/>
+				</div>
+			</div>
+		{:else if editingKind === DeliveryGroupKind.PickupInStore}
+			<div class="pile-row static">
+				<ssk-icon name="outline-shopping-bag" size="xs" themeColor="success"></ssk-icon>
+				<span class="pile-row-value">ส่งมอบที่เคาน์เตอร์หลังชำระเงิน</span>
+			</div>
+		{:else if editingKind === DeliveryGroupKind.Digital}
+			<!-- Nothing drafted/saved here — the contact itself lives on the buyer, so this
 					     just opens the same customer drawer every other "ส่งไปที่"/"ให้บริการที่"
 					     row already opens (see the Shipping/OnSite branch above), defaulting to
 					     whatever email/phone the selected customer already has. -->
-					<button
-						type="button"
-						class="pile-row"
-						class:warn={!buyer?.email && !buyer?.phone}
-						on:click={() => openCustomerFromSettings('customer')}
-						data-testid="sales.pile.digital.contact"
-					>
-						<ssk-icon name="outline-bolt" size="xs" themeColor={buyer?.email || buyer?.phone ? 'primary' : 'error'}></ssk-icon>
-						<span class="pile-row-label">ส่งไปที่</span>
-						<span class="pile-row-value">
-							{buyer?.email || maskPhoneMiddle(buyer?.phone) || 'ยังไม่มีอีเมลหรือเบอร์โทรลูกค้า'}
-						</span>
-						<ssk-icon name="solid-chevron-right" size="xs" themeColor="stroke"></ssk-icon>
-					</button>
-				{/if}
+			<button
+				type="button"
+				class="pile-row"
+				class:warn={!buyer?.email && !buyer?.phone}
+				on:click={() => openCustomerFromSettings('customer')}
+				data-testid="sales.pile.digital.contact"
+			>
+				<ssk-icon
+					name="outline-bolt"
+					size="xs"
+					themeColor={buyer?.email || buyer?.phone ? 'primary' : 'error'}
+				></ssk-icon>
+				<span class="pile-row-label">ส่งไปที่</span>
+				<span class="pile-row-value">
+					{buyer?.email || maskPhoneMiddle(buyer?.phone) || 'ยังไม่มีอีเมลหรือเบอร์โทรลูกค้า'}
+				</span>
+				<ssk-icon name="solid-chevron-right" size="xs" themeColor="stroke"></ssk-icon>
+			</button>
+		{/if}
 		{#if editingKind}
 			<details class="settings-items" open>
 				<summary class="settings-items-toggle">
@@ -1844,7 +1914,9 @@
 						editingPickupStoreId = undefined;
 						editingAddressId = undefined;
 					}}
-			data-testid={isSavableKind ? 'sales.fulfilment.settings.save' : 'sales.fulfilment.settings.done'}
+			data-testid={isSavableKind
+				? 'sales.fulfilment.settings.save'
+				: 'sales.fulfilment.settings.done'}
 		>
 			{isSavableKind ? 'บันทึก' : 'เสร็จสิ้น'}
 		</ssk-button>
@@ -2061,9 +2133,7 @@
 				     than the platform's own Shipping anyway (see lineFulfilmentOptions). -->
 				<div class="field">
 					<span class="field-label-row">
-						<span class="field-label">
-							รูปแบบการรับสินค้า
-						</span>
+						<span class="field-label"> รูปแบบการรับสินค้า </span>
 						{#if cartList.length > 0}
 							<!-- Opening a pile adds its section to the cart list below AND makes it
 							     the active one (activeFulfilmentPile) — shown as a highlight on the
@@ -2111,30 +2181,30 @@
 					>
 						<ssk-dropdown-button slot="selected" value={fullfilmentType}>
 							{#if isMultiFulfilment}
-							<span class="selector-body" data-testid="sales.fulfilment.multi">
-								<ssk-icon name="outline-squares-2x2" size="md" themeColor="primary"></ssk-icon>
-								<span class="selector-title">หลายรูปแบบ ({labelKinds.length} หมวด)</span>
-							</span>
-							{:else}
-							<span class="selector-body">
-								<ssk-icon
-									name={fullfilmentMeta[displayFullfilmentType]?.icon ?? 'outline-shopping-bag'}
-									size="md"
-									themeColor="primary"
-								></ssk-icon>
-								<span class="selector-title">
-									{#if orderDeliveryI18nKey(displayFullfilmentType)}
-										<ssk-i18n-translate
-											key={orderDeliveryI18nKey(displayFullfilmentType)}
-											lang={$currentLanguage.code}
-											fallbackLang="default"
-										/>
-									{:else}
-										{fullfilmentMeta[displayFullfilmentType]?.label ?? ''}
-									{/if}
+								<span class="selector-body" data-testid="sales.fulfilment.multi">
+									<ssk-icon name="outline-squares-2x2" size="md" themeColor="primary"></ssk-icon>
+									<span class="selector-title">หลายรูปแบบ ({labelKinds.length} หมวด)</span>
 								</span>
-								{#if isMixedReceive}<span class="selector-mixed">· รับบางส่วน</span>{/if}
-							</span>
+							{:else}
+								<span class="selector-body">
+									<ssk-icon
+										name={fullfilmentMeta[displayFullfilmentType]?.icon ?? 'outline-shopping-bag'}
+										size="md"
+										themeColor="primary"
+									></ssk-icon>
+									<span class="selector-title">
+										{#if orderDeliveryI18nKey(displayFullfilmentType)}
+											<ssk-i18n-translate
+												key={orderDeliveryI18nKey(displayFullfilmentType)}
+												lang={$currentLanguage.code}
+												fallbackLang="default"
+											/>
+										{:else}
+											{fullfilmentMeta[displayFullfilmentType]?.label ?? ''}
+										{/if}
+									</span>
+									{#if isMixedReceive}<span class="selector-mixed">· รับบางส่วน</span>{/if}
+								</span>
 							{/if}
 						</ssk-dropdown-button>
 						{#each fullfilmentOptions as opt}
@@ -2337,8 +2407,9 @@
 					>
 						<ssk-icon name="outline-building-storefront" size="sm" themeColor="primary"></ssk-icon>
 						<span class="dest-trigger-value">
-							{branches.find((b) => b.id === (singlePickupLaterGroup?.pickupStoreId ?? pickupStoreId))
-								?.name ?? 'เลือกสาขาที่ลูกค้าจะมารับ'}
+							{branches.find(
+								(b) => b.id === (singlePickupLaterGroup?.pickupStoreId ?? pickupStoreId)
+							)?.name ?? 'เลือกสาขาที่ลูกค้าจะมารับ'}
 						</span>
 						<ssk-icon name="solid-chevron-right" size="xs" themeColor="stroke"></ssk-icon>
 					</button>
@@ -2372,9 +2443,7 @@
 			{#if soleKind === DeliveryGroupKind.Shipping}
 				<div class="field">
 					<span class="field-label">
-						ข้อมูลการจัดส่ง{#if shipInfoMissing}<span
-								class="required">*</span
-							>{/if}
+						ข้อมูลการจัดส่ง{#if shipInfoMissing}<span class="required">*</span>{/if}
 					</span>
 					<button
 						type="button"
@@ -2408,12 +2477,11 @@
 						on:click={() => openEditingKind(DeliveryGroupKind.OnSite)}
 						data-testid="sales.deliveryinfo.travelfee.open"
 					>
-						<ssk-icon name="outline-wrench-screwdriver" size="sm" themeColor="primary"
-						></ssk-icon>
+						<ssk-icon name="outline-wrench-screwdriver" size="sm" themeColor="primary"></ssk-icon>
 						<span class="dest-trigger-value">
 							{#if onSiteGroup?.onSiteLocation === 'store'}
-								{branches.find((b) => b.id === onSiteGroup?.onSiteStoreId)?.name ?? 'เลือกสาขา'} ·
-								ค่าเดินทาง · {formatPriceWithBath(onSiteGroup?.shippingFee ?? 0)}
+								{branches.find((b) => b.id === onSiteGroup?.onSiteStoreId)?.name ?? 'เลือกสาขา'} · ค่าเดินทาง
+								· {formatPriceWithBath(onSiteGroup?.shippingFee ?? 0)}
 							{:else if onSiteGroup?.onSiteLocation === 'customer'}
 								ที่อยู่ลูกค้า · ค่าเดินทาง · {formatPriceWithBath(onSiteGroup?.shippingFee ?? 0)}
 							{:else}
@@ -2459,7 +2527,9 @@
 						     fix without leaving the cart. -->
 						<div class="dest-trigger" class:empty={!buyer?.email && !buyer?.phone}>
 							<ssk-icon
-								name={buyer?.email || buyer?.phone ? 'outline-bolt' : 'outline-exclamation-triangle'}
+								name={buyer?.email || buyer?.phone
+									? 'outline-bolt'
+									: 'outline-exclamation-triangle'}
 								size="sm"
 								themeColor={buyer?.email || buyer?.phone ? 'primary' : 'error'}
 							></ssk-icon>
@@ -2490,7 +2560,6 @@
 					{/if}
 				</div>
 			{/if}
-
 		{/if}
 	</div>
 

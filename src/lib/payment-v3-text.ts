@@ -74,44 +74,25 @@ export const PAYMENT_V3_TEXT: Record<string, { th: string; en: string }> = {
 	'payment.v3.qr_confirm.not_yet': { th: 'ยังไม่เห็นเงินเข้า', en: 'Money not received yet' },
 	'payment.v3.qr_confirm.received': { th: 'เงินเข้าแล้ว', en: 'Money received' },
 
-	'payment.v3.card.mode': { th: 'โหมด: บันทึกเอง', en: 'Mode: manual entry' },
-	'payment.v3.card.no_edc': { th: 'ไม่ได้เชื่อมเครื่อง EDC', en: 'EDC terminal not connected' },
-	'payment.v3.card.warning': {
-		th: 'รูดบัตรที่เครื่อง EDC ให้สำเร็จก่อนกดบันทึก',
-		en: 'Complete the card payment on the EDC terminal before saving'
-	},
 	'payment.v3.card.type_label': { th: 'ประเภทบัตร', en: 'Card type' },
-	'payment.v3.card.type.credit': { th: 'เครดิต', en: 'Credit' },
-	'payment.v3.card.type.debit': { th: 'เดบิต', en: 'Debit' },
-	'payment.v3.card.amount_label': { th: 'ยอดที่รูด', en: 'Amount charged' },
-	'payment.v3.card.full_amount': { th: '(เต็มยอด)', en: '(full amount)' },
-	'payment.v3.card.edc_label': { th: 'เครื่อง EDC / ธนาคาร', en: 'EDC terminal / bank' },
-	'payment.v3.card.edc_placeholder': {
-		th: 'เลือกเครื่อง EDC / ธนาคาร',
-		en: 'Select EDC terminal / bank'
+	'payment.v3.card.type.credit': { th: 'บัตรเครดิต', en: 'Credit card' },
+	'payment.v3.card.type.debit': { th: 'บัตรเดบิต', en: 'Debit card' },
+	'payment.v3.card.amount_label': { th: 'ยอดที่รูดบัตร', en: 'Amount charged' },
+	'payment.v3.card.reference_label': { th: 'เลขอ้างอิงรายการ', en: 'Transaction reference' },
+	'payment.v3.card.reference_placeholder': { th: 'เช่น A1B2C3', en: 'e.g. A1B2C3' },
+	'payment.v3.card.reference_hint': {
+		th: 'รหัสอนุมัติ (APPR CODE) บนสลิปเครื่องรูดบัตร หรือเลขอ้างอิงจากผู้ให้บริการรับชำระ',
+		en: 'The approval code (APPR CODE) on the card terminal slip, or the reference from the payment provider'
 	},
-	'payment.v3.card.approval_label': { th: 'รหัสอนุมัติ', en: 'Approval code' },
-	'payment.v3.card.approval_placeholder': { th: 'เช่น A1B2C3', en: 'e.g. A1B2C3' },
-	'payment.v3.card.last4_label': {
-		th: 'เลข 4 ตัวท้าย (ไม่บังคับ)',
-		en: 'Last 4 digits (optional)'
+	'payment.v3.card.note_label': { th: 'หมายเหตุ (ไม่บังคับ)', en: 'Note (optional)' },
+	'payment.v3.card.note_placeholder': { th: 'เพิ่มหมายเหตุ', en: 'Add a note' },
+	'payment.v3.card.error.reference_required': {
+		th: 'กรุณากรอกเลขอ้างอิงรายการ',
+		en: 'Please enter the transaction reference'
 	},
-	'payment.v3.card.last4_placeholder': { th: 'เช่น 1234', en: 'e.g. 1234' },
-	'payment.v3.card.error.type_required': {
-		th: 'กรุณาเลือกประเภทบัตร',
-		en: 'Please select a card type'
-	},
-	'payment.v3.card.error.approval_required': {
-		th: 'กรุณากรอกรหัสอนุมัติ',
-		en: 'Please enter the approval code'
-	},
-	'payment.v3.card.error.approval_invalid': {
-		th: 'รหัสอนุมัติต้องเป็นตัวอักษรหรือตัวเลข 6 หลัก',
-		en: 'Approval code must be 6 letters or digits'
-	},
-	'payment.v3.card.error.last4_invalid': {
-		th: 'ต้องเป็นตัวเลข 4 หลัก',
-		en: 'Must be exactly 4 digits'
+	'payment.v3.card.error.reference_invalid': {
+		th: 'ใช้ได้เฉพาะตัวอักษรภาษาอังกฤษและตัวเลข ไม่เกิน 100 ตัว',
+		en: 'English letters and digits only, up to 100 characters'
 	},
 	'payment.v3.card.cta.save': { th: 'บันทึกการรูดบัตร', en: 'Save card payment' },
 

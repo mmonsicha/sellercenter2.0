@@ -94,7 +94,8 @@ export const OFFLINE_PAYMENT_METHODS_V3: PaymentMethod[] = [
 
 export const ONLINE_PAYMENT_METHODS_V3: PaymentMethod[] = [
 	PaymentMethod.BANK_TRANSFER,
-	PaymentMethod.QR_CODE
+	PaymentMethod.QR_CODE,
+	PaymentMethod.CREDIT_CARD
 ];
 
 /** Offline (POS) method list — v3 set when the payment v3 flag is on, else today's list. */
@@ -115,5 +116,9 @@ export function getOnlinePaymentMethods(): PaymentMethod[] {
 export function onlineModalMethod(paymentType: string | undefined): PaymentMethod | undefined {
 	if (paymentType === PaymentMethod.BANK_TRANSFER) return PaymentMethod.BANK_TRANSFER;
 	if (paymentType === PaymentMethod.QR_CODE) return PaymentMethod.QR_CODE;
+	// Credit or debit is picked inside the modal's card tab, so both open it.
+	if (paymentType === PaymentMethod.CREDIT_CARD || paymentType === 'debitCard') {
+		return PaymentMethod.CREDIT_CARD;
+	}
 	return undefined;
 }

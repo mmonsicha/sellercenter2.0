@@ -214,10 +214,9 @@
 	// TODO(DES-2230): the QR reference (last 4 from the bank app) is not sent — no backend field.
 	let qrReference = '';
 	let cardTab: CardManualTab | undefined;
-	let cardType: CardType | '' = '';
-	let cardEdcId = '';
-	let cardApprovalCode = '';
-	let cardLast4 = '';
+	let cardType: CardType = 'credit';
+	let cardReference = '';
+	let cardNote = '';
 	let isCardValid = false;
 
 	// Method of the tender being submitted. `activeMethod` can't be trusted once the payment
@@ -325,7 +324,6 @@
 	let paymentChannels: PaymentChannel[] = [];
 
 	$: bankChannels = toBankOptions(paymentChannels);
-	$: edcChannels = paymentChannels.filter((ch) => ch.status && ch.data?.type === PaymentType.EDC);
 
 	// Default the selection to the first bank account; keep the current pick if still valid.
 	$: bankSelectedId = bankChannels.some((b) => b.id === bankSelectedId)
@@ -402,10 +400,9 @@
 		qrDataUrl = '';
 		qrGeneratedAt = null;
 		cardTab?.reset();
-		cardType = '';
-		cardEdcId = '';
-		cardApprovalCode = '';
-		cardLast4 = '';
+		cardType = 'credit';
+		cardReference = '';
+		cardNote = '';
 	}
 
 	// PAT-2858 §4: a POS checkout opens before the order exists; confirming creates it.
@@ -510,9 +507,9 @@
 		} else if (isCardMethod) {
 			cardTab?.touchAll();
 			if (!isCardValid) return;
-			// TODO(DES-2230): card type (credit/debit), approval code, last-4 and EDC are collected
-			// but NOT sent — submit-payment has no fields for them. Debit may also need its own
-			// payment method; both card types go out as `creditCard` for now.
+			// TODO(PAT-2858 §3.1): card type, reference and note are collected but NOT sent —
+			// submit-payment has no fields for them yet, and SukiPay has no debitCard method, so
+			// both card types go out as `creditCard` until the backend work in §3.1 lands.
 			submitRequest = {
 				payment_method: PaymentMethod.CREDIT_CARD,
 				payment_provider: PAYMENT_PROVIDER,
@@ -1051,12 +1048,10 @@
 					bind:this={cardTab}
 					amount={payableAmount}
 					{t}
-					{edcChannels}
 					disabled={status === PaymentModalStatus.Submitting}
 					bind:cardType
-					bind:edcId={cardEdcId}
-					bind:approvalCode={cardApprovalCode}
-					bind:last4={cardLast4}
+					bind:reference={cardReference}
+					bind:note={cardNote}
 					bind:isValid={isCardValid}
 				/>
 			{:else if isCodMethod}

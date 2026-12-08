@@ -34,7 +34,9 @@ const paymentsTask = (
 	return {
 		name: 'payments',
 		status,
-		attributes: attributesAsString ? (JSON.stringify(attributes) as unknown as Task['attributes']) : attributes
+		attributes: attributesAsString
+			? (JSON.stringify(attributes) as unknown as Task['attributes'])
+			: attributes
 	};
 };
 
@@ -179,7 +181,9 @@ describe('getOrderRowAction - follows OMS money position (non-rejected coverage)
 		}) as unknown as Order;
 
 	it('nothing submitted (pending) → Pay', () => {
-		expect(getOrderRowAction(orderWith(Status.Pending, 'pending')).kind).toBe(OrderRowActionKind.Pay);
+		expect(getOrderRowAction(orderWith(Status.Pending, 'pending')).kind).toBe(
+			OrderRowActionKind.Pay
+		);
 	});
 
 	// order 078 / case 2: partial coverage → still owes → PayMore.
@@ -206,7 +210,9 @@ describe('getOrderRowAction - follows OMS money position (non-rejected coverage)
 	// Refund/void is a separate card (PAT-2038) — a refunding order must not offer
 	// a pay button. Guarded via order.status.
 	it('refunding order → View (refund handled by PAT-2038)', () => {
-		expect(getOrderRowAction(orderWith('refunding', 'refunding')).kind).toBe(OrderRowActionKind.View);
+		expect(getOrderRowAction(orderWith('refunding', 'refunding')).kind).toBe(
+			OrderRowActionKind.View
+		);
 	});
 });
 
@@ -225,7 +231,11 @@ describe('orderDisplayStatus - order badge reflects confirmed (approved) money',
 			tasks: [
 				paymentsTask(
 					'',
-					slips.map((s, i) => ({ payment_id: `pay-${i}`, payment_state: s.state, amount: s.amount })),
+					slips.map((s, i) => ({
+						payment_id: `pay-${i}`,
+						payment_state: s.state,
+						amount: s.amount
+					})),
 					asString
 				)
 			]
@@ -359,6 +369,15 @@ describe('shouldUseSukipayOnline', () => {
 		expect(shouldUseSukipayOnline(undefined, 'qrCode')).toBe(false);
 		vi.unstubAllEnvs();
 	});
+
+	it('card goes through SukiPay only when payment v3 is on (PAT-2858 §1)', () => {
+		vi.stubEnv('VITE_ENABLE_PAYMENT_V3', 'false');
+		expect(shouldUseSukipayOnline(PaymentMode.Sukipay, PaymentType.CreditCard)).toBe(false);
+		vi.stubEnv('VITE_ENABLE_PAYMENT_V3', 'true');
+		expect(shouldUseSukipayOnline(PaymentMode.Sukipay, PaymentType.CreditCard)).toBe(true);
+		expect(shouldUseSukipayOnline(undefined, PaymentType.CreditCard)).toBe(false);
+		vi.unstubAllEnvs();
+	});
 });
 
 // MULTI-DESTINATION-REWORK.md §3: read paths must sum every delivery's fee instead of
@@ -392,7 +411,11 @@ describe('totalShippingFee', () => {
 describe('deliveryMethodLabel — more than one delivery', () => {
 	it('names the count instead of describing only deliveries[0]', () => {
 		const order = {
-			deliveries: [{ type: ShippingType.Standard, method: 'flash' }, { type: ShippingType.SameDay }, {}]
+			deliveries: [
+				{ type: ShippingType.Standard, method: 'flash' },
+				{ type: ShippingType.SameDay },
+				{}
+			]
 		} as unknown as Order;
 		expect(deliveryMethodLabel(order)).toBe('3 พัสดุ');
 	});
@@ -417,9 +440,13 @@ describe('deliveryMethodLabel — more than one delivery', () => {
 
 describe('onlineModalMethod (DES-2230 wireframe 7: modal locked to the cart choice)', () => {
 	it('maps the order payment type to the single modal method', async () => {
-		const { onlineModalMethod, PaymentMethod } = await import('$lib/entities/payment/payment-method');
+		const { onlineModalMethod, PaymentMethod } = await import(
+			'$lib/entities/payment/payment-method'
+		);
 		expect(onlineModalMethod('bankTransfer')).toBe(PaymentMethod.BANK_TRANSFER);
 		expect(onlineModalMethod('qrCode')).toBe(PaymentMethod.QR_CODE);
+		expect(onlineModalMethod('creditCard')).toBe(PaymentMethod.CREDIT_CARD);
+		expect(onlineModalMethod('debitCard')).toBe(PaymentMethod.CREDIT_CARD);
 		expect(onlineModalMethod('cod')).toBeUndefined();
 		expect(onlineModalMethod(undefined)).toBeUndefined();
 	});

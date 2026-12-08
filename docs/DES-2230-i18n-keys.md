@@ -41,24 +41,17 @@ Existing key reused: `payment.method.*`, `payment.cta.confirm` (unchanged). New 
 | `payment.v3.qr_confirm.slip_ref_placeholder` | เช่น 016342153829ABC | e.g. 016342153829ABC |
 | `payment.v3.qr_confirm.not_yet` | ยังไม่เห็นเงินเข้า | Money not received yet |
 | `payment.v3.qr_confirm.received` | เงินเข้าแล้ว | Money received |
-| `payment.v3.card.mode` | โหมด: บันทึกเอง | Mode: manual entry |
-| `payment.v3.card.no_edc` | ไม่ได้เชื่อมเครื่อง EDC | EDC terminal not connected |
-| `payment.v3.card.warning` | รูดบัตรที่เครื่อง EDC ให้สำเร็จก่อนกดบันทึก | Complete the card payment on the EDC terminal before saving |
 | `payment.v3.card.type_label` | ประเภทบัตร | Card type |
-| `payment.v3.card.type.credit` | เครดิต | Credit |
-| `payment.v3.card.type.debit` | เดบิต | Debit |
-| `payment.v3.card.amount_label` | ยอดที่รูด | Amount charged |
-| `payment.v3.card.full_amount` | (เต็มยอด) | (full amount) |
-| `payment.v3.card.edc_label` | เครื่อง EDC / ธนาคาร | EDC terminal / bank |
-| `payment.v3.card.edc_placeholder` | เลือกเครื่อง EDC / ธนาคาร | Select EDC terminal / bank |
-| `payment.v3.card.approval_label` | รหัสอนุมัติ | Approval code |
-| `payment.v3.card.approval_placeholder` | เช่น A1B2C3 | e.g. A1B2C3 |
-| `payment.v3.card.last4_label` | เลข 4 ตัวท้าย (ไม่บังคับ) | Last 4 digits (optional) |
-| `payment.v3.card.last4_placeholder` | เช่น 1234 | e.g. 1234 |
-| `payment.v3.card.error.type_required` | กรุณาเลือกประเภทบัตร | Please select a card type |
-| `payment.v3.card.error.approval_required` | กรุณากรอกรหัสอนุมัติ | Please enter the approval code |
-| `payment.v3.card.error.approval_invalid` | รหัสอนุมัติต้องเป็นตัวอักษรหรือตัวเลข 6 หลัก | Approval code must be 6 letters or digits |
-| `payment.v3.card.error.last4_invalid` | ต้องเป็นตัวเลข 4 หลัก | Must be exactly 4 digits |
+| `payment.v3.card.type.credit` | บัตรเครดิต | Credit card |
+| `payment.v3.card.type.debit` | บัตรเดบิต | Debit card |
+| `payment.v3.card.amount_label` | ยอดที่รูดบัตร | Amount charged |
+| `payment.v3.card.reference_label` | เลขอ้างอิงรายการ | Transaction reference |
+| `payment.v3.card.reference_placeholder` | เช่น A1B2C3 | e.g. A1B2C3 |
+| `payment.v3.card.reference_hint` | รหัสอนุมัติ (APPR CODE) บนสลิปเครื่องรูดบัตร หรือเลขอ้างอิงจากผู้ให้บริการรับชำระ | The approval code (APPR CODE) on the card terminal slip, or the reference from the payment provider |
+| `payment.v3.card.note_label` | หมายเหตุ (ไม่บังคับ) | Note (optional) |
+| `payment.v3.card.note_placeholder` | เพิ่มหมายเหตุ | Add a note |
+| `payment.v3.card.error.reference_required` | กรุณากรอกเลขอ้างอิงรายการ | Please enter the transaction reference |
+| `payment.v3.card.error.reference_invalid` | ใช้ได้เฉพาะตัวอักษรภาษาอังกฤษและตัวเลข ไม่เกิน 100 ตัว | English letters and digits only, up to 100 characters |
 | `payment.v3.card.cta.save` | บันทึกการรูดบัตร | Save card payment |
 | `payment.v3.cod.title` | ยอดที่ต้องเก็บปลายทาง | Amount to collect on delivery |
 | `payment.v3.cod.includes` | รวมค่าจัดส่ง/ค่าเดินทาง | Includes delivery / travel fee |

@@ -85,7 +85,8 @@ export const orderDisplayStatus = (order: Order): string => {
 	return status;
 };
 
-const hasSlipUnderReview = (task?: Task): boolean => hasSlipInState(task, SlipPaymentState.UNDER_REVIEW);
+const hasSlipUnderReview = (task?: Task): boolean =>
+	hasSlipInState(task, SlipPaymentState.UNDER_REVIEW);
 
 const hasSlipInState = (task: Task | undefined, state: SlipPaymentState): boolean => {
 	const payments = paymentTaskAttributes(task).payments;
@@ -359,8 +360,12 @@ export function shouldUseSukipayOnline(
 ): boolean {
 	if (paymentMode !== PaymentMode.Sukipay) return false;
 	if (paymentType === PaymentType.BankTransfer) return true;
-	// v3 (DES-2230): PromptPay QR is its own online choice (wireframe 7.2) and is paid via SukiPay.
-	return isPaymentV3Enabled() && paymentType === PaymentMethod.QR_CODE;
+	// v3 (DES-2230): PromptPay QR (wireframe 7.2) and card (PAT-2858 §1) are their own online
+	// choices and are paid via SukiPay.
+	return (
+		isPaymentV3Enabled() &&
+		(paymentType === PaymentMethod.QR_CODE || paymentType === PaymentMethod.CREDIT_CARD)
+	);
 }
 
 export function findPaymentLabelBySaleOrigin(saleOrigin?: string): string {
