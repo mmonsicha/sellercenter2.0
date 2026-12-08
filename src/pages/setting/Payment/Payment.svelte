@@ -18,7 +18,11 @@
 		channels: PaymentChannel[];
 	};
 
-	const paymentTypeOrder: PaymentType[] = [PaymentType.CASH, PaymentType.BANK_TRANSFER];
+	const paymentTypeOrder: PaymentType[] = [
+		PaymentType.CASH,
+		PaymentType.BANK_TRANSFER,
+		PaymentType.EDC
+	];
 
 	let paymentChannels: PaymentChannel[] = [];
 	let paymentGroups: PaymentGroup[] = [];
@@ -127,6 +131,10 @@
 											{#if paymentChannel.data.type === PaymentType.CASH}
 												<div class="payment-icon">
 													<ssk-icon name="outline-banknotes" themeColor="gray" />
+												</div>
+											{:else if paymentChannel.data.type === PaymentType.EDC}
+												<div class="payment-icon">
+													<ssk-icon name="outline-credit-card" themeColor="gray" />
 												</div>
 											{:else if paymentChannel.data.type === PaymentType.BANK_TRANSFER && paymentChannel.data.metadata}
 												<ssk-avatar

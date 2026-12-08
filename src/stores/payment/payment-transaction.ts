@@ -110,8 +110,9 @@ let pollGeneration = 0;
 
 /** Payment-channel type that must be enabled for a given Sukipay method.
  *  bankTransferOffline shares the `bankTransfer` channel type — "offline" is a
- *  sale-context distinction, not a separate channel. creditCard/qrCode aren't
- *  channel-config gated yet → undefined (not filtered out). */
+ *  sale-context distinction, not a separate channel. creditCard is
+ *  gated on a store EDC channel (no EDC terminal = card not enabled → tab hidden).
+ *  qrCode/cod aren't channel-config gated yet → undefined (not filtered out). */
 function requiredChannelType(method: PaymentMethod): PaymentType | undefined {
 	switch (method) {
 		case PaymentMethod.CASH:
@@ -119,6 +120,9 @@ function requiredChannelType(method: PaymentMethod): PaymentType | undefined {
 		case PaymentMethod.BANK_TRANSFER:
 		case PaymentMethod.BANK_TRANSFER_OFFLINE:
 			return PaymentType.BANK_TRANSFER;
+		case PaymentMethod.CREDIT_CARD:
+			// TODO(DES-2230): backend channel type for card/EDC
+			return PaymentType.EDC;
 		default:
 			return undefined;
 	}

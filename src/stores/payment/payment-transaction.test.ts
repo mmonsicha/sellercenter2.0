@@ -11,14 +11,17 @@ vi.mock('../../service/management-rest', () => ({
 }));
 vi.mock('$utils/slip-upload', () => ({ cleanupUploadedSlipFiles: vi.fn() }));
 
-import { submitAndApproveOrderPayment, storeGetOrder } from '../../service/management-rest';
+import { submitAndApproveOrderPayment, storeGetOrder, listPaymentChannels } from '../../service/management-rest';
 import { cleanupUploadedSlipFiles } from '$utils/slip-upload';
 import {
 	classifySubmitApproveSettlement,
 	PaymentModalStatus,
 	paymentModal,
+	resolveAvailablePaymentMethods,
 	submitAndApprovePayment
 } from './payment-transaction';
+import { PaymentMethod } from '$lib/entities/payment/payment-method';
+import { PaymentType, type PaymentChannel } from '$lib/entities/payment/payment';
 import { SlipPaymentState, type PaymentTransaction } from '$lib/entities/payment/payment-transaction';
 
 const txn = (
@@ -107,5 +110,36 @@ describe('submitAndApprovePayment (synchronous branches)', () => {
 		await submitAndApprovePayment({ storeId: 's', orderId: 'o', submitRequest: baseReq, slipCleanup: slip });
 		expect(get(paymentModal).status).toBe(PaymentModalStatus.Failed);
 		expect(cleanupUploadedSlipFiles).toHaveBeenCalledWith(slip);
+	});
+});
+
+describe('resolveAvailablePaymentMethods — card requires an enabled EDC channel', () => {
+	const ch = (id: string, type: PaymentType, status: boolean): PaymentChannel => ({
+		id,
+		status,
+		data: { paymentId: id, name: id, description: '', type }
+	});
+	const methods = [PaymentMethod.CASH, PaymentMethod.CREDIT_CARD, PaymentMethod.QR_CODE];
+	const mockChannels = (data: PaymentChannel[]) =>
+		vi.mocked(listPaymentChannels).mockResolvedValue({ data } as never);
+
+	it('keeps card when an enabled EDC channel exists', async () => {
+		mockChannels([ch('1', PaymentType.CASH, true), ch('2', PaymentType.EDC, true)]);
+		expect(await resolveAvailablePaymentMethods('c', 's', methods)).toEqual(methods);
+	});
+
+	it('drops card when there is no EDC channel', async () => {
+		mockChannels([ch('1', PaymentType.CASH, true)]);
+		expect(await resolveAvailablePaymentMethods('c', 's', methods)).toEqual([
+			PaymentMethod.CASH,
+			PaymentMethod.QR_CODE
+		]);
+	});
+
+	it('drops card when the EDC channel is disabled', async () => {
+		mockChannels([ch('1', PaymentType.CASH, true), ch('2', PaymentType.EDC, false)]);
+		expect(await resolveAvailablePaymentMethods('c', 's', methods)).not.toContain(
+			PaymentMethod.CREDIT_CARD
+		);
 	});
 });

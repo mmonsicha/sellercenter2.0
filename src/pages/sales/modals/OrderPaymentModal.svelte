@@ -299,6 +299,7 @@
 	let paymentChannels: PaymentChannel[] = [];
 
 	$: bankChannels = toBankOptions(paymentChannels);
+	$: edcChannels = paymentChannels.filter((ch) => ch.status && ch.data?.type === PaymentType.EDC);
 
 	// Default the selection to the first bank account; keep the current pick if still valid.
 	$: bankSelectedId = bankChannels.some((b) => b.id === bankSelectedId)
@@ -921,6 +922,7 @@
 					bind:this={cardTab}
 					amount={payableAmount}
 					{t}
+					{edcChannels}
 					disabled={status === PaymentModalStatus.Submitting}
 					bind:cardType
 					bind:edcId={cardEdcId}

@@ -22,13 +22,19 @@ export interface BankTransfer {
 
 export const enum PaymentType {
 	CASH = 'cash',
-	BANK_TRANSFER = 'bankTransfer'
+	BANK_TRANSFER = 'bankTransfer',
+	// TODO(DES-2230): backend channel type for card/EDC (card payments via a bank EDC terminal)
+	EDC = 'edc'
 }
 
 export const toPaymentType = (type?: string): PaymentType | undefined => {
 	let paymentType: PaymentType | undefined;
 
-	if (type === PaymentType.CASH || type === PaymentType.BANK_TRANSFER) {
+	if (
+		type === PaymentType.CASH ||
+		type === PaymentType.BANK_TRANSFER ||
+		type === PaymentType.EDC
+	) {
 		paymentType = type as PaymentType;
 	}
 
@@ -41,6 +47,8 @@ export const translatePaymentType = (paymentType: string): string => {
 			return 'เงินสด';
 		case PaymentType.BANK_TRANSFER:
 			return 'บัญชีธนาคาร';
+		case PaymentType.EDC:
+			return 'บัตรเครดิต/เดบิต (เครื่อง EDC)';
 		default:
 			return '';
 	}

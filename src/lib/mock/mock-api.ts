@@ -516,7 +516,7 @@ const mkPaymentChannel = (
 	paymentId: number,
 	name: string,
 	description: string,
-	type: 'cash' | 'bankTransfer',
+	type: 'cash' | 'bankTransfer' | 'edc',
 	status: boolean,
 	metadata: Record<string, string> | null = null
 ) => ({
@@ -562,7 +562,10 @@ const PAYMENT_CHANNELS = [
 		provider_bank_logo: '/images/default-image.png',
 		account_number: '555-1-22222-0',
 		name: 'บริษัท พาโตน่า จำกัด'
-	})
+	}),
+	// Card via bank EDC terminal. TODO(DES-2230): backend channel type for card/EDC — mock only.
+	mkPaymentChannel(5, 105, 'EDC กสิกรไทย · เคาน์เตอร์ 1', 'เครื่อง EDC ธนาคารกสิกรไทย เคาน์เตอร์ 1', 'edc', true),
+	mkPaymentChannel(6, 106, 'EDC ไทยพาณิชย์', 'เครื่อง EDC ธนาคารไทยพาณิชย์', 'edc', false)
 ];
 
 /* ------------------------------------------------------- order payments */

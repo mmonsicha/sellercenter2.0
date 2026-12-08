@@ -4,7 +4,7 @@
 
 <script lang="ts">
 	import { formatPriceWithBath } from '$utils/format-number';
-	import { MOCK_EDC_OPTIONS } from '$lib/mock/promptpay-account';
+	import type { PaymentChannel } from '$lib/entities/payment/payment';
 
 	// PCI: this tab must NEVER collect a full card number, expiry or CVV. Only the card type,
 	// the EDC approval code and (optionally) the last 4 digits are recorded by the cashier.
@@ -12,6 +12,8 @@
 	export let amount = 0;
 	export let t: (key: string) => string;
 	export let disabled = false;
+	/** The store's enabled EDC channels (name / bank-terminal description) — options for the EDC select. */
+	export let edcChannels: PaymentChannel[] = [];
 
 	export let cardType: CardType | '' = '';
 	export let edcId = '';
@@ -131,9 +133,8 @@
 		<ssk-text size="sm" color="gray.700">{t('payment.v3.card.edc_label')}</ssk-text>
 		<select bind:value={edcId} {disabled} class="select" data-testid="order-payment.card-edc-select">
 			<option value="">{t('payment.v3.card.edc_placeholder')}</option>
-			<!-- TODO(DES-2230): EDC list is a mock until the backend exposes terminals / acquirers. -->
-			{#each MOCK_EDC_OPTIONS as opt (opt.value)}
-				<option value={opt.value}>{opt.label}</option>
+			{#each edcChannels as ch (ch.id)}
+				<option value={ch.id} title={ch.data.description}>{ch.data.name}</option>
 			{/each}
 		</select>
 	</label>
