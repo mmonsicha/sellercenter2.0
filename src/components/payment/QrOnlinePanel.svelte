@@ -103,23 +103,23 @@
 			variant="outline"
 			themeColor="gray"
 			width="full"
-			disabled={!payload}
-			on:click={copyLink}
-			data-testid="order-payment.qr-online.copy"
-		>
-			<ssk-icon slot="prefix" name={copied ? 'outline-check' : 'outline-link'} size="sm"></ssk-icon>
-			{copied ? t('payment.v3.qr.online.copied') : t('payment.v3.qr.online.copy_link')}
-		</ssk-button>
-		<ssk-button
-			variant="outline"
-			themeColor="gray"
-			width="full"
 			disabled={!qrDataUrl}
 			on:click={download}
 			data-testid="order-payment.qr-online.download"
 		>
 			<ssk-icon slot="prefix" name="outline-arrow-down-tray" size="sm"></ssk-icon>
 			{t('payment.v3.qr.online.download')}
+		</ssk-button>
+		<!-- Copy is the common action (sent over chat), so it is the primary one. -->
+		<ssk-button
+			themeColor="primary"
+			width="full"
+			disabled={!payload}
+			on:click={copyLink}
+			data-testid="order-payment.qr-online.copy"
+		>
+			<ssk-icon slot="prefix" name={copied ? 'outline-check' : 'outline-link'} size="sm"></ssk-icon>
+			{copied ? t('payment.v3.qr.online.copied') : t('payment.v3.qr.online.copy_link')}
 		</ssk-button>
 	</div>
 
