@@ -89,6 +89,15 @@
 	});
 </script>
 
+<svelte:head>
+	<!-- Looped Thai for the store initial: in the DS's loopless Noto Sans Thai a lone
+	     "ร" reads as a Latin "S". Display page only; falls back to the DS font offline. -->
+	<link
+		rel="stylesheet"
+		href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai+Looped:wght@700&display=swap"
+	/>
+</svelte:head>
+
 <main class="display" data-testid="customer-display" data-view={view.kind}>
 	{#if view.kind === 'idle'}
 		<section class="center idle" data-testid="customer-display.idle">
@@ -184,6 +193,7 @@
 		border-radius: 50%;
 		background: var(--ssk-colors-primary-500, #ec5e2a);
 		color: #fff;
+		font-family: 'Noto Sans Thai Looped', 'Noto Sans Thai', sans-serif;
 		font-size: clamp(4rem, 9vmin, 7rem);
 		font-weight: 700;
 	}
