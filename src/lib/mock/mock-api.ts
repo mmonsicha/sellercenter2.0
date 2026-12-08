@@ -622,7 +622,8 @@ function mkCreatedOrder(id: number, body: Record<string, any>) {
 	return {
 		...base,
 		order_id: id,
-		order_serial: `POS-2026-${id}`,
+		// Online orders get the ONL- running number, like the real list shows them.
+		order_serial: `${body.sale_channel?.type === 'online' ? 'ONL' : 'POS'}-2026-${id}`,
 		order_doc_ref: `DOC-${id}`,
 		refs: body.refs ?? [],
 		flow: { revision: 1, type: body.flow_type ?? 'pos' },
@@ -770,6 +771,15 @@ export function getMockAdapter(): AxiosAdapter {
 			// Settings → ช่องทางชำระเงิน toggles a channel with PUT /payment/{id}. Keep the
 			// switch in memory so the page reflects what was just switched, and so the cart's
 			// available methods change with it for the rest of the session.
+			// PUT /store/{id}/order/{orderId}/payment-type — the online cart's chosen method.
+			const payType = path.match(/\/order\/([^/]+)\/payment-type$/);
+			if (payType) {
+				const body = parseBody(config.data) as { payment_type?: string } | undefined;
+				const created = CREATED_ORDERS.get(payType[1]);
+				if (created && body?.payment_type) created.payment_type = body.payment_type;
+				return ok(config, created ?? {});
+			}
+
 			const onePayment = path.match(/\/payment\/(\d+)$/);
 			if (onePayment) {
 				const body = parseBody(config.data) as { status?: boolean } | undefined;
@@ -859,7 +869,17 @@ export function getMockAdapter(): AxiosAdapter {
 			// Postal-code lookup behind the address form's province/district fields.
 			const postal = path.match(/\/public\/postal-codes\/(\d+)$/);
 			if (postal) return ok(config, postalCodeResponse(postal[1]));
-			if (/store\/[^/]+\/orders/.test(path)) return ok(config, ORDERS_RESPONSE);
+			// Orders created this session (newest first) sit above the fixtures, with their
+			// payments task, so a sale can be paid later from the order list (DES-2230 demo).
+			if (/store\/[^/]+\/orders/.test(path)) {
+				const created = [...CREATED_ORDERS.keys()].reverse().map((id) => getOrderResponse(id));
+				const data = [...created, ...ORDERS_RESPONSE.data];
+				return ok(config, {
+					...ORDERS_RESPONSE,
+					data,
+					total_count: { ...ORDERS_RESPONSE.total_count, total: data.length }
+				});
+			}
 			// Single store: the order flow resolves the selling / pickup branch through
 			// GET /store/{id}. Must stay below the /orders route above.
 			const oneStore = path.match(/\/store\/([^/]+)$/);

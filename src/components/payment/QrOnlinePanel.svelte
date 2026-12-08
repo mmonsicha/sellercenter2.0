@@ -112,6 +112,7 @@
 		</ssk-button>
 		<!-- Copy is the common action (sent over chat), so it is the primary one. -->
 		<ssk-button
+			variant="outline"
 			themeColor="primary"
 			width="full"
 			disabled={!payload}

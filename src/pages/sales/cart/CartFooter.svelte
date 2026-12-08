@@ -38,6 +38,7 @@
 	import { getContext, tick } from 'svelte';
 	import { isDiscountValueValid } from './util.cart';
 	import { isDiscountCodeEnabled, isPaymentV3Enabled } from '$lib/feature-flags';
+	import { storeUpdateOrderPaymentType } from '$service/management-rest';
 	import { openCodOrderSaved } from '$stores/sales/cod-saved';
 	import {
 		discountCodeMessage,
@@ -754,6 +755,18 @@
 				},
 				onSuccess: async () => {
 					const orderId = $orderData.orderId ?? '';
+					// v3 (DES-2230): the create-order request carries no payment type, so persist the
+					// method picked in the cart (โอน / พร้อมเพย์ QR). Paying later from the order list
+					// reads it back to lock the modal to that one method (wireframe 7).
+					// TODO(DES-2230): confirm the backend accepts 'qrCode' as an order payment type.
+					const chosenPaymentType = $orderData.paymentType ?? '';
+					if (isPaymentV3Enabled() && chosenPaymentType) {
+						try {
+							await storeUpdateOrderPaymentType(storeId, orderId, chosenPaymentType);
+						} catch (err) {
+							console.warn('[payment] persist online payment type failed:', err);
+						}
+					}
 					// createOrder returns only the orderId — fetch the order to get its
 					// serial (running number) so the modal title shows it, not '-'.
 					try {
