@@ -54,6 +54,7 @@
 	import PaymentSuccessModal from './modals/PaymentSuccessModal.svelte';
 	import PaymentSelectedMethodModal from './modals/SelectedPaymentMethodModal.svelte';
 	import SimplifiedPaymentSuccessModal from './modals/SimplifiedPaymentSuccessModal.svelte';
+	import CodOrderSavedModal from './modals/CodOrderSavedModal.svelte';
 	import OrderPaymentModal from './modals/OrderPaymentModal.svelte';
 	import NoPaymentChannelModal from './modals/NoPaymentChannelModal.svelte';
 	import SettingsPrinterDetail from './modals/SettingsPrinterDetailModal.svelte';
@@ -426,6 +427,7 @@
 
 <PaymentSuccessModal onPrint={printOrderReceipt} />
 <SimplifiedPaymentSuccessModal />
+<CodOrderSavedModal />
 <SettingsPrinterDetail />
 
 {#await loadPromise}

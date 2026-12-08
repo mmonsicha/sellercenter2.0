@@ -43,12 +43,14 @@
 	import { posPublisher } from '$lib/customer-display/channel';
 	import PaymentMethodTabs from '$components/payment/PaymentMethodTabs.svelte';
 	import QrPaymentTab from '$components/payment/QrPaymentTab.svelte';
+	import QrOnlinePanel from '$components/payment/QrOnlinePanel.svelte';
 	import QrConfirmDialog from '$components/payment/QrConfirmDialog.svelte';
 	import CardManualTab from '$components/payment/CardManualTab.svelte';
 	import type { CardType } from '$components/payment/CardManualTab.svelte';
 	import CodTab from '$components/payment/CodTab.svelte';
 	import { onMount, tick, getContext } from 'svelte';
 	import { openModal } from '$stores/sales/modals';
+	import { openCodOrderSaved } from '$stores/sales/cod-saved';
 	import { currentLanguage } from '$stores/i18n';
 	import type { I18nStore, ToastStore } from '@sellsuki-org/sellsuki-components';
 
@@ -195,6 +197,9 @@
 	$: isQrMethod = activeMethod === PaymentMethod.QR_CODE;
 	$: isCardMethod = activeMethod === PaymentMethod.CREDIT_CARD;
 	$: isCodMethod = activeMethod === PaymentMethod.COD;
+	// Online order paying by PromptPay QR (DES-2230 wireframe 7.3): share-with-customer view,
+	// "close, pay later" footer — no display targets, no primary confirm button.
+	$: isOnlineQr = paymentV3 && $paymentModal.channel === 'online' && isQrMethod;
 
 	// v3 tab state (QR / card). Cash / bank state stays below, unchanged.
 	let qrDataUrl = '';
@@ -208,6 +213,10 @@
 	let cardApprovalCode = '';
 	let cardLast4 = '';
 	let isCardValid = false;
+
+	// Method of the tender being submitted. `activeMethod` can't be trusted once the payment
+	// lands: paid > 0 drops cash/COD from effectiveMethods and the tab silently moves on.
+	let submittedMethod: PaymentMethod | null = null;
 
 	let cashAmount = '';
 	let bankSelectedId: string = '';
@@ -353,6 +362,7 @@
 	}
 
 	function resetForm() {
+		submittedMethod = null;
 		cashAmount = '';
 		bankSelectedId = '';
 		bankSlipFile = null;
@@ -475,6 +485,7 @@
 			return;
 		}
 
+		submittedMethod = activeMethod;
 		await submitPayment({ storeId, orderId, submitRequest, slipCleanup });
 	}
 
@@ -691,6 +702,23 @@
 			void showPaymentToast('order.payment.toast.success');
 			return;
 		}
+		if (paymentV3 && submittedMethod === PaymentMethod.COD) {
+			// COD: no money was received, so NOT the generic "ชำระเงินสำเร็จ" + receipt screen
+			// (F6). Capture what the result modal needs before the cart / modal state is cleared.
+			const saved = {
+				orderId: $paymentModal.orderId,
+				orderSerial: $paymentModal.orderSerial,
+				// payableAmount is already 0 here (the tender is recorded) — use the order total
+				amount: $paymentModal.totalAmount,
+				isHomeService: $paymentModal.isHomeService
+			};
+			ClearAllItem();
+			resetForm();
+			closePaymentModal();
+			await tick();
+			openCodOrderSaved(saved);
+			return;
+		}
 		ClearAllItem();
 		resetForm();
 		closePaymentModal();
@@ -735,17 +763,22 @@
 
 	<div slot="body" class="pay-modal-body">
 		{#if status === PaymentModalStatus.Idle || status === PaymentModalStatus.Submitting}
-			<div class="pay-summary" data-testid="order-payment.modal">
-				<ssk-text size="xl" color="gray.800">{summaryAmountLabel}</ssk-text>
-				<ssk-text
-					size="4xl"
-					color="primary.500"
-					fontweight="medium"
-					data-testid="order-payment.amount-total"
-				>
-					{formatPriceWithBath(payableAmount)}
-				</ssk-text>
-			</div>
+			{#if isOnlineQr}
+				<!-- the QR panel shows the amount itself -->
+				<div data-testid="order-payment.modal"></div>
+			{:else}
+				<div class="pay-summary" data-testid="order-payment.modal">
+					<ssk-text size="xl" color="gray.800">{summaryAmountLabel}</ssk-text>
+					<ssk-text
+						size="4xl"
+						color="primary.500"
+						fontweight="medium"
+						data-testid="order-payment.amount-total"
+					>
+						{formatPriceWithBath(payableAmount)}
+					</ssk-text>
+				</div>
+			{/if}
 
 			{#if showMethodTabs && paymentV3}
 				<PaymentMethodTabs
@@ -910,6 +943,15 @@
 						disabled={status === PaymentModalStatus.Submitting}
 					/>
 				</div>
+			{:else if isOnlineQr}
+				<QrOnlinePanel
+					amount={payableAmount}
+					{orderSerial}
+					{t}
+					bind:qrDataUrl
+					bind:generatedAt={qrGeneratedAt}
+					onConfirmPaid={() => (qrConfirmOpen = true)}
+				/>
 			{:else if isQrMethod}
 				<QrPaymentTab
 					amount={payableAmount}
@@ -957,6 +999,20 @@
 	</div>
 
 	<div slot="footer" class="pay-modal-footer">
+		{#if isOnlineQr}
+			<!-- Closing never cancels the order/transaction (see _onClose): it stays unpaid and is
+			     confirmed later from the order list (record-payment modal). -->
+			<ssk-button
+				variant="solid-light"
+				themeColor="gray"
+				width="full"
+				on:click={_onClose}
+				disabled={hideCloseButton}
+				data-testid="order-payment.button.close-pay-later"
+			>
+				{t('payment.v3.qr.online.close_later')}
+			</ssk-button>
+		{:else}
 		<div class="footer-row">
 			<ssk-button
 				variant="solid-light"
@@ -1004,6 +1060,7 @@
 					fallbackLang="default"
 				/>
 			</ssk-button>
+		{/if}
 		{/if}
 	</div>
 </ModalWithDivider>

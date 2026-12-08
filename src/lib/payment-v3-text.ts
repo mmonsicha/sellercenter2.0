@@ -27,6 +27,18 @@ export const PAYMENT_V3_TEXT: Record<string, { th: string; en: string }> = {
 	},
 	'payment.v3.qr.cta.confirm': { th: 'ยืนยันรับเงิน', en: 'Confirm received' },
 
+	// Online order: share the QR with the customer instead of showing it at the counter (wireframe 7.3)
+	'payment.v3.qr.online.copy_link': { th: 'คัดลอกลิงก์ QR ส่งลูกค้า', en: 'Copy QR link for customer' },
+	'payment.v3.qr.online.copied': { th: 'คัดลอกแล้ว ✓', en: 'Copied ✓' },
+	'payment.v3.qr.online.download': { th: 'ดาวน์โหลดรูป QR', en: 'Download QR image' },
+	'payment.v3.qr.online.info': {
+		th: 'ส่งให้ลูกค้าทางแชท แล้วปิดหน้าต่างได้ เห็นเงินเข้าเมื่อไรค่อยกลับมายืนยันจากหน้ารายการ',
+		en: 'Send it to the customer in chat, then close this window. When you see the money arrive, come back and confirm from the order list'
+	},
+	'payment.v3.qr.online.paid_prompt': { th: 'ลูกค้าโอนมาแล้ว?', en: 'Customer already paid?' },
+	'payment.v3.qr.online.confirm_link': { th: 'ยืนยันรับเงิน', en: 'Confirm received' },
+	'payment.v3.qr.online.close_later': { th: 'ปิด ชำระภายหลัง', en: 'Close, pay later' },
+
 	'payment.v3.qr_full.amount_label': { th: 'ยอดที่ต้องชำระ', en: 'Amount due' },
 	'payment.v3.qr_full.caption': {
 		th: 'PromptPay · สแกนด้วยแอปธนาคาร ยอดเติมให้อัตโนมัติ',
@@ -87,6 +99,16 @@ export const PAYMENT_V3_TEXT: Record<string, { th: string; en: string }> = {
 		en: 'The order waits for payment at handover. Do not collect money now'
 	},
 	'payment.v3.cod.cta.save': { th: 'บันทึกออเดอร์', en: 'Save order' },
+
+	// COD "order saved" result modal (wireframe 6.2, F6)
+	'payment.v3.cod_saved.title': { th: 'บันทึกออเดอร์แล้ว', en: 'Order saved' },
+	'payment.v3.cod_saved.badge': { th: 'รอเก็บเงินปลายทาง', en: 'Awaiting cash on delivery' },
+	'payment.v3.cod_saved.amount_label': { th: 'ยอดที่ต้องเก็บ', en: 'Amount to collect' },
+	'payment.v3.cod_saved.print_label': { th: 'พิมพ์ใบปะหน้า', en: 'Print shipping label' },
+	'payment.v3.cod_saved.print_work_order': { th: 'พิมพ์ใบงาน', en: 'Print work order' },
+	'payment.v3.cod_saved.print_sales_order': { th: 'พิมพ์ใบสั่งขาย', en: 'Print sales order' },
+	'payment.v3.cod_saved.print_failed': { th: 'พิมพ์เอกสารไม่สำเร็จ', en: 'Could not print the document' },
+	'payment.v3.cod_saved.next_sale': { th: 'ขายรายการถัดไป', en: 'Next sale' },
 
 	// Customer display (second screen) — cashier side
 	'payment.v3.display.open': { th: 'เปิดจอลูกค้า', en: 'Open customer display' },

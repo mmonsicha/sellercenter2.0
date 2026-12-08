@@ -37,7 +37,8 @@
 	import type { I18nStore, ToastStore } from '@sellsuki-org/sellsuki-components';
 	import { getContext, tick } from 'svelte';
 	import { isDiscountValueValid } from './util.cart';
-	import { isDiscountCodeEnabled } from '$lib/feature-flags';
+	import { isDiscountCodeEnabled, isPaymentV3Enabled } from '$lib/feature-flags';
+	import { openCodOrderSaved } from '$stores/sales/cod-saved';
 	import {
 		discountCodeMessage,
 		listAvailableDiscountCodes,
@@ -769,7 +770,9 @@
 						orderId,
 						orderSerial: $orderData.orderSerial ?? '',
 						totalAmount: summary,
-						methods: availableMethods
+						methods: availableMethods,
+						// Online: the QR view is the share-with-customer variant (wireframe 7.3).
+						channel: 'online'
 					});
 					try {
 						await initPaymentTransaction({ storeId, orderId });
@@ -806,7 +809,20 @@
 				if ($deliveryGroups.length > 0) commitDeliveryGroupsToOrder();
 			},
 			onSuccess: async () => {
+				// Read before getOrder() replaces orderData with the server copy.
+				const isCodOrder = isPaymentV3Enabled() && $orderData.paymentType === PaymentType.Cod;
 				await getOrder($currentStore.id!, $orderData.orderId!);
+
+				// Online COD (payment v3, wireframe 6.2): no payment modal and no money received —
+				// show the "order saved" result. Captured here, before clearData() wipes the order.
+				if (isCodOrder) {
+					openCodOrderSaved({
+						orderId: $orderData.orderId ?? '',
+						orderSerial: $orderData.orderSerial ?? '',
+						amount: summary,
+						isHomeService: fullfilmentType === FullfilmentType.OnSite
+					});
+				}
 
 				await linkOrderToCustomer();
 
@@ -874,7 +890,8 @@
 						orderId,
 						orderSerial: $orderData.orderSerial ?? '',
 						totalAmount: summary,
-						methods: availableMethods
+						methods: availableMethods,
+						isHomeService: fullfilmentType === FullfilmentType.OnSite
 					});
 					try {
 						await initPaymentTransaction({ storeId, orderId });

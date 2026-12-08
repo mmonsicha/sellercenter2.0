@@ -71,7 +71,16 @@ export interface PaymentModalState {
 	 *  the order is real customer data. On success/partial-owe it reloads the
 	 *  order list instead of touching the cart (there is no cart in this flow). */
 	context: 'checkout' | 'record';
+	/** Sale channel the modal was opened for (DES-2230). 'online' = the customer is not at
+	 *  the counter, so the PromptPay QR view is the share-with-customer variant (wireframe 7.3)
+	 *  instead of the POS display-target one. Defaults to 'pos'. */
+	channel: PaymentModalChannel;
+	/** The sale is an on-site / home-service fulfilment — the COD "order saved" modal then
+	 *  offers a work order (ใบงาน) instead of a shipping label. */
+	isHomeService: boolean;
 }
+
+export type PaymentModalChannel = 'pos' | 'online';
 
 const initial: PaymentModalState = {
 	status: PaymentModalStatus.Idle,
@@ -83,7 +92,9 @@ const initial: PaymentModalState = {
 	transactionId: '',
 	methods: getOfflinePaymentMethods(),
 	usedMethods: [],
-	context: 'checkout'
+	context: 'checkout',
+	channel: 'pos',
+	isHomeService: false
 };
 
 export const paymentModal = writable<PaymentModalState>(initial);
@@ -175,6 +186,8 @@ export function openPaymentModal(args: {
 	orderSerial: string;
 	totalAmount: number;
 	methods?: PaymentMethod[];
+	channel?: PaymentModalChannel;
+	isHomeService?: boolean;
 }) {
 	pollGeneration++;
 	paymentModal.set({
@@ -183,7 +196,9 @@ export function openPaymentModal(args: {
 		orderId: args.orderId,
 		orderSerial: args.orderSerial,
 		totalAmount: args.totalAmount,
-		methods: args.methods ?? getOfflinePaymentMethods()
+		methods: args.methods ?? getOfflinePaymentMethods(),
+		channel: args.channel ?? 'pos',
+		isHomeService: args.isHomeService ?? false
 	});
 }
 
@@ -196,6 +211,7 @@ export function openRecordPaymentModal(args: {
 	transactionId: string;
 	usedMethods: string[];
 	methods?: PaymentMethod[];
+	channel?: PaymentModalChannel;
 }) {
 	pollGeneration++;
 	paymentModal.set({
@@ -209,7 +225,8 @@ export function openRecordPaymentModal(args: {
 		paidAmount: args.paidAmount,
 		transactionId: args.transactionId,
 		usedMethods: args.usedMethods,
-		methods: args.methods ?? getOfflinePaymentMethods()
+		methods: args.methods ?? getOfflinePaymentMethods(),
+		channel: args.channel ?? 'pos'
 	});
 }
 
@@ -631,7 +648,8 @@ export async function tryOpenRecordPaymentModal(order: Order): Promise<boolean> 
 		paidAmount: txn.paidAmount ?? 0,
 		transactionId: txn.transactionId,
 		usedMethods: txn.payments.map((p) => p.method).filter((m): m is string => !!m),
-		methods
+		methods,
+		channel: order.saleChannel?.type === SaleChannelType.Online ? 'online' : 'pos'
 	});
 	return true;
 }
