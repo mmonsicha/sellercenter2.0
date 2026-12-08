@@ -20,7 +20,6 @@ Existing key reused: `payment.method.*`, `payment.cta.confirm` (unchanged). New 
 | `payment.v3.qr.target.this_screen` | จอนี้ (เต็มจอ) | This screen (full screen) |
 | `payment.v3.qr.target.customer_display` | จอลูกค้า · ยังไม่ได้จับคู่ | Customer display · not paired |
 | `payment.v3.qr.target.edc` | เครื่อง EDC · ยังไม่ได้เชื่อม | EDC terminal · not connected |
-| `payment.v3.qr.note` | ลูกค้าสแกนแล้ว ตรวจเงินเข้าในแอปธนาคารของร้านก่อนกดยืนยัน | After the customer scans, check the money arrived in the store's banking app before confirming |
 | `payment.v3.qr.cta.confirm` | ยืนยันรับเงิน | Confirm received |
 | `payment.v3.qr.online.copy_link` | คัดลอกลิงก์ | Copy link |
 | `payment.v3.qr.online.copied` | คัดลอกแล้ว | Copied |
@@ -35,10 +34,8 @@ Existing key reused: `payment.method.*`, `payment.cta.confirm` (unchanged). New 
 | `payment.v3.qr_confirm.into_account` | เข้าบัญชี | Into account |
 | `payment.v3.qr_confirm.generated_at` | QR สร้างเมื่อ | QR generated at |
 | `payment.v3.qr_confirm.ref_label` | เลขอ้างอิง 4 ตัวท้ายจากแอปธนาคาร (ไม่บังคับ) | Last 4 characters of the reference from the banking app (optional) |
-| `payment.v3.qr_confirm.ref_helper` | ช่วยให้ตรวจสอบรายการย้อนหลังได้ง่ายขึ้น | Makes the transaction easier to trace later |
 | `payment.v3.qr_confirm.slip_ref_label` | เลขอ้างอิงจากสลิป (ไม่บังคับ) | Reference number from the slip (optional) |
 | `payment.v3.qr_confirm.slip_ref_placeholder` | เช่น 016342153829ABC | e.g. 016342153829ABC |
-| `payment.v3.qr_confirm.slip_ref_helper` | ดูจากสลิปที่ลูกค้าส่งมาทางแชท ใช้ตรวจสอบรายการย้อนหลัง | From the slip the customer sent in chat, for tracing the payment later |
 | `payment.v3.qr_confirm.not_yet` | ยังไม่เห็นเงินเข้า | Money not received yet |
 | `payment.v3.qr_confirm.received` | เงินเข้าแล้ว | Money received |
 | `payment.v3.card.mode` | โหมด: บันทึกเอง | Mode: manual entry |

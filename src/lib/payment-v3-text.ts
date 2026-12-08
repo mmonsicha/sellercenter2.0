@@ -24,10 +24,6 @@ export const PAYMENT_V3_TEXT: Record<string, { th: string; en: string }> = {
 		th: 'เครื่อง EDC · ยังไม่ได้เชื่อม',
 		en: 'EDC terminal · not connected'
 	},
-	'payment.v3.qr.note': {
-		th: 'ลูกค้าสแกนแล้ว ตรวจเงินเข้าในแอปธนาคารของร้านก่อนกดยืนยัน',
-		en: "After the customer scans, check the money arrived in the store's banking app before confirming"
-	},
 	'payment.v3.qr.cta.confirm': { th: 'ยืนยันรับเงิน', en: 'Confirm received' },
 
 	// Online order: share the QR with the customer instead of showing it at the counter (wireframe 7.3)
@@ -55,10 +51,6 @@ export const PAYMENT_V3_TEXT: Record<string, { th: string; en: string }> = {
 		th: 'เลขอ้างอิง 4 ตัวท้ายจากแอปธนาคาร (ไม่บังคับ)',
 		en: 'Last 4 characters of the reference from the banking app (optional)'
 	},
-	'payment.v3.qr_confirm.ref_helper': {
-		th: 'ช่วยให้ตรวจสอบรายการย้อนหลังได้ง่ายขึ้น',
-		en: 'Makes the transaction easier to trace later'
-	},
 	'payment.v3.qr_confirm.slip_ref_label': {
 		th: 'เลขอ้างอิงจากสลิป (ไม่บังคับ)',
 		en: 'Reference number from the slip (optional)'
@@ -66,10 +58,6 @@ export const PAYMENT_V3_TEXT: Record<string, { th: string; en: string }> = {
 	'payment.v3.qr_confirm.slip_ref_placeholder': {
 		th: 'เช่น 016342153829ABC',
 		en: 'e.g. 016342153829ABC'
-	},
-	'payment.v3.qr_confirm.slip_ref_helper': {
-		th: 'ดูจากสลิปที่ลูกค้าส่งมาทางแชท ใช้ตรวจสอบรายการย้อนหลัง',
-		en: 'From the slip the customer sent in chat, for tracing the payment later'
 	},
 	'payment.v3.qr_confirm.not_yet': { th: 'ยังไม่เห็นเงินเข้า', en: 'Money not received yet' },
 	'payment.v3.qr_confirm.received': { th: 'เงินเข้าแล้ว', en: 'Money received' },

@@ -65,7 +65,6 @@
 			size="md"
 			label={t(`${refPrefix}_label`)}
 			placeholder={mode === 'online' ? t('payment.v3.qr_confirm.slip_ref_placeholder') : ''}
-			helperText={t(`${refPrefix}_helper`)}
 			value={reference}
 			limit={refLimit}
 			on:input={handleRefInput}

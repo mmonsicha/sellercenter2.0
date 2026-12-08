@@ -173,11 +173,6 @@
 			{/if}
 		</div>
 	{/if}
-
-	<div class="note">
-		<ssk-icon name="outline-information-circle" size="md" color="sky.500"></ssk-icon>
-		<ssk-text size="sm" color="gray.700">{t('payment.v3.qr.note')}</ssk-text>
-	</div>
 </div>
 
 {#if fullscreen}
@@ -322,12 +317,4 @@
 		color: #fff;
 	}
 
-	.note {
-		display: flex;
-		align-items: flex-start;
-		gap: 0.5rem;
-		padding: 0.75rem 1rem;
-		border-radius: 8px;
-		background: var(--ssk-colors-sky-50);
-	}
 </style>
