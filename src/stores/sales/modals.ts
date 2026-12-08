@@ -6,6 +6,7 @@ type ModalType =
 	| 'simplified-payment-success'
 	| 'simplified-payment-success-with-printer-detail'
 	| 'cod-order-saved'
+	| 'pos-paid'
 	| null;
 
 export const activeModal = writable<ModalType>(null);

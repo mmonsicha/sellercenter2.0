@@ -56,6 +56,7 @@
 	import { onMount, tick, getContext } from 'svelte';
 	import { openModal } from '$stores/sales/modals';
 	import { openCodOrderSaved } from '$stores/sales/cod-saved';
+	import { openPosPaid } from '$stores/sales/pos-paid';
 	import { currentLanguage } from '$stores/i18n';
 	import type { I18nStore, ToastStore } from '@sellsuki-org/sellsuki-components';
 
@@ -222,6 +223,9 @@
 	// Method of the tender being submitted. `activeMethod` can't be trusted once the payment
 	// lands: paid > 0 drops cash/COD from effectiveMethods and the tab silently moves on.
 	let submittedMethod: PaymentMethod | null = null;
+	// Change owed on the submitted cash tender — captured at submit, since payableAmount drops
+	// to 0 once the payment lands (changeAmount would then equal the whole cash received).
+	let submittedChange: number | undefined;
 
 	let cashAmount = '';
 	let bankSelectedId: string = '';
@@ -374,6 +378,7 @@
 
 	function resetForm() {
 		submittedMethod = null;
+		submittedChange = undefined;
 		cashAmount = '';
 		bankSelectedId = '';
 		bankSlipFile = null;
@@ -525,6 +530,7 @@
 		}
 
 		submittedMethod = activeMethod;
+		submittedChange = isCashMethod ? changeAmount : undefined;
 		const payOrderId = await resolveOrderId(slipCleanup);
 		if (!payOrderId) return;
 		await submitPayment({ storeId, orderId: payOrderId, submitRequest, slipCleanup });
@@ -709,7 +715,7 @@
 					posPublisher.publish({
 						type: 'paid',
 						method: activeMethod,
-						change: isCashMethod ? changeAmount : undefined
+						change: isCashMethod ? submittedChange ?? changeAmount : undefined
 					});
 				}
 				void handleSuccessTransition();
@@ -766,6 +772,27 @@
 			closePaymentModal();
 			await tick();
 			openCodOrderSaved(saved);
+			return;
+		}
+		if (paymentV3 && $paymentModal.channel === 'pos') {
+			// PAT-2858 §4.4: order number, amount paid, change, print receipt, next sale.
+			const paid = {
+				orderId: $paymentModal.orderId,
+				orderSerial: $paymentModal.orderSerial,
+				amount: $paymentModal.totalAmount,
+				change: submittedMethod === PaymentMethod.CASH ? submittedChange : undefined
+			};
+			ClearAllItem();
+			resetForm();
+			closePaymentModal();
+			await tick();
+			openPosPaid({
+				orderId: paid.orderId,
+				orderSerial: paid.orderSerial,
+				paidAmount: paid.amount,
+				change: paid.change
+			});
+			void showPaymentToast('order.payment.toast.success');
 			return;
 		}
 		ClearAllItem();

@@ -23,6 +23,7 @@
 		showDeliveryDetail
 	} from '$stores/order/delivery-group';
 	import { DeliveryGroupKind, handoverItemQty } from '$lib/entities/order/delivery-group';
+	import { isPosCodAllowed } from '$utils/cod-eligibility';
 	import {
 		clearPayment,
 		makeAttributesPayment,
@@ -67,7 +68,7 @@
 		getOnlinePaymentMethods,
 		getOfflinePaymentMethods,
 		onlineModalMethod,
-		type PaymentMethod
+		PaymentMethod
 	} from '$lib/entities/payment/payment-method';
 	import {
 		getCustomerByIdWithAccess,
@@ -871,10 +872,17 @@
 		// has no usable payment channel, and drive the modal's tabs from real config.
 		let availableMethods: PaymentMethod[] = [];
 		if (isSukipay && storeId) {
-			// TODO(DES-2230): COD eligibility (every item is delivery / home-service) is decided
-			// here, not in the modal — drop PaymentMethod.COD from the offline list when the cart
-			// is not eligible. Until that rule exists, v3 offers COD on every offline sale.
-			const contextMethods = isOnline ? getOnlinePaymentMethods() : getOfflinePaymentMethods();
+			// COD eligibility is decided here, not in the modal: POS drops COD for a รับทันที sale
+			// (PAT-2858 §1.1). Online picks its method in the cart, which already filters COD.
+			const offline = getOfflinePaymentMethods().filter(
+				(m) =>
+					m !== PaymentMethod.COD ||
+					isPosCodAllowed(
+						fullfilmentType,
+						$deliveryGroups.map((g) => g.kind)
+					)
+			);
+			const contextMethods = isOnline ? getOnlinePaymentMethods() : offline;
 			availableMethods = await resolveAvailablePaymentMethods(companyId, storeId, contextMethods);
 			if (availableMethods.length === 0) {
 				showNoPaymentChannelModal();

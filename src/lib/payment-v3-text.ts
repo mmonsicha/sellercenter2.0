@@ -127,6 +127,15 @@ export const PAYMENT_V3_TEXT: Record<string, { th: string; en: string }> = {
 	'payment.v3.cod.cta.save': { th: 'บันทึกออเดอร์', en: 'Save order' },
 
 	// COD "order saved" result modal (wireframe 6.2, F6)
+	'payment.v3.pos_paid.title': { th: 'ชำระเงินสำเร็จ', en: 'Payment complete' },
+	'payment.v3.pos_paid.paid_label': { th: 'ยอดที่ชำระ', en: 'Amount paid' },
+	'payment.v3.pos_paid.change_label': { th: 'เงินทอน', en: 'Change' },
+	'payment.v3.pos_paid.print_receipt': { th: 'พิมพ์ใบเสร็จ', en: 'Print receipt' },
+	'payment.v3.pos_paid.print_failed': {
+		th: 'พิมพ์ใบเสร็จไม่สำเร็จ ลองใหม่อีกครั้ง',
+		en: 'Could not print the receipt. Please try again'
+	},
+	'payment.v3.pos_paid.next_sale': { th: 'ขายรายการถัดไป', en: 'Next sale' },
 	'payment.v3.cod_saved.title': { th: 'บันทึกออเดอร์แล้ว', en: 'Order saved' },
 	'payment.v3.cod_saved.badge': { th: 'รอเก็บเงินปลายทาง', en: 'Awaiting cash on delivery' },
 	'payment.v3.cod_saved.amount_label': { th: 'ยอดที่ต้องเก็บ', en: 'Amount to collect' },

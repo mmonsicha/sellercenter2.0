@@ -64,6 +64,12 @@ Existing key reused: `payment.method.*`, `payment.cta.confirm` (unchanged). New 
 | `payment.v3.cod.includes` | รวมค่าจัดส่ง/ค่าเดินทาง | Includes delivery / travel fee |
 | `payment.v3.cod.warning` | ออเดอร์จะรอเก็บเงินตอนส่งมอบ ไม่ต้องรับเงินตอนนี้ | The order waits for payment at handover. Do not collect money now |
 | `payment.v3.cod.cta.save` | บันทึกออเดอร์ | Save order |
+| `payment.v3.pos_paid.title` | ชำระเงินสำเร็จ | Payment complete |
+| `payment.v3.pos_paid.paid_label` | ยอดที่ชำระ | Amount paid |
+| `payment.v3.pos_paid.change_label` | เงินทอน | Change |
+| `payment.v3.pos_paid.print_receipt` | พิมพ์ใบเสร็จ | Print receipt |
+| `payment.v3.pos_paid.print_failed` | พิมพ์ใบเสร็จไม่สำเร็จ ลองใหม่อีกครั้ง | Could not print the receipt. Please try again |
+| `payment.v3.pos_paid.next_sale` | ขายรายการถัดไป | Next sale |
 | `payment.v3.cod_saved.title` | บันทึกออเดอร์แล้ว | Order saved |
 | `payment.v3.cod_saved.badge` | รอเก็บเงินปลายทาง | Awaiting cash on delivery |
 | `payment.v3.cod_saved.amount_label` | ยอดที่ต้องเก็บ | Amount to collect |
