@@ -12,6 +12,8 @@ import {
 	type DeliveryOption
 } from '$lib/entities/order/order';
 import { PaymentMode } from '$lib/entities/configuration/configuration';
+import { isPaymentV3Enabled } from '$lib/feature-flags';
+import { PaymentMethod } from '$lib/entities/payment/payment-method';
 import { SlipPaymentState } from '$lib/entities/payment/payment-transaction';
 import {
 	deliveryTaskStatusI18nKey,
@@ -355,7 +357,10 @@ export function shouldUseSukipayOnline(
 	paymentMode: string | undefined,
 	paymentType: string | undefined
 ): boolean {
-	return paymentMode === PaymentMode.Sukipay && paymentType === PaymentType.BankTransfer;
+	if (paymentMode !== PaymentMode.Sukipay) return false;
+	if (paymentType === PaymentType.BankTransfer) return true;
+	// v3 (DES-2230): PromptPay QR is its own online choice (wireframe 7.2) and is paid via SukiPay.
+	return isPaymentV3Enabled() && paymentType === PaymentMethod.QR_CODE;
 }
 
 export function findPaymentLabelBySaleOrigin(saleOrigin?: string): string {

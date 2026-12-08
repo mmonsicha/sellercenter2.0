@@ -63,6 +63,7 @@
 	import {
 		getOnlinePaymentMethods,
 		getOfflinePaymentMethods,
+		onlineModalMethod,
 		type PaymentMethod
 	} from '$lib/entities/payment/payment-method';
 	import {
@@ -718,7 +719,7 @@
 		const companyId = $currentCompany?.id ?? '';
 		const storeId = $currentStore?.id ?? '';
 		const cfg = $configurationStore.data.companies[companyId];
-		// SukiPay online is used ONLY when the chosen payment method is bank transfer;
+		// SukiPay online is used ONLY for bank transfer (and, with payment v3, PromptPay QR);
 		// any other method falls back to the legacy POS_ONLINE flow (no payment modal).
 		const useSukipay = shouldUseSukipayOnline(cfg?.paymentMode, $orderData.paymentType);
 
@@ -727,11 +728,10 @@
 			// has no usable payment channel, and drive the modal's tabs from real config.
 			let availableMethods: PaymentMethod[] = [];
 			if (storeId) {
-				availableMethods = await resolveAvailablePaymentMethods(
-					companyId,
-					storeId,
-					getOnlinePaymentMethods()
-				);
+				// Wireframe 7: the modal shows ONLY the method picked in the cart (no tabs).
+				const chosen = onlineModalMethod($orderData.paymentType);
+				const onlineMethods = getOnlinePaymentMethods().filter((m) => !chosen || m === chosen);
+				availableMethods = await resolveAvailablePaymentMethods(companyId, storeId, onlineMethods);
 				if (availableMethods.length === 0) {
 					showNoPaymentChannelModal();
 					return;

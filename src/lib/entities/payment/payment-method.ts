@@ -106,3 +106,14 @@ export function getOfflinePaymentMethods(): PaymentMethod[] {
 export function getOnlinePaymentMethods(): PaymentMethod[] {
 	return isPaymentV3Enabled() ? ONLINE_PAYMENT_METHODS_V3 : ONLINE_PAYMENT_METHODS;
 }
+
+/**
+ * The single modal method an online order was saved with (DES-2230, wireframe 7: the modal
+ * is locked to the method chosen in the cart — no switching tabs after saving).
+ * `paymentType` is the order's payment type ('bankTransfer' | 'qrCode' | ...).
+ */
+export function onlineModalMethod(paymentType: string | undefined): PaymentMethod | undefined {
+	if (paymentType === PaymentMethod.BANK_TRANSFER) return PaymentMethod.BANK_TRANSFER;
+	if (paymentType === PaymentMethod.QR_CODE) return PaymentMethod.QR_CODE;
+	return undefined;
+}

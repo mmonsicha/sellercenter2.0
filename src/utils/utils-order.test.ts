@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import {
 	getBadgeOrderStatus,
 	deliveryMethodLabel,
@@ -350,6 +350,15 @@ describe('shouldUseSukipayOnline', () => {
 	it('false when company is not in SukiPay mode', () => {
 		expect(shouldUseSukipayOnline(undefined, PaymentType.BankTransfer)).toBe(false);
 	});
+
+	it('QR (PromptPay) goes through SukiPay only when payment v3 is on', () => {
+		vi.stubEnv('VITE_ENABLE_PAYMENT_V3', 'false');
+		expect(shouldUseSukipayOnline(PaymentMode.Sukipay, 'qrCode')).toBe(false);
+		vi.stubEnv('VITE_ENABLE_PAYMENT_V3', 'true');
+		expect(shouldUseSukipayOnline(PaymentMode.Sukipay, 'qrCode')).toBe(true);
+		expect(shouldUseSukipayOnline(undefined, 'qrCode')).toBe(false);
+		vi.unstubAllEnvs();
+	});
 });
 
 // MULTI-DESTINATION-REWORK.md §3: read paths must sum every delivery's fee instead of
@@ -403,5 +412,15 @@ describe('deliveryMethodLabel — more than one delivery', () => {
 			deliveries: [{ type: ShippingType.Standard, method: 'flash' }, { type: ShippingType.SameDay }]
 		} as unknown as Order;
 		expect(getDeliveryMethod(order)?.value).toBe('flash');
+	});
+});
+
+describe('onlineModalMethod (DES-2230 wireframe 7: modal locked to the cart choice)', () => {
+	it('maps the order payment type to the single modal method', async () => {
+		const { onlineModalMethod, PaymentMethod } = await import('$lib/entities/payment/payment-method');
+		expect(onlineModalMethod('bankTransfer')).toBe(PaymentMethod.BANK_TRANSFER);
+		expect(onlineModalMethod('qrCode')).toBe(PaymentMethod.QR_CODE);
+		expect(onlineModalMethod('cod')).toBeUndefined();
+		expect(onlineModalMethod(undefined)).toBeUndefined();
 	});
 });

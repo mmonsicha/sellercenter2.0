@@ -77,7 +77,7 @@
 		basicCategoryLabel,
 		type DeliveryGroup
 	} from '$lib/entities/order/delivery-group';
-	import { isMultiParcelEnabled } from '$lib/feature-flags';
+	import { isMultiParcelEnabled, isPaymentV3Enabled } from '$lib/feature-flags';
 	import {
 		ResetPhysicalLineFulfilment,
 		SetCartItemPickupStore,
@@ -612,8 +612,9 @@
 	// `hidden` options are planned but not offered yet (QR code — no backend flow).
 	const ONLINE_PAYMENT_OPTIONS: { value: string; label: string; icon: string; hidden?: boolean }[] = [
 		{ value: PaymentType.BankTransfer, label: 'โอนผ่านธนาคาร', icon: 'outline-building-library' },
-		{ value: PaymentType.Cod, label: 'เก็บเงินปลายทาง (COD)', icon: 'outline-truck' },
-		{ value: 'qrCode', label: 'QR Code', icon: 'outline-qr-code', hidden: true }
+		// v3 (DES-2230, wireframe 7.2): order โอน · พร้อมเพย์ QR · COD; QR only behind the flag.
+		{ value: 'qrCode', label: 'พร้อมเพย์ QR', icon: 'outline-qr-code', hidden: !isPaymentV3Enabled() },
+		{ value: PaymentType.Cod, label: 'เก็บเงินปลายทาง (COD)', icon: 'outline-truck' }
 	];
 	// COD is collected by the courier on delivery, so it needs a parcel going out AND no
 	// รับภายหลัง group — goods the customer collects at a branch can't be paid on delivery.

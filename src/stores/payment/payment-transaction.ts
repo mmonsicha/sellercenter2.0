@@ -18,7 +18,8 @@ import {
 	PaymentMethod,
 	PaymentProvider,
 	getOfflinePaymentMethods,
-	getOnlinePaymentMethods
+	getOnlinePaymentMethods,
+	onlineModalMethod
 } from '$lib/entities/payment/payment-method';
 import { PaymentType } from '$lib/entities/payment/payment';
 import { SlipPaymentState, type PaymentTransaction } from '$lib/entities/payment/payment-transaction';
@@ -610,9 +611,11 @@ export async function tryOpenRecordPaymentModal(order: Order): Promise<boolean> 
 	if (!companyId || !storeId) return false;
 
 	// Online orders accept bankTransfer only; offline orders accept cash + bankTransferOffline.
+	// Online (wireframe 7): lock to the method the order was saved with, when it is known.
+	const onlineChosen = onlineModalMethod(order.paymentType);
 	const contextMethods =
 		order.saleChannel?.type === SaleChannelType.Online
-			? getOnlinePaymentMethods()
+			? getOnlinePaymentMethods().filter((m) => !onlineChosen || m === onlineChosen)
 			: getOfflinePaymentMethods();
 
 	const methods = await resolveAvailablePaymentMethods(companyId, storeId, contextMethods);
