@@ -58,6 +58,7 @@
 	import { resolveOrderFlow } from '$utils/order-flow';
 	import {
 		openPaymentModal,
+		openDeferredPaymentModal,
 		initPaymentTransaction,
 		resolveAvailablePaymentMethods,
 		showNoPaymentChannelModal
@@ -172,7 +173,8 @@
 		}
 	}
 	let summaryExpanded =
-		readStoredSummaryExpanded() ?? (typeof window !== 'undefined' ? window.innerHeight >= 900 : true);
+		readStoredSummaryExpanded() ??
+		(typeof window !== 'undefined' ? window.innerHeight >= 900 : true);
 
 	function toggleSummaryExpanded() {
 		summaryExpanded = !summaryExpanded;
@@ -209,7 +211,9 @@
 	// Coupon only shows up when the feature flag is on — filtered once here so the
 	// template, the keyboard nav below and focusOption's own index all agree on the same
 	// list, instead of each re-deriving (or forgetting to re-derive) the same filter.
-	$: visibleDiscountTabs = DISCOUNT_TABS.filter((t) => t.tab !== 'coupon' || isDiscountCodeEnabled());
+	$: visibleDiscountTabs = DISCOUNT_TABS.filter(
+		(t) => t.tab !== 'coupon' || isDiscountCodeEnabled()
+	);
 
 	const selectDraftTab = (tab: DiscountTab) => {
 		if (tab === draftTab) return;
@@ -224,7 +228,11 @@
 	// ssk-tab-button renders a plain <div> with no role and no tabindex, so the
 	// roving-tabindex behaviour a tablist needs lives here, same pattern Cart.svelte's own
 	// channel/fulfilment segmented controls use (rovingTarget/focusOption).
-	function rovingDiscountTarget(event: KeyboardEvent, index: number, length: number): number | undefined {
+	function rovingDiscountTarget(
+		event: KeyboardEvent,
+		index: number,
+		length: number
+	): number | undefined {
 		if (event.key === 'ArrowRight' || event.key === 'ArrowDown') return (index + 1) % length;
 		if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') return (index - 1 + length) % length;
 		if (event.key === 'Enter' || event.key === ' ') return index;
@@ -316,7 +324,11 @@
 
 	// Reloads if the modal is open on the coupon tab and the order's customer changed
 	// since the list was last fetched (e.g. cashier picked a member mid-sale).
-	$: if (showDiscountModal && draftTab === 'coupon' && couponCustomerId !== codesLoadedForCustomer) {
+	$: if (
+		showDiscountModal &&
+		draftTab === 'coupon' &&
+		couponCustomerId !== codesLoadedForCustomer
+	) {
 		loadAvailableCodes();
 	}
 
@@ -527,7 +539,8 @@
 	// The active chip's own title — just the type+amount ("10%"/"฿50"), the baht it
 	// actually took off already rides as the chip's subtitle, so repeating "ส่วนลด"
 	// in both places would be redundant on a card this small.
-	$: discountChipTitle = dType === 'percentage' ? `${value}% ส่วนลด` : `ส่วนลด ${formatPriceWithBath(+value)}`;
+	$: discountChipTitle =
+		dType === 'percentage' ? `${value}% ส่วนลด` : `ส่วนลด ${formatPriceWithBath(+value)}`;
 
 	// The modal's own live preview — subtotal/discount/new total — so the cashier sees
 	// the actual baht it takes off WHILE picking %, not only after applying. On the
@@ -587,7 +600,9 @@
 
 	// Keep courier shipping and on-site travel fees on separate rows so each amount has
 	// an unambiguous label in the compact cart summary.
-	$: shippingFeeGroups = $deliveryGroups.filter((group) => group.kind === DeliveryGroupKind.Shipping);
+	$: shippingFeeGroups = $deliveryGroups.filter(
+		(group) => group.kind === DeliveryGroupKind.Shipping
+	);
 	$: onSiteFeeGroups = $deliveryGroups.filter((group) => group.kind === DeliveryGroupKind.OnSite);
 	$: shippingFeeTotal = shippingFeeGroups.reduce((sum, group) => sum + (group.shippingFee ?? 0), 0);
 	$: onSiteFeeTotal = onSiteFeeGroups.reduce((sum, group) => sum + (group.shippingFee ?? 0), 0);
@@ -747,11 +762,11 @@
 					// right before makeOrder reads it — see delivery-group.ts's own comment on
 					// why this stays a fold rather than a real per-group payload today.
 					// Fold the delivery group(s) into the order's single Delivery before checkout reads
-				// it — not just on a split: a single-group sale (POS ShopDelivery/OnSite, or any
-				// online sale) sets its method/fee on the group via the fulfilment-info panel
-				// now, not on orderData.deliveries directly, so this must run whenever a group
-				// exists at all. commitDeliveryGroupsToOrder() is already a no-op on an empty list.
-				if ($deliveryGroups.length > 0) commitDeliveryGroupsToOrder();
+					// it — not just on a split: a single-group sale (POS ShopDelivery/OnSite, or any
+					// online sale) sets its method/fee on the group via the fulfilment-info panel
+					// now, not on orderData.deliveries directly, so this must run whenever a group
+					// exists at all. commitDeliveryGroupsToOrder() is already a no-op on an empty list.
+					if ($deliveryGroups.length > 0) commitDeliveryGroupsToOrder();
 				},
 				onSuccess: async () => {
 					const orderId = $orderData.orderId ?? '';
@@ -875,20 +890,58 @@
 			isDeliveryLater
 		});
 
+		const prepareCheckout = () => {
+			// Fold the delivery group(s) into the order's single Delivery before checkout reads
+			// it — not just on a split: a single-group sale (POS ShopDelivery/OnSite, or any
+			// online sale) sets its method/fee on the group via the fulfilment-info panel
+			// now, not on orderData.deliveries directly, so this must run whenever a group
+			// exists at all. commitDeliveryGroupsToOrder() is already a no-op on an empty list.
+			if ($deliveryGroups.length > 0) commitDeliveryGroupsToOrder();
+			updatePayment({
+				type: PaymentType.Cash,
+				total: summary
+			});
+		};
+
+		if (isSukipay && isPaymentV3Enabled() && !isOnline) {
+			// PAT-2858 §4: open the payment modal WITHOUT creating the order. The order is created
+			// when the cashier confirms; closing first leaves no order and keeps the cart.
+			// TODO(DES-2230): send the chosen payment method with create-order once PAT-2548
+			// takes it — the recorded payment carries the method for now.
+			openDeferredPaymentModal({
+				totalAmount: summary,
+				methods: availableMethods,
+				isHomeService: fullfilmentType === FullfilmentType.OnSite,
+				createOrder: async () => {
+					prepareCheckout();
+					await makeOrder(
+						$cartListInfo,
+						+value,
+						storeId,
+						$currentCompany.id!,
+						$orderData.buyer,
+						flow,
+						$orderData.saleChannel!,
+						remark,
+						pickupStoreId
+					);
+					await createOrder($orderData, storeId);
+					const orderId = $orderData.orderId ?? '';
+					try {
+						// createOrder returns only the id — fetch the serial for the result screens.
+						await getOrder(storeId, orderId);
+					} catch (err) {
+						console.warn('[payment] fetch order for serial failed:', err);
+					}
+					return { orderId, orderSerial: $orderData.orderSerial ?? '' };
+				}
+			});
+			return;
+		}
+
 		await handleOrder({
 			flow,
-			beforeMakeOrder: () => {
-				// Fold the delivery group(s) into the order's single Delivery before checkout reads
-				// it — not just on a split: a single-group sale (POS ShopDelivery/OnSite, or any
-				// online sale) sets its method/fee on the group via the fulfilment-info panel
-				// now, not on orderData.deliveries directly, so this must run whenever a group
-				// exists at all. commitDeliveryGroupsToOrder() is already a no-op on an empty list.
-				if ($deliveryGroups.length > 0) commitDeliveryGroupsToOrder();
-				updatePayment({
-					type: PaymentType.Cash,
-					total: summary
-				});
-			},
+			beforeMakeOrder: prepareCheckout,
 			onSuccess: async () => {
 				if (isSukipay) {
 					const orderId = $orderData.orderId ?? '';
@@ -1055,228 +1108,241 @@
 		     tabs. min-height pins it to the tallest panel's own height instead, so a
 		     shorter panel just leaves blank space rather than resizing the modal. -->
 		<div class="discount-panel">
-		{#if draftTab === 'coupon'}
-			<!-- Coupon panel — text field + สแกน (camera QR/barcode) button, no stepper/unit
+			{#if draftTab === 'coupon'}
+				<!-- Coupon panel — text field + สแกน (camera QR/barcode) button, no stepper/unit
 			     (a code isn't a number). A handheld USB/BT scanner needs no button at all:
 			     the input is auto-focused on open (focusCodeInput) and Enter submits
 			     (onCodeInputKeydown), same as it types into any other focused field. -->
-			<span class="code-label">รหัสคูปอง</span>
-			<div class="code-controls">
-				<ssk-input
-					bind:this={codeInputEl}
-					size="sm"
-					value={codeInput}
-					placeholder="เช่น SAVE10 หรือสแกนคูปอง"
-					autoComplete="off"
-					on:input={_onChangeCodeInput}
-					on:change={_onChangeCodeInput}
-					on:keydown={onCodeInputKeydown}
-					data-testid="sales.cart.discount.code.input"
-				></ssk-input>
-				<ssk-button
-					size="sm"
-					variant="outline"
-					themeColor="gray"
-					on:click={openCodeScanner}
-					data-testid="sales.cart.discount.code.scan"
-				>
-					<ssk-icon slot="prefix" name="outline-qr-code"></ssk-icon>
-					สแกน
-				</ssk-button>
-				<ssk-button
-					size="sm"
-					variant="outline"
-					themeColor="button"
-					disabled={!codeInput.trim()}
-					on:click={submitDiscountCode}
-					data-testid="sales.cart.discount.code.apply"
-				>
-					ใช้รหัส
-				</ssk-button>
-			</div>
-			{#if codeMessage}
-				<span class="code-message" class:ok={codeOk} data-testid="sales.cart.discount.code.message">
-					{codeMessage}
-				</span>
-			{/if}
-
-			<!-- The store's real coupons — replaces the old "ลองโค้ดตัวอย่าง" sample row.
-			     Typing narrows both sections into one flat matching list (codeSuggestions);
-			     untouched, they show separately so "คูปองของลูกค้า" reads as something extra
-			     a selected member gets, not just more rows mixed into the store list. -->
-			{#if !showCodeSections}
-				{#if codeSuggestions.length > 0}
-					<div class="code-suggest">
-						<span class="code-suggest-label">คูปองที่ตรงกับที่พิมพ์</span>
-						<div class="code-suggest-chips">
-							{#each codeSuggestions as suggestion}
-								<button
-									type="button"
-									class="remark-chip"
-									class:active={normalizeDiscountCode(codeInput) === suggestion.code}
-									title={suggestion.label}
-									on:click={() => applySuggestedCode(suggestion)}
-									data-testid={`sales.cart.discount.code.suggest.${suggestion.code}`}
-								>
-									{suggestion.code}
-								</button>
-							{/each}
-						</div>
-					</div>
-				{/if}
-			{:else if loadingCodes}
-				<span class="code-suggest-label" data-testid="sales.cart.discount.code.loading">
-					กำลังโหลดคูปอง…
-				</span>
-			{:else}
-				{#if customerCodes.length > 0}
-					<div class="code-suggest">
-						<span class="code-suggest-label">
-							คูปองของลูกค้า{couponCustomerName ? ` — ${couponCustomerName}` : ''}
-							{#if couponCustomerTier}<span class="tier-badge">{couponCustomerTier}</span>{/if}
-						</span>
-						<div class="code-suggest-chips">
-							{#each customerCodes as c}
-								<button
-									type="button"
-									class="remark-chip"
-									class:active={normalizeDiscountCode(codeInput) === c.code}
-									title={[c.label, couponMinSpendText(c), couponExpiryText(c)].filter(Boolean).join(' · ')}
-									on:click={() => applySuggestedCode(c)}
-									data-testid={`sales.cart.discount.code.suggest.${c.code}`}
-								>
-									{c.code}
-								</button>
-							{/each}
-						</div>
-					</div>
-				{:else if !couponCustomerId}
-					<span class="code-suggest-label" data-testid="sales.cart.discount.code.hint-select-customer">
-						เลือกลูกค้าเพื่อดูคูปองเฉพาะสมาชิก
+				<span class="code-label">รหัสคูปอง</span>
+				<div class="code-controls">
+					<ssk-input
+						bind:this={codeInputEl}
+						size="sm"
+						value={codeInput}
+						placeholder="เช่น SAVE10 หรือสแกนคูปอง"
+						autoComplete="off"
+						on:input={_onChangeCodeInput}
+						on:change={_onChangeCodeInput}
+						on:keydown={onCodeInputKeydown}
+						data-testid="sales.cart.discount.code.input"
+					></ssk-input>
+					<ssk-button
+						size="sm"
+						variant="outline"
+						themeColor="gray"
+						on:click={openCodeScanner}
+						data-testid="sales.cart.discount.code.scan"
+					>
+						<ssk-icon slot="prefix" name="outline-qr-code"></ssk-icon>
+						สแกน
+					</ssk-button>
+					<ssk-button
+						size="sm"
+						variant="outline"
+						themeColor="button"
+						disabled={!codeInput.trim()}
+						on:click={submitDiscountCode}
+						data-testid="sales.cart.discount.code.apply"
+					>
+						ใช้รหัส
+					</ssk-button>
+				</div>
+				{#if codeMessage}
+					<span
+						class="code-message"
+						class:ok={codeOk}
+						data-testid="sales.cart.discount.code.message"
+					>
+						{codeMessage}
 					</span>
 				{/if}
 
-				<div class="code-suggest">
-					<span class="code-suggest-label">คูปองที่ใช้ได้</span>
-					{#if storeWideCodes.length > 0}
-						<div class="code-suggest-chips">
-							{#each storeWideCodes as c}
-								<button
-									type="button"
-									class="remark-chip"
-									class:active={normalizeDiscountCode(codeInput) === c.code}
-									title={[c.label, couponMinSpendText(c), couponExpiryText(c)].filter(Boolean).join(' · ')}
-									on:click={() => applySuggestedCode(c)}
-									data-testid={`sales.cart.discount.code.suggest.${c.code}`}
-								>
-									{c.code}
-								</button>
-							{/each}
+				<!-- The store's real coupons — replaces the old "ลองโค้ดตัวอย่าง" sample row.
+			     Typing narrows both sections into one flat matching list (codeSuggestions);
+			     untouched, they show separately so "คูปองของลูกค้า" reads as something extra
+			     a selected member gets, not just more rows mixed into the store list. -->
+				{#if !showCodeSections}
+					{#if codeSuggestions.length > 0}
+						<div class="code-suggest">
+							<span class="code-suggest-label">คูปองที่ตรงกับที่พิมพ์</span>
+							<div class="code-suggest-chips">
+								{#each codeSuggestions as suggestion}
+									<button
+										type="button"
+										class="remark-chip"
+										class:active={normalizeDiscountCode(codeInput) === suggestion.code}
+										title={suggestion.label}
+										on:click={() => applySuggestedCode(suggestion)}
+										data-testid={`sales.cart.discount.code.suggest.${suggestion.code}`}
+									>
+										{suggestion.code}
+									</button>
+								{/each}
+							</div>
 						</div>
-					{:else}
-						<span class="code-suggest-label" data-testid="sales.cart.discount.code.empty">
-							ร้านนี้ยังไม่มีคูปองที่ใช้ได้
+					{/if}
+				{:else if loadingCodes}
+					<span class="code-suggest-label" data-testid="sales.cart.discount.code.loading">
+						กำลังโหลดคูปอง…
+					</span>
+				{:else}
+					{#if customerCodes.length > 0}
+						<div class="code-suggest">
+							<span class="code-suggest-label">
+								คูปองของลูกค้า{couponCustomerName ? ` — ${couponCustomerName}` : ''}
+								{#if couponCustomerTier}<span class="tier-badge">{couponCustomerTier}</span>{/if}
+							</span>
+							<div class="code-suggest-chips">
+								{#each customerCodes as c}
+									<button
+										type="button"
+										class="remark-chip"
+										class:active={normalizeDiscountCode(codeInput) === c.code}
+										title={[c.label, couponMinSpendText(c), couponExpiryText(c)]
+											.filter(Boolean)
+											.join(' · ')}
+										on:click={() => applySuggestedCode(c)}
+										data-testid={`sales.cart.discount.code.suggest.${c.code}`}
+									>
+										{c.code}
+									</button>
+								{/each}
+							</div>
+						</div>
+					{:else if !couponCustomerId}
+						<span
+							class="code-suggest-label"
+							data-testid="sales.cart.discount.code.hint-select-customer"
+						>
+							เลือกลูกค้าเพื่อดูคูปองเฉพาะสมาชิก
 						</span>
 					{/if}
-				</div>
-			{/if}
 
-			<CodeScanner
-				open={showCodeScanner}
-				on:decode={onCodeScanned}
-				on:close={() => (showCodeScanner = false)}
-			/>
-		{:else}
-			<!-- Percent/Amount panel. -->
-			<span class="code-label">{draftTab === 'percentage' ? 'ส่วนลดเปอร์เซ็นต์' : 'ส่วนลดเป็นบาท'}</span>
-			{#key draftTab}
-				<ssk-input
-					class="discount-value"
-					value={draftValue}
-					size="lg"
-					placeholder={phdValue}
-					error={draftError}
-					autoComplete="off"
-					helperText={draftError ? helperText : ''}
-					on:input={_onChangeInput}
-					on:change={_onChangeInput}
-					data-testid="sales.cart.discount.input"
+					<div class="code-suggest">
+						<span class="code-suggest-label">คูปองที่ใช้ได้</span>
+						{#if storeWideCodes.length > 0}
+							<div class="code-suggest-chips">
+								{#each storeWideCodes as c}
+									<button
+										type="button"
+										class="remark-chip"
+										class:active={normalizeDiscountCode(codeInput) === c.code}
+										title={[c.label, couponMinSpendText(c), couponExpiryText(c)]
+											.filter(Boolean)
+											.join(' · ')}
+										on:click={() => applySuggestedCode(c)}
+										data-testid={`sales.cart.discount.code.suggest.${c.code}`}
+									>
+										{c.code}
+									</button>
+								{/each}
+							</div>
+						{:else}
+							<span class="code-suggest-label" data-testid="sales.cart.discount.code.empty">
+								ร้านนี้ยังไม่มีคูปองที่ใช้ได้
+							</span>
+						{/if}
+					</div>
+				{/if}
+
+				<CodeScanner
+					open={showCodeScanner}
+					on:decode={onCodeScanned}
+					on:close={() => (showCodeScanner = false)}
+				/>
+			{:else}
+				<!-- Percent/Amount panel. -->
+				<span class="code-label"
+					>{draftTab === 'percentage' ? 'ส่วนลดเปอร์เซ็นต์' : 'ส่วนลดเป็นบาท'}</span
 				>
-					{#if draftTab === 'fixed'}
-						<ssk-input-addon slot="prefix">
-							<span class="unit">฿</span>
-						</ssk-input-addon>
-					{/if}
-					<!-- One addon: the DS pins each postfix addon to the right edge, so a second
-					     one lands on top of the first. Unit and clear share this one instead. -->
-					<ssk-input-addon slot="postfix">
-						<span class="postfix-group">
-							{#if draftTab === 'percentage'}
-								<span class="unit">%</span>
-							{/if}
-							{#if draftValue}
-								<button
-									type="button"
-									class="clear-value"
-									aria-label="ล้างส่วนลด"
-									on:click={clearDraftDiscount}
-								>
-									<ssk-icon name="outline-x-circle"></ssk-icon>
-								</button>
-							{/if}
-						</span>
-					</ssk-input-addon>
-				</ssk-input>
-			{/key}
-			<!-- The amounts a cashier actually uses, one tap each. -->
-			<div class="quick-row" role="group" aria-label="ส่วนลดที่ใช้บ่อย">
-				{#each QUICK_DISCOUNTS[draftTab] as amount}
-					<button
-						type="button"
-						class="quick-chip"
-						class:active={draftValue === String(amount)}
-						aria-pressed={draftValue === String(amount)}
-						on:click={() => applyQuickDiscount(amount)}
-						data-testid={`sales.cart.discount.quick.${amount}`}
+				{#key draftTab}
+					<ssk-input
+						class="discount-value"
+						value={draftValue}
+						size="lg"
+						placeholder={phdValue}
+						error={draftError}
+						autoComplete="off"
+						helperText={draftError ? helperText : ''}
+						on:input={_onChangeInput}
+						on:change={_onChangeInput}
+						data-testid="sales.cart.discount.input"
 					>
-						{draftTab === 'percentage' ? `${amount}%` : `฿${amount}`}
-					</button>
-				{/each}
-			</div>
-			<!-- Why — optional, preset so a bill reads the same reason the same way every
-			     time instead of however it happened to get typed. -->
-			<div class="reason-block">
-				<span class="code-label">เหตุผล (ไม่บังคับ)</span>
-				<div class="reason-row" role="group" aria-label="เหตุผลส่วนลด">
-					{#each REASON_OPTIONS as option}
+						{#if draftTab === 'fixed'}
+							<ssk-input-addon slot="prefix">
+								<span class="unit">฿</span>
+							</ssk-input-addon>
+						{/if}
+						<!-- One addon: the DS pins each postfix addon to the right edge, so a second
+					     one lands on top of the first. Unit and clear share this one instead. -->
+						<ssk-input-addon slot="postfix">
+							<span class="postfix-group">
+								{#if draftTab === 'percentage'}
+									<span class="unit">%</span>
+								{/if}
+								{#if draftValue}
+									<button
+										type="button"
+										class="clear-value"
+										aria-label="ล้างส่วนลด"
+										on:click={clearDraftDiscount}
+									>
+										<ssk-icon name="outline-x-circle"></ssk-icon>
+									</button>
+								{/if}
+							</span>
+						</ssk-input-addon>
+					</ssk-input>
+				{/key}
+				<!-- The amounts a cashier actually uses, one tap each. -->
+				<div class="quick-row" role="group" aria-label="ส่วนลดที่ใช้บ่อย">
+					{#each QUICK_DISCOUNTS[draftTab] as amount}
 						<button
 							type="button"
-							class="reason-chip"
-							class:active={draftReason === option}
-							aria-pressed={draftReason === option}
-							on:click={() => selectDraftReason(option)}
-							data-testid={`sales.cart.discount.reason.${option}`}
+							class="quick-chip"
+							class:active={draftValue === String(amount)}
+							aria-pressed={draftValue === String(amount)}
+							on:click={() => applyQuickDiscount(amount)}
+							data-testid={`sales.cart.discount.quick.${amount}`}
 						>
-							{option}
+							{draftTab === 'percentage' ? `${amount}%` : `฿${amount}`}
 						</button>
 					{/each}
 				</div>
-				{#if draftReason === OTHER_REASON}
-					<div class="other-reason">
-						<textarea
-							class="other-reason-input"
-							rows="2"
-							maxlength={OTHER_REASON_MAX}
-							placeholder="ระบุเหตุผล"
-							aria-label="ระบุเหตุผลอื่นๆ"
-							bind:value={draftOtherReason}
-							data-testid="sales.cart.discount.reason.other.input"
-						/>
-						<span class="other-reason-count">{draftOtherReason.length}/{OTHER_REASON_MAX}</span>
+				<!-- Why — optional, preset so a bill reads the same reason the same way every
+			     time instead of however it happened to get typed. -->
+				<div class="reason-block">
+					<span class="code-label">เหตุผล (ไม่บังคับ)</span>
+					<div class="reason-row" role="group" aria-label="เหตุผลส่วนลด">
+						{#each REASON_OPTIONS as option}
+							<button
+								type="button"
+								class="reason-chip"
+								class:active={draftReason === option}
+								aria-pressed={draftReason === option}
+								on:click={() => selectDraftReason(option)}
+								data-testid={`sales.cart.discount.reason.${option}`}
+							>
+								{option}
+							</button>
+						{/each}
 					</div>
-				{/if}
-			</div>
-		{/if}
+					{#if draftReason === OTHER_REASON}
+						<div class="other-reason">
+							<textarea
+								class="other-reason-input"
+								rows="2"
+								maxlength={OTHER_REASON_MAX}
+								placeholder="ระบุเหตุผล"
+								aria-label="ระบุเหตุผลอื่นๆ"
+								bind:value={draftOtherReason}
+								data-testid="sales.cart.discount.reason.other.input"
+							/>
+							<span class="other-reason-count">{draftOtherReason.length}/{OTHER_REASON_MAX}</span>
+						</div>
+					{/if}
+				</div>
+			{/if}
 		</div>
 
 		<!-- The actual math, live — subtotal, what's coming off, what's left — so the
@@ -1405,11 +1471,7 @@
 				fallbackLang="default"
 			/>
 		</ssk-button>
-		<ssk-button
-			class="remark-apply"
-			on:click={applyRemark}
-			data-testid="sales.cart.remark.apply"
-		>
+		<ssk-button class="remark-apply" on:click={applyRemark} data-testid="sales.cart.remark.apply">
 			<ssk-icon slot="prefix" name="outline-check" themeColor="white"></ssk-icon>
 			บันทึกหมายเหตุ
 		</ssk-button>
@@ -1451,222 +1513,222 @@
 
 <div class="summary">
 	{#if summaryExpanded}
-	<!-- Two buttons instead of three standing fields: both extras live in modals now,
+		<!-- Two buttons instead of three standing fields: both extras live in modals now,
 	     and each button states whether it is holding anything (filled = has content,
 	     matching the reference). -->
-	<div class="quick-actions">
-		<div class="quick-action" class:has-value={hasDiscount}>
-			{#if hasDiscount}
-				<!-- Active state — a chip, not the same ghost/solid button: the type+amount
+		<div class="quick-actions">
+			<div class="quick-action" class:has-value={hasDiscount}>
+				{#if hasDiscount}
+					<!-- Active state — a chip, not the same ghost/solid button: the type+amount
 				     and the baht it actually took off are two different facts, so they get
 				     two lines (title/subtitle) instead of being squeezed into one button
 				     label. ✕ is its own sibling button (not nested in the chip's own button —
 				     see DeliveryGroupCards.svelte's card-main/card-delete for the same reason)
 				     so clearing never also opens the modal. -->
-				<div class="chip-wrap">
-					<button
-						type="button"
-						class="chip-active"
+					<div class="chip-wrap">
+						<button
+							type="button"
+							class="chip-active"
+							on:click={openDiscountModal}
+							data-testid="sales.cart.discount.open"
+						>
+							<span class="chip-icon">
+								<ssk-icon name="outline-receipt-percent" size="xs" themeColor="white"></ssk-icon>
+							</span>
+							<span class="chip-text">
+								<span class="chip-title">{discountChipTitle}</span>
+								<span class="chip-subtitle">-{formatPriceWithBath(discount)}</span>
+							</span>
+						</button>
+						<button
+							type="button"
+							class="chip-remove"
+							aria-label="ลบส่วนลด"
+							on:click|stopPropagation={clearCommittedDiscount}
+							data-testid="sales.cart.discount.clear"
+						>
+							<ssk-icon name="outline-x-mark" size="xs" themeColor="stroke"></ssk-icon>
+						</button>
+					</div>
+				{:else}
+					<ssk-button
+						size="sm"
+						width="full"
+						variant="ghost"
+						themeColor="button"
+						disabled={!hasItem}
 						on:click={openDiscountModal}
 						data-testid="sales.cart.discount.open"
 					>
-						<span class="chip-icon">
-							<ssk-icon name="outline-receipt-percent" size="xs" themeColor="white"></ssk-icon>
-						</span>
-						<span class="chip-text">
-							<span class="chip-title">{discountChipTitle}</span>
-							<span class="chip-subtitle">-{formatPriceWithBath(discount)}</span>
-						</span>
-					</button>
-					<button
-						type="button"
-						class="chip-remove"
-						aria-label="ลบส่วนลด"
-						on:click|stopPropagation={clearCommittedDiscount}
-						data-testid="sales.cart.discount.clear"
-					>
-						<ssk-icon name="outline-x-mark" size="xs" themeColor="stroke"></ssk-icon>
-					</button>
-				</div>
-			{:else}
-				<ssk-button
-					size="sm"
-					width="full"
-					variant="ghost"
-					themeColor="button"
-					disabled={!hasItem}
-					on:click={openDiscountModal}
-					data-testid="sales.cart.discount.open"
-				>
-					<ssk-icon slot="prefix" name="outline-receipt-percent" themeColor="stroke"></ssk-icon>
-					<ssk-text slot="prefix" size="sm" color="gray.800">{discountLabel}</ssk-text>
-				</ssk-button>
-			{/if}
-		</div>
-		<div class="quick-action" class:has-value={!!remark}>
-			{#if remark}
-				<div class="chip-wrap">
-					<button
-						type="button"
-						class="chip-active"
+						<ssk-icon slot="prefix" name="outline-receipt-percent" themeColor="stroke"></ssk-icon>
+						<ssk-text slot="prefix" size="sm" color="gray.800">{discountLabel}</ssk-text>
+					</ssk-button>
+				{/if}
+			</div>
+			<div class="quick-action" class:has-value={!!remark}>
+				{#if remark}
+					<div class="chip-wrap">
+						<button
+							type="button"
+							class="chip-active"
+							on:click={openRemarkModal}
+							data-testid="sales.cart.remark.open"
+						>
+							<span class="chip-icon">
+								<ssk-icon name="outline-document-text" size="xs" themeColor="white"></ssk-icon>
+							</span>
+							<span class="chip-text">
+								<span class="chip-title">หมายเหตุ</span>
+								<span class="chip-subtitle">{remark}</span>
+							</span>
+						</button>
+						<button
+							type="button"
+							class="chip-remove"
+							aria-label="ลบหมายเหตุ"
+							on:click|stopPropagation={clearRemarkValue}
+							data-testid="sales.cart.remark.clear"
+						>
+							<ssk-icon name="outline-x-mark" size="xs" themeColor="stroke"></ssk-icon>
+						</button>
+					</div>
+				{:else}
+					<ssk-button
+						size="sm"
+						width="full"
+						variant="ghost"
+						themeColor="button"
 						on:click={openRemarkModal}
 						data-testid="sales.cart.remark.open"
 					>
-						<span class="chip-icon">
-							<ssk-icon name="outline-document-text" size="xs" themeColor="white"></ssk-icon>
-						</span>
-						<span class="chip-text">
-							<span class="chip-title">หมายเหตุ</span>
-							<span class="chip-subtitle">{remark}</span>
-						</span>
-					</button>
-					<button
-						type="button"
-						class="chip-remove"
-						aria-label="ลบหมายเหตุ"
-						on:click|stopPropagation={clearRemarkValue}
-						data-testid="sales.cart.remark.clear"
-					>
-						<ssk-icon name="outline-x-mark" size="xs" themeColor="stroke"></ssk-icon>
-					</button>
-				</div>
-			{:else}
-				<ssk-button
-					size="sm"
-					width="full"
-					variant="ghost"
-					themeColor="button"
-					on:click={openRemarkModal}
-					data-testid="sales.cart.remark.open"
-				>
-					<ssk-icon slot="prefix" name="outline-document-text" themeColor="stroke"></ssk-icon>
-					<ssk-text slot="prefix" size="sm" color="gray.800">เพิ่มหมายเหตุ</ssk-text>
-				</ssk-button>
-			{/if}
+						<ssk-icon slot="prefix" name="outline-document-text" themeColor="stroke"></ssk-icon>
+						<ssk-text slot="prefix" size="sm" color="gray.800">เพิ่มหมายเหตุ</ssk-text>
+					</ssk-button>
+				{/if}
+			</div>
 		</div>
-	</div>
 
-	<!-- Every line of money the cashier reads before taking payment, always at full
+		<!-- Every line of money the cashier reads before taking payment, always at full
 	     height. The item list above is what gives up space, never this. -->
-	<div class="detail">
+		<div class="detail">
+			<button
+				type="button"
+				class="summary-collapse-toggle"
+				on:click={toggleSummaryExpanded}
+				aria-label="ย่อสรุปยอด"
+				data-testid="sales.cart.summary.toggle"
+			>
+				<ssk-icon name="outline-chevron-down" size="xs" themeColor="stroke"></ssk-icon>
+			</button>
+
+			<div class="summary-row summary-subtotal">
+				<ssk-text fontSize="24px" color="gray.700" fontWeight="medium">
+					<ssk-i18n-translate
+						key="patona-sellercenter-sales-summary-totalprice"
+						lang={$currentLanguage.code}
+						fallbackLang="default"
+					/>
+				</ssk-text>
+				<ssk-text fontSize="24px" color="gray.700" fontWeight="medium"
+					>{formatPriceWithBath(total)}</ssk-text
+				>
+			</div>
+			{#if value}
+				<div class="summary-row summary-row-single summary-secondary">
+					<ssk-text fontSize="20px" color="gray.500">
+						<ssk-i18n-translate
+							key="patona-sellercenter-sales-summary-discount"
+							lang={$currentLanguage.code}
+							fallbackLang="default"
+						/>
+					</ssk-text>
+					<ssk-text fontSize="20px" color="rose.600">
+						-{formatPriceWithBath(discount)}
+					</ssk-text>
+				</div>
+			{/if}
+			{#if $showDeliveryDetail}
+				<div class="summary-row summary-secondary">
+					<ssk-text fontSize="20px" color="gray.500"
+						>{totalItemCount} รายการรวม (รวมทุกกลุ่ม)</ssk-text
+					>
+				</div>
+				{#if $deliverySummary.shippingCount > 0}
+					<div class="summary-row summary-secondary">
+						<ssk-text class="summary-row-label" fontSize="20px" color="gray.500">
+							ค่าจัดส่ง ({$deliverySummary.shippingCount} พัสดุ)
+						</ssk-text>
+						<ssk-text fontSize="20px" color="gray.500">
+							{formatPriceWithBath(shippingFeeTotal)}
+						</ssk-text>
+					</div>
+				{/if}
+				{#if $deliverySummary.onSiteCount > 0}
+					<div class="summary-row summary-secondary">
+						<ssk-text class="summary-row-label" fontSize="20px" color="gray.500">
+							ค่าเดินทาง ({$deliverySummary.onSiteCount} กลุ่ม)
+						</ssk-text>
+						<ssk-text fontSize="20px" color="gray.500">
+							{formatPriceWithBath(onSiteFeeTotal)}
+						</ssk-text>
+					</div>
+				{/if}
+			{:else if isOnline}
+				<div class="summary-row summary-secondary">
+					<ssk-text fontSize="20px" color="gray.500">
+						<ssk-i18n-translate
+							key="patona-sellercenter-sales-summary-shippingfee"
+							lang={$currentLanguage.code}
+							fallbackLang="default"
+						/>
+					</ssk-text>
+					<ssk-text fontSize="20px" color="gray.500">
+						{#if $deliveryGroups.length > 0}
+							{formatPriceWithBath(shippingFeeTotal)}
+						{:else}
+							{formatPriceWithBath($shippingFee)}
+						{/if}
+					</ssk-text>
+				</div>
+			{/if}
+			<div class="summary-row summary-grand-total">
+				<ssk-text fontSize="24px" color="gray.900" fontWeight="bold">
+					<ssk-i18n-translate
+						key="patona-sellercenter-sales-summary-grandtotal"
+						lang={$currentLanguage.code}
+						fallbackLang="default"
+					/>
+				</ssk-text>
+				<ssk-text fontSize="24px" color="primary" fontWeight="bold">
+					{formatPriceWithBath(grandTotal)}
+				</ssk-text>
+			</div>
+		</div>
+	{:else}
+		<!-- Collapsed: one compact row carries the number that matters most (grand total)
+	     plus the "· N รายการ · ส่วนลด ..." detail — the cashier gets a quick glance at
+	     the breakdown WITHOUT reopening the section, which is the whole point of this
+	     being the collapsed state. Expanded already shows every line itemized below, so
+	     this suffix only lives here, not duplicated onto the expanded grand-total row too. -->
 		<button
 			type="button"
-			class="summary-collapse-toggle"
+			class="summary-collapsed"
 			on:click={toggleSummaryExpanded}
-			aria-label="ย่อสรุปยอด"
 			data-testid="sales.cart.summary.toggle"
 		>
-			<ssk-icon name="outline-chevron-down" size="xs" themeColor="stroke"></ssk-icon>
-		</button>
-
-		<div class="summary-row summary-subtotal">
-			<ssk-text fontSize="24px" color="gray.700" fontWeight="medium">
-				<ssk-i18n-translate
-					key="patona-sellercenter-sales-summary-totalprice"
-					lang={$currentLanguage.code}
-					fallbackLang="default"
-				/>
-			</ssk-text>
-			<ssk-text fontSize="24px" color="gray.700" fontWeight="medium"
-				>{formatPriceWithBath(total)}</ssk-text
-			>
-		</div>
-		{#if value}
-			<div class="summary-row summary-row-single summary-secondary">
-				<ssk-text fontSize="20px" color="gray.500">
-					<ssk-i18n-translate
-						key="patona-sellercenter-sales-summary-discount"
-						lang={$currentLanguage.code}
-						fallbackLang="default"
-					/>
-				</ssk-text>
-				<ssk-text fontSize="20px" color="rose.600">
-					-{formatPriceWithBath(discount)}
-				</ssk-text>
-			</div>
-		{/if}
-		{#if $showDeliveryDetail}
-			<div class="summary-row summary-secondary">
-				<ssk-text fontSize="20px" color="gray.500"
-					>{totalItemCount} รายการรวม (รวมทุกกลุ่ม)</ssk-text
-				>
-			</div>
-			{#if $deliverySummary.shippingCount > 0}
-				<div class="summary-row summary-secondary">
-					<ssk-text class="summary-row-label" fontSize="20px" color="gray.500">
-						ค่าจัดส่ง ({$deliverySummary.shippingCount} พัสดุ)
-					</ssk-text>
-					<ssk-text fontSize="20px" color="gray.500">
-						{formatPriceWithBath(shippingFeeTotal)}
-					</ssk-text>
-				</div>
-			{/if}
-			{#if $deliverySummary.onSiteCount > 0}
-				<div class="summary-row summary-secondary">
-					<ssk-text class="summary-row-label" fontSize="20px" color="gray.500">
-						ค่าเดินทาง ({$deliverySummary.onSiteCount} กลุ่ม)
-					</ssk-text>
-					<ssk-text fontSize="20px" color="gray.500">
-						{formatPriceWithBath(onSiteFeeTotal)}
-					</ssk-text>
-				</div>
-			{/if}
-		{:else if isOnline}
-			<div class="summary-row summary-secondary">
-				<ssk-text fontSize="20px" color="gray.500">
-					<ssk-i18n-translate
-						key="patona-sellercenter-sales-summary-shippingfee"
-						lang={$currentLanguage.code}
-						fallbackLang="default"
-					/>
-				</ssk-text>
-				<ssk-text fontSize="20px" color="gray.500">
-					{#if $deliveryGroups.length > 0}
-						{formatPriceWithBath(shippingFeeTotal)}
-					{:else}
-						{formatPriceWithBath($shippingFee)}
-					{/if}
-				</ssk-text>
-			</div>
-		{/if}
-		<div class="summary-row summary-grand-total">
-			<ssk-text fontSize="24px" color="gray.900" fontWeight="bold">
+			<span class="summary-collapsed-label">
 				<ssk-i18n-translate
 					key="patona-sellercenter-sales-summary-grandtotal"
 					lang={$currentLanguage.code}
 					fallbackLang="default"
 				/>
-			</ssk-text>
-			<ssk-text fontSize="24px" color="primary" fontWeight="bold">
-				{formatPriceWithBath(grandTotal)}
-			</ssk-text>
-		</div>
-	</div>
-	{:else}
-	<!-- Collapsed: one compact row carries the number that matters most (grand total)
-	     plus the "· N รายการ · ส่วนลด ..." detail — the cashier gets a quick glance at
-	     the breakdown WITHOUT reopening the section, which is the whole point of this
-	     being the collapsed state. Expanded already shows every line itemized below, so
-	     this suffix only lives here, not duplicated onto the expanded grand-total row too. -->
-	<button
-		type="button"
-		class="summary-collapsed"
-		on:click={toggleSummaryExpanded}
-		data-testid="sales.cart.summary.toggle"
-	>
-		<span class="summary-collapsed-label">
-			<ssk-i18n-translate
-				key="patona-sellercenter-sales-summary-grandtotal"
-				lang={$currentLanguage.code}
-				fallbackLang="default"
-			/>
-			<span class="summary-collapsed-discount"> · {summaryHeaderText}</span>
-		</span>
-		<span class="summary-collapsed-right">
-			<span class="summary-collapsed-total">{formatPriceWithBath(grandTotal)}</span>
-			<ssk-icon name="outline-chevron-up" size="xs" themeColor="stroke"></ssk-icon>
-		</span>
-	</button>
+				<span class="summary-collapsed-discount"> · {summaryHeaderText}</span>
+			</span>
+			<span class="summary-collapsed-right">
+				<span class="summary-collapsed-total">{formatPriceWithBath(grandTotal)}</span>
+				<ssk-icon name="outline-chevron-up" size="xs" themeColor="stroke"></ssk-icon>
+			</span>
+		</button>
 	{/if}
 	<div class="footer">
 		<!-- The two terminal actions keep the DS default size: they are the last thing a
@@ -2317,7 +2379,6 @@
 		outline-offset: 1px;
 	}
 
-
 	/* Collapsed state: the whole breakdown box becomes one tappable row — grand total
 	   plus a hint for anything the breakdown would otherwise have surfaced. */
 	.summary-collapsed {
@@ -2413,7 +2474,6 @@
 	.right {
 		text-align: right;
 	}
-
 
 	/* The 3-up quick-discount row and the 2-up ประเภท toggle stay the same column
 	   count down to 480px — they're already equal fractional columns, so they just

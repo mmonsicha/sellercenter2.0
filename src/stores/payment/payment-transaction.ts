@@ -22,7 +22,10 @@ import {
 	onlineModalMethod
 } from '$lib/entities/payment/payment-method';
 import { PaymentType } from '$lib/entities/payment/payment';
-import { SlipPaymentState, type PaymentTransaction } from '$lib/entities/payment/payment-transaction';
+import {
+	SlipPaymentState,
+	type PaymentTransaction
+} from '$lib/entities/payment/payment-transaction';
 import { toPaymentTransaction } from '../../service/payment-adapter';
 import { currentCompany } from '$stores/company/current-company';
 import { currentStore } from '$stores/store/current-store';
@@ -78,6 +81,10 @@ export interface PaymentModalState {
 	/** The sale is an on-site / home-service fulfilment — the COD "order saved" modal then
 	 *  offers a work order (ใบงาน) instead of a shipping label. */
 	isHomeService: boolean;
+	/** POS checkout opened BEFORE the order exists (PAT-2858 rule 1): the order is created only
+	 *  when the cashier confirms, via the creator passed to openDeferredPaymentModal. Closing
+	 *  before that leaves no order behind. Flips to false once the order is created. */
+	deferred: boolean;
 }
 
 export type PaymentModalChannel = 'pos' | 'online';
@@ -94,7 +101,8 @@ const initial: PaymentModalState = {
 	usedMethods: [],
 	context: 'checkout',
 	channel: 'pos',
-	isHomeService: false
+	isHomeService: false,
+	deferred: false
 };
 
 export const paymentModal = writable<PaymentModalState>(initial);
@@ -202,6 +210,78 @@ export function openPaymentModal(args: {
 	});
 }
 
+/** Creates the order for a deferred POS checkout and returns its id + running number. */
+export type DeferredOrderCreator = () => Promise<{ orderId: string; orderSerial: string }>;
+
+// Kept outside the store: a function is not state and must not leak into subscribers.
+let deferredCreator: DeferredOrderCreator | null = null;
+
+/**
+ * POS checkout (PAT-2858 §4): open the payment modal without creating the order. The order is
+ * created by `createOrder` when the cashier confirms (see ensureOrderForPayment), so closing
+ * the modal first leaves no order in the system and the cart untouched.
+ */
+export function openDeferredPaymentModal(args: {
+	totalAmount: number;
+	methods?: PaymentMethod[];
+	isHomeService?: boolean;
+	createOrder: DeferredOrderCreator;
+}) {
+	pollGeneration++;
+	deferredCreator = args.createOrder;
+	paymentModal.set({
+		...initial,
+		show: true,
+		deferred: true,
+		totalAmount: args.totalAmount,
+		methods: args.methods ?? getOfflinePaymentMethods(),
+		channel: 'pos',
+		isHomeService: args.isHomeService ?? false
+	});
+}
+
+/**
+ * Make sure the order behind the modal exists and has a payment transaction, creating both
+ * for a deferred checkout. Returns the order id, or undefined when the order could not be
+ * created (the modal goes back to Idle with the form intact, `onCreateError` is called) or
+ * its transaction could not be opened (the modal shows the Failed state; the order stays
+ * unpaid — PAT-2858 dev question 1 fallback).
+ */
+export async function ensureOrderForPayment(args: {
+	storeId: string;
+	onCreateError?: (err: unknown) => void;
+}): Promise<string | undefined> {
+	let state = get(paymentModal);
+	if (state.deferred) {
+		if (!deferredCreator) return undefined;
+		paymentModal.update((s) => ({ ...s, status: PaymentModalStatus.Submitting, error: undefined }));
+		try {
+			const created = await deferredCreator();
+			deferredCreator = null;
+			paymentModal.update((s) => ({
+				...s,
+				deferred: false,
+				orderId: created.orderId,
+				orderSerial: created.orderSerial
+			}));
+		} catch (err) {
+			paymentModal.update((s) => ({ ...s, status: PaymentModalStatus.Idle }));
+			args.onCreateError?.(err);
+			return undefined;
+		}
+		state = get(paymentModal);
+	}
+	if (!state.orderId) return undefined;
+	if (!state.transactionId) {
+		try {
+			await initPaymentTransaction({ storeId: args.storeId, orderId: state.orderId });
+		} catch {
+			return undefined;
+		}
+	}
+	return state.orderId;
+}
+
 // Open the payment modal in record context for an existing order from the order list
 export function openRecordPaymentModal(args: {
 	orderId: string;
@@ -288,6 +368,7 @@ export function continuePayment() {
 
 export function closePaymentModal() {
 	pollGeneration++;
+	deferredCreator = null;
 	paymentModal.set(initial);
 }
 

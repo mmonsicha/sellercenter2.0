@@ -11,18 +11,29 @@ vi.mock('../../service/management-rest', () => ({
 }));
 vi.mock('$utils/slip-upload', () => ({ cleanupUploadedSlipFiles: vi.fn() }));
 
-import { submitAndApproveOrderPayment, storeGetOrder, listPaymentChannels } from '../../service/management-rest';
+import {
+	submitAndApproveOrderPayment,
+	storeGetOrder,
+	listPaymentChannels,
+	createOrderPaymentTransaction
+} from '../../service/management-rest';
 import { cleanupUploadedSlipFiles } from '$utils/slip-upload';
 import {
 	classifySubmitApproveSettlement,
 	PaymentModalStatus,
 	paymentModal,
 	resolveAvailablePaymentMethods,
-	submitAndApprovePayment
+	submitAndApprovePayment,
+	openDeferredPaymentModal,
+	ensureOrderForPayment,
+	closePaymentModal
 } from './payment-transaction';
 import { PaymentMethod } from '$lib/entities/payment/payment-method';
 import { PaymentType, type PaymentChannel } from '$lib/entities/payment/payment';
-import { SlipPaymentState, type PaymentTransaction } from '$lib/entities/payment/payment-transaction';
+import {
+	SlipPaymentState,
+	type PaymentTransaction
+} from '$lib/entities/payment/payment-transaction';
 
 const txn = (
 	paymentId: string,
@@ -48,31 +59,51 @@ describe('classifySubmitApproveSettlement', () => {
 
 	it('COMPLETED + fully paid -> Success', () => {
 		expect(
-			classifySubmitApproveSettlement({ txn: txn('p1', SlipPaymentState.COMPLETED, 100, 100), paymentId: 'p1', expectedApproved: true })
+			classifySubmitApproveSettlement({
+				txn: txn('p1', SlipPaymentState.COMPLETED, 100, 100),
+				paymentId: 'p1',
+				expectedApproved: true
+			})
 		).toBe(PaymentModalStatus.Success);
 	});
 
 	it('COMPLETED + underpaid -> Partial', () => {
 		expect(
-			classifySubmitApproveSettlement({ txn: txn('p1', SlipPaymentState.COMPLETED, 50, 100), paymentId: 'p1', expectedApproved: true })
+			classifySubmitApproveSettlement({
+				txn: txn('p1', SlipPaymentState.COMPLETED, 50, 100),
+				paymentId: 'p1',
+				expectedApproved: true
+			})
 		).toBe(PaymentModalStatus.Partial);
 	});
 
 	it('UNDER_REVIEW while approve expected to succeed -> keep polling (Kafka lag)', () => {
 		expect(
-			classifySubmitApproveSettlement({ txn: txn('p1', SlipPaymentState.UNDER_REVIEW, 0, 100), paymentId: 'p1', expectedApproved: true })
+			classifySubmitApproveSettlement({
+				txn: txn('p1', SlipPaymentState.UNDER_REVIEW, 0, 100),
+				paymentId: 'p1',
+				expectedApproved: true
+			})
 		).toBeUndefined();
 	});
 
 	it('UNDER_REVIEW when approve failed (approved:false) -> Pending', () => {
 		expect(
-			classifySubmitApproveSettlement({ txn: txn('p1', SlipPaymentState.UNDER_REVIEW, 0, 100), paymentId: 'p1', expectedApproved: false })
+			classifySubmitApproveSettlement({
+				txn: txn('p1', SlipPaymentState.UNDER_REVIEW, 0, 100),
+				paymentId: 'p1',
+				expectedApproved: false
+			})
 		).toBe(PaymentModalStatus.Pending);
 	});
 
 	it('REJECTED -> Failed', () => {
 		expect(
-			classifySubmitApproveSettlement({ txn: txn('p1', SlipPaymentState.REJECTED, 0, 100), paymentId: 'p1', expectedApproved: true })
+			classifySubmitApproveSettlement({
+				txn: txn('p1', SlipPaymentState.REJECTED, 0, 100),
+				paymentId: 'p1',
+				expectedApproved: true
+			})
 		).toBe(PaymentModalStatus.Failed);
 	});
 });
@@ -107,7 +138,12 @@ describe('submitAndApprovePayment (synchronous branches)', () => {
 	it('submit throws -> Failed and uploaded slip is cleaned up', async () => {
 		(submitAndApproveOrderPayment as any).mockRejectedValue(new Error('boom'));
 		const slip = { fullImageUrl: 'a', thumbnailUrl: 'b' } as any;
-		await submitAndApprovePayment({ storeId: 's', orderId: 'o', submitRequest: baseReq, slipCleanup: slip });
+		await submitAndApprovePayment({
+			storeId: 's',
+			orderId: 'o',
+			submitRequest: baseReq,
+			slipCleanup: slip
+		});
 		expect(get(paymentModal).status).toBe(PaymentModalStatus.Failed);
 		expect(cleanupUploadedSlipFiles).toHaveBeenCalledWith(slip);
 	});
@@ -141,5 +177,69 @@ describe('resolveAvailablePaymentMethods — card requires an enabled EDC channe
 		expect(await resolveAvailablePaymentMethods('c', 's', methods)).not.toContain(
 			PaymentMethod.CREDIT_CARD
 		);
+	});
+});
+
+describe('deferred POS checkout (PAT-2858 §4)', () => {
+	beforeEach(() => {
+		vi.mocked(createOrderPaymentTransaction).mockReset();
+		vi.mocked(createOrderPaymentTransaction).mockResolvedValue({
+			transaction_id: 'txn-1',
+			amount: 500,
+			paid_amount: 0
+		} as never);
+	});
+	afterEach(() => closePaymentModal());
+
+	it('opens with no order and does not create one until confirm', () => {
+		const createOrder = vi.fn();
+		openDeferredPaymentModal({ totalAmount: 500, createOrder });
+		const s = get(paymentModal);
+		expect(s.show).toBe(true);
+		expect(s.deferred).toBe(true);
+		expect(s.orderId).toBe('');
+		expect(createOrder).not.toHaveBeenCalled();
+	});
+
+	it('creates the order + transaction on confirm, once', async () => {
+		const createOrder = vi.fn().mockResolvedValue({ orderId: 'o-1', orderSerial: 'POS-1' });
+		openDeferredPaymentModal({ totalAmount: 500, createOrder });
+		expect(await ensureOrderForPayment({ storeId: 's' })).toBe('o-1');
+		const s = get(paymentModal);
+		expect(s).toMatchObject({
+			deferred: false,
+			orderId: 'o-1',
+			orderSerial: 'POS-1',
+			transactionId: 'txn-1'
+		});
+		// a retry after a failed submit reuses the order
+		expect(await ensureOrderForPayment({ storeId: 's' })).toBe('o-1');
+		expect(createOrder).toHaveBeenCalledTimes(1);
+		expect(createOrderPaymentTransaction).toHaveBeenCalledTimes(1);
+	});
+
+	it('create failure keeps the modal open and idle, with no order', async () => {
+		const onCreateError = vi.fn();
+		openDeferredPaymentModal({
+			totalAmount: 500,
+			createOrder: vi.fn().mockRejectedValue(new Error('x'))
+		});
+		expect(await ensureOrderForPayment({ storeId: 's', onCreateError })).toBeUndefined();
+		const s = get(paymentModal);
+		expect(s).toMatchObject({
+			show: true,
+			deferred: true,
+			orderId: '',
+			status: PaymentModalStatus.Idle
+		});
+		expect(onCreateError).toHaveBeenCalledOnce();
+	});
+
+	it('closing before confirm never calls the creator', async () => {
+		const createOrder = vi.fn();
+		openDeferredPaymentModal({ totalAmount: 500, createOrder });
+		closePaymentModal();
+		expect(await ensureOrderForPayment({ storeId: 's' })).toBeUndefined();
+		expect(createOrder).not.toHaveBeenCalled();
 	});
 });

@@ -44,6 +44,18 @@ export const PAYMENT_V3_TEXT: Record<string, { th: string; en: string }> = {
 	},
 	'payment.v3.qr_full.close': { th: 'ปิด', en: 'Close' },
 
+	'payment.v3.deferred.note': {
+		th: 'กดยืนยันแล้วระบบสร้างออเดอร์และบันทึกการชำระพร้อมกัน',
+		en: 'Confirming creates the order and records the payment together'
+	},
+	'payment.v3.deferred.create_failed': {
+		th: 'สร้างออเดอร์ไม่สำเร็จ ลองใหม่อีกครั้ง',
+		en: 'Could not create the order. Please try again'
+	},
+	'payment.v3.deferred.unpaid_toast': {
+		th: 'บันทึกออเดอร์ {serial} แล้วแต่ยังไม่ได้ชำระ ชำระต่อได้จากหน้ารายการคำสั่งซื้อ',
+		en: 'Order {serial} was saved but not paid. Continue the payment from the order list'
+	},
 	'payment.v3.qr_confirm.title': { th: 'ตรวจว่าเงินเข้าแล้ว', en: 'Check the money arrived' },
 	'payment.v3.qr_confirm.into_account': { th: 'เข้าบัญชี', en: 'Into account' },
 	'payment.v3.qr_confirm.generated_at': { th: 'QR สร้างเมื่อ', en: 'QR generated at' },

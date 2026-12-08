@@ -10,7 +10,8 @@
 		continuePayment,
 		showNoPaymentChannelModal,
 		PaymentModalStatus,
-		PAYMENT_PROVIDER
+		PAYMENT_PROVIDER,
+		ensureOrderForPayment
 	} from '$stores/payment/payment-transaction';
 	import { currentStore } from '$stores/store/current-store';
 	import BankTransferFields from '$components/payment/BankTransferFields.svelte';
@@ -25,7 +26,11 @@
 		toRFC3339,
 		TRANSFER_DATETIME_ERRORS
 	} from '$utils/transfer-datetime';
-	import { uploadSlipFiles, type UploadedSlipFiles } from '$utils/slip-upload';
+	import {
+		cleanupUploadedSlipFiles,
+		uploadSlipFiles,
+		type UploadedSlipFiles
+	} from '$utils/slip-upload';
 	import { listPaymentChannels } from '../../../service/management-rest';
 	import { currentCompany } from '$stores/company/current-company';
 	import type { PaymentChannel } from '$lib/entities/payment/payment';
@@ -237,10 +242,16 @@
 
 	// The modal is never unmounted, so activeMethod survives across sessions —
 	// reset to the default method per new orderId (partial continuation untouched).
+	// A deferred POS checkout opens with no orderId; the order created on confirm must NOT
+	// count as a new session (that would flip the tab mid-submit).
+	const DEFERRED_SESSION = '__deferred__';
 	let initializedOrderId = '';
-	$: if (show && orderId && orderId !== initializedOrderId) {
-		initializedOrderId = orderId;
-		activeMethod = effectiveMethods[0] ?? PaymentMethod.CASH;
+	$: if (!show) initializedOrderId = '';
+	$: sessionKey = $paymentModal.deferred ? DEFERRED_SESSION : orderId;
+	$: if (show && sessionKey && sessionKey !== initializedOrderId) {
+		const continuesDeferred = initializedOrderId === DEFERRED_SESSION;
+		initializedOrderId = sessionKey;
+		if (!continuesDeferred) activeMethod = effectiveMethods[0] ?? PaymentMethod.CASH;
 	}
 	$: totalAmount = $paymentModal.totalAmount;
 	$: paidAmount = $paymentModal.paidAmount;
@@ -389,11 +400,39 @@
 		cardLast4 = '';
 	}
 
+	// PAT-2858 §4: a POS checkout opens before the order exists; confirming creates it.
+	$: isDeferred = $paymentModal.deferred;
+
+	/** The order to pay — created now for a deferred POS checkout. Undefined = stop (the
+	 *  store already put the modal in the right state; uploaded slip files are removed). */
+	async function resolveOrderId(slipCleanup?: UploadedSlipFiles): Promise<string | undefined> {
+		const id = await ensureOrderForPayment({
+			storeId,
+			onCreateError: () =>
+				toastStore.addToast({
+					message: t('payment.v3.deferred.create_failed'),
+					type: 'error',
+					timeout: 5000
+				})
+		});
+		if (!id && slipCleanup) void cleanupUploadedSlipFiles(slipCleanup);
+		return id;
+	}
+
 	function _onClose() {
 		if (status === PaymentModalStatus.Submitting) return;
 
 		if (status === PaymentModalStatus.Success) {
 			ClearAllItem();
+		} else if (paymentV3 && !isRecordContext && $paymentModal.channel === 'pos' && orderId) {
+			// The order was created on confirm but the payment did not go through: it stays
+			// unpaid in the list, so the sale is over at the counter (PAT-2858 dev question 1).
+			ClearAllItem();
+			toastStore.addToast({
+				message: t('payment.v3.deferred.unpaid_toast').replace('{serial}', orderSerial),
+				type: 'warning',
+				timeout: 8000
+			});
 		}
 
 		resetForm();
@@ -401,7 +440,7 @@
 	}
 
 	async function _onConfirm() {
-		if (!storeId || !orderId) return;
+		if (!storeId || (!orderId && !isDeferred)) return;
 
 		let slipCleanup: UploadedSlipFiles | undefined;
 		let submitRequest: SubmitPaymentRequest;
@@ -486,11 +525,13 @@
 		}
 
 		submittedMethod = activeMethod;
-		await submitPayment({ storeId, orderId, submitRequest, slipCleanup });
+		const payOrderId = await resolveOrderId(slipCleanup);
+		if (!payOrderId) return;
+		await submitPayment({ storeId, orderId: payOrderId, submitRequest, slipCleanup });
 	}
 
 	async function submitQrPayment() {
-		if (!storeId || !orderId) return;
+		if (!storeId || (!orderId && !isDeferred)) return;
 		qrConfirmOpen = false;
 		// TODO(DES-2230): PromptPay ID / QR reference (qrReference) are not sent — the backend
 		// has no fields for them yet; only the method + amount are recorded.
@@ -500,11 +541,13 @@
 			payment_amount: payableAmount,
 			currency: 'THB'
 		};
-		await submitPayment({ storeId, orderId, submitRequest });
+		const payOrderId = await resolveOrderId();
+		if (!payOrderId) return;
+		await submitPayment({ storeId, orderId: payOrderId, submitRequest });
 	}
 
 	async function _onSubmitAndApprove() {
-		if (!storeId || !orderId) return;
+		if (!storeId || (!orderId && !isDeferred)) return;
 		if (!isBankTransferMethod) return;
 
 		bankTouched = { bank: true, slip: true, amount: true, date: true, time: true };
@@ -521,7 +564,11 @@
 		let slipCleanup: UploadedSlipFiles | undefined;
 		if (bankSlipFile) {
 			const companyId = $currentCompany?.id ?? '';
-			paymentModal.update((s) => ({ ...s, status: PaymentModalStatus.Submitting, error: undefined }));
+			paymentModal.update((s) => ({
+				...s,
+				status: PaymentModalStatus.Submitting,
+				error: undefined
+			}));
 			try {
 				uploadedSlip = await uploadSlipFiles(bankSlipFile, companyId);
 			} catch (err) {
@@ -547,7 +594,9 @@
 			thumbnail_url: uploadedSlip?.thumbnailUrl
 		};
 
-		await submitAndApprovePayment({ storeId, orderId, submitRequest, slipCleanup });
+		const payOrderId = await resolveOrderId(slipCleanup);
+		if (!payOrderId) return;
+		await submitAndApprovePayment({ storeId, orderId: payOrderId, submitRequest, slipCleanup });
 	}
 
 	function handleCashInput(e: Event) {
@@ -727,10 +776,7 @@
 		void showPaymentToast('order.payment.toast.success');
 	}
 
-	async function showPaymentToast(
-		key: string,
-		type: 'success' | 'warning' | 'error' = 'success'
-	) {
+	async function showPaymentToast(key: string, type: 'success' | 'warning' | 'error' = 'success') {
 		toastStore.addToast({
 			message: await i18nStore.get(key, $currentLanguage.code, 'default'),
 			type,
@@ -757,7 +803,11 @@
 					fallbackLang="default"
 				/>
 			</ssk-text>
-			<ssk-text size="2xl" color="primary.500">{orderSerial || '-'}</ssk-text>
+			{#if orderSerial}
+				<ssk-text size="2xl" color="primary.500">{orderSerial}</ssk-text>
+			{:else if !isDeferred}
+				<ssk-text size="2xl" color="primary.500">-</ssk-text>
+			{/if}
 		</div>
 	</div>
 
@@ -777,6 +827,11 @@
 					>
 						{formatPriceWithBath(payableAmount)}
 					</ssk-text>
+					{#if isDeferred}
+						<ssk-text size="sm" color="gray.500" data-testid="order-payment.deferred-note">
+							{t('payment.v3.deferred.note')}
+						</ssk-text>
+					{/if}
 				</div>
 			{/if}
 
@@ -952,12 +1007,7 @@
 					bind:generatedAt={qrGeneratedAt}
 				/>
 			{:else if isQrMethod}
-				<QrPaymentTab
-					amount={payableAmount}
-					{t}
-					bind:qrDataUrl
-					bind:generatedAt={qrGeneratedAt}
-				/>
+				<QrPaymentTab amount={payableAmount} {t} bind:qrDataUrl bind:generatedAt={qrGeneratedAt} />
 			{:else if isCardMethod}
 				<CardManualTab
 					bind:this={cardTab}
@@ -1024,54 +1074,54 @@
 				</ssk-button>
 			</div>
 		{:else}
-		<div class="footer-row">
-			<ssk-button
-				variant="solid-light"
-				themeColor="gray"
-				width="full"
-				on:click={_onClose}
-				disabled={hideCloseButton}
-				data-testid="order-payment.button.close"
-			>
-				<ssk-i18n-translate
-					key="patona-sellercenter-sales-modal-clear-button-close"
-					lang={$currentLanguage.code}
-					fallbackLang="default"
-				/>
-			</ssk-button>
-			<ssk-button
-				themeColor="primary"
-				width="full"
-				disabled={isConfirmDisabled}
-				on:click={_onConfirm}
-				data-testid="order-payment.button.confirm"
-			>
-				{#if confirmLabelKey}
-					{t(confirmLabelKey)}
-				{:else}
+			<div class="footer-row">
+				<ssk-button
+					variant="solid-light"
+					themeColor="gray"
+					width="full"
+					on:click={_onClose}
+					disabled={hideCloseButton}
+					data-testid="order-payment.button.close"
+				>
 					<ssk-i18n-translate
-						key="payment.cta.confirm"
+						key="patona-sellercenter-sales-modal-clear-button-close"
 						lang={$currentLanguage.code}
 						fallbackLang="default"
 					/>
-				{/if}
-			</ssk-button>
-		</div>
-		{#if canManagePayment && isSlipRequired}
-			<ssk-button
-				themeColor="primary"
-				width="full"
-				disabled={isConfirmDisabled}
-				on:click={_onSubmitAndApprove}
-				data-testid="order-payment.button.submit-and-approve"
-			>
-				<ssk-i18n-translate
-					key="payment.cta.submit_and_approve"
-					lang={$currentLanguage.code}
-					fallbackLang="default"
-				/>
-			</ssk-button>
-		{/if}
+				</ssk-button>
+				<ssk-button
+					themeColor="primary"
+					width="full"
+					disabled={isConfirmDisabled}
+					on:click={_onConfirm}
+					data-testid="order-payment.button.confirm"
+				>
+					{#if confirmLabelKey}
+						{t(confirmLabelKey)}
+					{:else}
+						<ssk-i18n-translate
+							key="payment.cta.confirm"
+							lang={$currentLanguage.code}
+							fallbackLang="default"
+						/>
+					{/if}
+				</ssk-button>
+			</div>
+			{#if canManagePayment && isSlipRequired}
+				<ssk-button
+					themeColor="primary"
+					width="full"
+					disabled={isConfirmDisabled}
+					on:click={_onSubmitAndApprove}
+					data-testid="order-payment.button.submit-and-approve"
+				>
+					<ssk-i18n-translate
+						key="payment.cta.submit_and_approve"
+						lang={$currentLanguage.code}
+						fallbackLang="default"
+					/>
+				</ssk-button>
+			{/if}
 		{/if}
 	</div>
 </ModalWithDivider>
