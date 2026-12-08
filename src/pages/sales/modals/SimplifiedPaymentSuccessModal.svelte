@@ -49,6 +49,7 @@
 </script>
 
 <Modal
+	dismissible={false}
 	ShowModal={showModalWithPrinterDetail}
 	toggleModal={toggleWithDetailModal}
 	id="simplified-payment-success-with-printer-detail"
@@ -67,7 +68,13 @@
 	</div>
 </Modal>
 
-<Modal {toggleModal} ShowModal={showModal} id="simplified-payment-success" {...modalProps}>
+<Modal
+	dismissible={false}
+	{toggleModal}
+	ShowModal={showModal}
+	id="simplified-payment-success"
+	{...modalProps}
+>
 	<div slot="modal-footer-left">
 		<FooterSimplefiedModal _onClose={handleClose} />
 	</div>

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import IconCircle from '../IconCircle.svelte';
+	import { isPassiveDismiss } from './passive-dismiss';
 
 	export let ShowModal: boolean;
 	export let icon: string = '';
@@ -8,6 +9,14 @@
 	export let hPosition: string = 'center';
 	export let typeFooter: 'horizontal' | 'vertical' = 'horizontal';
 	export let toggleModal: () => void;
+	// false: a backdrop click or Escape does nothing — only the X button or the modal's own
+	// buttons close it. For flows where an accidental close loses work (payment, success).
+	export let dismissible = true;
+
+	function handleClose(e?: Event) {
+		if (!dismissible && isPassiveDismiss(e)) return;
+		toggleModal();
+	}
 	export let modalWidth: string = '25vw';
 	export let modalPaddingBody: string = '16px';
 	export let bodySlotDisplay: string = 'flex';
@@ -34,7 +43,7 @@
 <div class={`container ${typeFooter}`}>
 	<ssk-modal
 		id={idModal}
-		close={toggleModal}
+		close={handleClose}
 		{hideDivider}
 		{hideCloseButton}
 		style={`--modal-width: ${modalWidth}; --modal-padding-body:${modalPaddingBody}; --body-display: ${bodySlotDisplay}`}

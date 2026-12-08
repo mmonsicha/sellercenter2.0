@@ -824,6 +824,7 @@
 </script>
 
 <ModalWithDivider
+	dismissible={false}
 	ShowModal={show}
 	id="order-payment"
 	toggleModal={_onClose}

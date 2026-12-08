@@ -95,6 +95,7 @@
 </script>
 
 <ModalWithDivider
+	dismissible={false}
 	toggleModal={async () => await cancelOrder('canceled')}
 	id="select-method-payment"
 	ShowModal={$showPaymentModal}

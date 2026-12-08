@@ -39,6 +39,7 @@
 </script>
 
 <Modal
+	dismissible={false}
 	toggleModal={() => togglePaymentSuccessModal()}
 	id="payment-success"
 	icon="outline-check-circle"

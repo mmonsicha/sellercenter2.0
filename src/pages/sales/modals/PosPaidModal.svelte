@@ -44,6 +44,7 @@
 </script>
 
 <Modal
+	dismissible={false}
 	ShowModal={show}
 	toggleModal={closePosPaid}
 	id="pos-paid"
@@ -54,15 +55,14 @@
 	title={t('payment.v3.pos_paid.title')}
 >
 	<div slot="body" class="body" data-testid="pos-paid.modal">
-		<ssk-text
-			size="lg"
-			color="primary.500"
-			fontweight="medium"
-			class="serial"
-			data-testid="pos-paid.serial"
-		>
-			{t('payment.v3.pos_paid.order_no')} : {$posPaid.orderSerial || '-'}
-		</ssk-text>
+		<div class="serial">
+			<ssk-text size="lg" color="gray.800" fontweight="medium">
+				{t('payment.v3.pos_paid.order_no')} :
+			</ssk-text>
+			<ssk-text size="lg" color="primary.500" fontweight="medium" data-testid="pos-paid.serial">
+				{$posPaid.orderSerial || '-'}
+			</ssk-text>
+		</div>
 
 		<div class="summary">
 			<div class="row">
@@ -115,7 +115,10 @@
 		padding: 0.5rem 0;
 	}
 	.serial {
-		text-align: center;
+		display: flex;
+		justify-content: center;
+		align-items: baseline;
+		gap: 0.375rem;
 	}
 	.summary {
 		display: flex;

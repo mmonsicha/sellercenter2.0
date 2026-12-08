@@ -58,6 +58,7 @@
 </script>
 
 <Modal
+	dismissible={false}
 	ShowModal={show}
 	toggleModal={closeCodOrderSaved}
 	id="cod-order-saved"
