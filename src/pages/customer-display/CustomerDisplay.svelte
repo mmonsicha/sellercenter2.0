@@ -3,6 +3,7 @@
 	import {
 		PAID_VISIBLE_MS,
 		subscribeToPos,
+		type CartBreakdown,
 		type CartLine,
 		type DisplayState
 	} from '$lib/customer-display/channel';
@@ -15,9 +16,9 @@
 
 	type View =
 		| { kind: 'idle' }
-		| { kind: 'cart'; items: CartLine[]; total: number }
+		| { kind: 'cart'; items: CartLine[]; total: number; breakdown: CartBreakdown }
 		| { kind: 'qr'; amount: number }
-		| { kind: 'paid'; method: string; change?: number };
+		| { kind: 'paid'; method: string; received?: number; change?: number; amount?: number };
 
 	let view: View = { kind: 'idle' };
 	let storeName = '';
@@ -65,13 +66,29 @@
 				break;
 			case 'cart':
 				if (state.storeName) storeName = state.storeName;
-				view = { kind: 'cart', items: state.items, total: state.total };
+				view = {
+					kind: 'cart',
+					items: state.items,
+					total: state.total,
+					breakdown: {
+						subtotal: state.subtotal,
+						discount: state.discount,
+						discountLabel: state.discountLabel,
+						fee: state.fee
+					}
+				};
 				break;
 			case 'qr':
 				void showQr(state.amount, state.payload);
 				break;
 			case 'paid':
-				view = { kind: 'paid', method: state.method, change: state.change };
+				view = {
+					kind: 'paid',
+					method: state.method,
+					received: state.received,
+					change: state.change,
+					amount: state.amount
+				};
 				paidTimer = setTimeout(() => (view = { kind: 'idle' }), PAID_VISIBLE_MS);
 				break;
 		}
@@ -117,6 +134,31 @@
 					</li>
 				{/each}
 			</ul>
+			{#if view.breakdown.subtotal !== undefined}
+				<dl class="breakdown" data-testid="customer-display.breakdown">
+					<div class="bd-row">
+						<dt>{t('payment.v3.display.cart.subtotal')}</dt>
+						<dd>{formatPriceWithBath(view.breakdown.subtotal)}</dd>
+					</div>
+					{#if view.breakdown.discount}
+						<div class="bd-row discount" data-testid="customer-display.discount">
+							<dt>
+								{t('payment.v3.display.cart.discount')}
+								{#if view.breakdown.discountLabel}<span class="bd-label"
+										>({view.breakdown.discountLabel})</span
+									>{/if}
+							</dt>
+							<dd>−{formatPriceWithBath(view.breakdown.discount)}</dd>
+						</div>
+					{/if}
+					{#if view.breakdown.fee}
+						<div class="bd-row">
+							<dt>{t('payment.v3.display.cart.fee')}</dt>
+							<dd>{formatPriceWithBath(view.breakdown.fee)}</dd>
+						</div>
+					{/if}
+				</dl>
+			{/if}
 			<footer class="total">
 				<span class="total-label">{t('payment.v3.display.cart.total')}</span>
 				<span class="total-value" data-testid="customer-display.total">
@@ -127,7 +169,9 @@
 	{:else if view.kind === 'qr'}
 		<section class="center qr" data-testid="customer-display.qr">
 			<p class="qr-title">{t('payment.v3.display.qr.title')}</p>
-			<p class="qr-amount" data-testid="customer-display.amount">{formatPriceWithBath(view.amount)}</p>
+			<p class="qr-amount" data-testid="customer-display.amount">
+				{formatPriceWithBath(view.amount)}
+			</p>
 			<div class="qr-frame">
 				{#if qrDataUrl}
 					<img src={qrDataUrl} alt={t('payment.v3.qr.alt')} />
@@ -138,12 +182,34 @@
 	{:else}
 		<section class="center paid" data-testid="customer-display.paid">
 			<div class="check" aria-hidden="true">✓</div>
-			<h1 class="paid-title">{t('payment.v3.display.paid.title')}</h1>
-			{#if view.method === 'cash'}
-				<p class="paid-detail" data-testid="customer-display.change">
-					{t('payment.v3.display.paid.change')}
-					{formatPriceWithBath(view.change ?? 0)}
+			{#if view.method === 'cod'}
+				<h1 class="paid-title">{t('payment.v3.display.cod.title')}</h1>
+				<p class="paid-detail" data-testid="customer-display.cod">
+					{t('payment.v3.display.cod.detail')}
+					{#if view.amount !== undefined}{formatPriceWithBath(view.amount)}{/if}
 				</p>
+			{:else}
+				<h1 class="paid-title">{t('payment.v3.display.paid.title')}</h1>
+			{/if}
+			{#if view.method === 'cod'}
+				<!-- detail above -->
+			{:else if view.method === 'cash'}
+				{#if view.received !== undefined}
+					<p class="paid-detail" data-testid="customer-display.received">
+						{t('payment.v3.display.paid.received')}
+						{formatPriceWithBath(view.received)}
+					</p>
+				{/if}
+				{#if view.change}
+					<div class="change-box" data-testid="customer-display.change">
+						<span class="change-label">{t('payment.v3.display.paid.change')}</span>
+						<span class="change-value">{formatPriceWithBath(view.change)}</span>
+					</div>
+				{:else}
+					<p class="paid-detail" data-testid="customer-display.no-change">
+						{t('payment.v3.display.paid.exact')}
+					</p>
+				{/if}
 			{:else}
 				<p class="paid-detail" data-testid="customer-display.paid-with">
 					{t('payment.v3.display.paid.with')}
@@ -317,6 +383,52 @@
 		margin: 0;
 		font-size: clamp(2.25rem, 6vmin, 4.5rem);
 		font-weight: 700;
+	}
+	.breakdown {
+		display: flex;
+		flex-direction: column;
+		gap: 0.5rem;
+		margin: 0 0 1rem;
+		padding-top: 1rem;
+		border-top: 1px solid #3a4150;
+		font-size: clamp(1.25rem, 2.6vmin, 2rem);
+		color: #cfd4dc;
+	}
+	.bd-row {
+		display: flex;
+		justify-content: space-between;
+		gap: 1rem;
+	}
+	.bd-row dt,
+	.bd-row dd {
+		margin: 0;
+		font-variant-numeric: tabular-nums;
+	}
+	.bd-row.discount {
+		color: #5ee39a;
+	}
+	.bd-label {
+		color: #9aa1ad;
+	}
+	.change-box {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 0.25rem;
+		padding: 1rem 3rem;
+		border-radius: 1.25rem;
+		background: #262c38;
+	}
+	.change-label {
+		font-size: clamp(1.75rem, 4vmin, 3rem);
+		color: #cfd4dc;
+	}
+	.change-value {
+		font-size: clamp(4rem, 13vmin, 9rem);
+		font-weight: 700;
+		line-height: 1.1;
+		color: var(--ssk-colors-primary-400, #ee7b46);
+		font-variant-numeric: tabular-nums;
 	}
 	.paid-detail {
 		margin: 0;

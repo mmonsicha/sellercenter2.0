@@ -226,6 +226,8 @@
 	// Change owed on the submitted cash tender — captured at submit, since payableAmount drops
 	// to 0 once the payment lands (changeAmount would then equal the whole cash received).
 	let submittedChange: number | undefined;
+	// Cash handed over on the submitted tender (for the customer display).
+	let submittedReceived: number | undefined;
 
 	let cashAmount = '';
 	let bankSelectedId: string = '';
@@ -379,6 +381,7 @@
 	function resetForm() {
 		submittedMethod = null;
 		submittedChange = undefined;
+		submittedReceived = undefined;
 		cashAmount = '';
 		bankSelectedId = '';
 		bankSlipFile = null;
@@ -531,6 +534,7 @@
 
 		submittedMethod = activeMethod;
 		submittedChange = isCashMethod ? changeAmount : undefined;
+		submittedReceived = isCashMethod ? cashNum : undefined;
 		const payOrderId = await resolveOrderId(slipCleanup);
 		if (!payOrderId) return;
 		await submitPayment({ storeId, orderId: payOrderId, submitRequest, slipCleanup });
@@ -539,6 +543,7 @@
 	async function submitQrPayment() {
 		if (!storeId || (!orderId && !isDeferred)) return;
 		qrConfirmOpen = false;
+		submittedMethod = PaymentMethod.QR_CODE;
 		// TODO(DES-2230): PromptPay ID / QR reference (qrReference) are not sent — the backend
 		// has no fields for them yet; only the method + amount are recorded.
 		const submitRequest: SubmitPaymentRequest = {
@@ -600,6 +605,7 @@
 			thumbnail_url: uploadedSlip?.thumbnailUrl
 		};
 
+		submittedMethod = activeMethod;
 		const payOrderId = await resolveOrderId(slipCleanup);
 		if (!payOrderId) return;
 		await submitAndApprovePayment({ storeId, orderId: payOrderId, submitRequest, slipCleanup });
@@ -712,10 +718,15 @@
 			) {
 				// Before the cart is cleared / the form reset: both lose what the display needs.
 				if (paymentV3) {
+					// The SUBMITTED method — activeMethod may already have moved: once a cash payment
+					// lands, cash leaves the allowed tabs and the tab falls back to the next method.
+					const method = submittedMethod ?? activeMethod;
 					posPublisher.publish({
 						type: 'paid',
-						method: activeMethod,
-						change: isCashMethod ? submittedChange ?? changeAmount : undefined
+						method,
+						received: method === PaymentMethod.CASH ? submittedReceived : undefined,
+						change: method === PaymentMethod.CASH ? submittedChange : undefined,
+						amount: method === PaymentMethod.COD ? state.totalAmount : undefined
 					});
 				}
 				void handleSuccessTransition();

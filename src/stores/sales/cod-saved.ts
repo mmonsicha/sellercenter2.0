@@ -1,5 +1,6 @@
 import { writable } from 'svelte/store';
 import { closeModal, openModal } from '$stores/sales/modals';
+import { posPublisher } from '$lib/customer-display/channel';
 
 /** What the COD "order saved" modal (DES-2230 wireframe 6.2) needs. Captured by the caller
  *  BEFORE the cart / order store is cleared, since the modal outlives both. */
@@ -25,5 +26,6 @@ export function openCodOrderSaved(state: CodSavedState) {
 }
 
 export function closeCodOrderSaved() {
+	posPublisher.endSale();
 	closeModal();
 }

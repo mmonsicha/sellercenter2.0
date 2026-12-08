@@ -4,7 +4,7 @@ import { deliveryGroups, deliverySummary } from '$stores/order/delivery-group';
 import { shippingFee } from '$stores/order/order';
 import { paymentModal } from '$stores/payment/payment-transaction';
 import { currentStore } from '$stores/store/current-store';
-import { posPublisher, type CartLine } from './channel';
+import { posPublisher, type CartBreakdown, type CartLine } from './channel';
 
 // Same grand total the cart footer shows: discounted summary + delivery/travel fee.
 const cartView = derived(
@@ -16,7 +16,20 @@ const cartView = derived(
 			lineTotal: (isNaN(c.qty) ? 0 : c.qty) * c.price
 		}));
 		const fee = $groups.length > 0 ? $summary.totalFee : $shipping;
-		return { storeName: $store?.name ?? '', items, total: $cart.summaryPrice + fee };
+		const discount = $cart.discount?.value ?? 0;
+		// Only what applies: the lines are full price, so with a discount or fee the
+		// customer needs the breakdown for the lines to add up to the total.
+		const breakdown: CartBreakdown =
+			discount > 0 || fee > 0
+				? {
+						subtotal: $cart.totalPrice,
+						discount: discount > 0 ? discount : undefined,
+						discountLabel:
+							discount > 0 ? $cart.discount.code || $cart.discount.reason || undefined : undefined,
+						fee: fee > 0 ? fee : undefined
+					}
+				: {};
+		return { storeName: $store?.name ?? '', items, total: $cart.summaryPrice + fee, breakdown };
 	}
 );
 
@@ -34,7 +47,7 @@ export function startCartSync(): () => void {
 
 	const push = () => {
 		const v = get(cartView);
-		posPublisher.syncCart(v.storeName, v.items, v.total);
+		posPublisher.syncCart(v.storeName, v.items, v.total, v.breakdown);
 	};
 
 	const unsubCart = cartView.subscribe(() => {

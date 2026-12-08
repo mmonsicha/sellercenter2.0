@@ -21,7 +21,9 @@ export const CUSTOMER_DISPLAY_WINDOW = 'patona-customer-display';
 export const PING_INTERVAL_MS = 3000;
 export const PRESENT_TIMEOUT_MS = 8000;
 /** How long the thank-you screen stays; also how long a `paid` state is worth re-sending. */
-export const PAID_VISIBLE_MS = 5000;
+/** Safety net only: the thank-you / change screen normally stays until the cashier starts the
+ *  next sale (the customer may still be counting the change). */
+export const PAID_VISIBLE_MS = 60_000;
 
 export interface CartLine {
 	name: string;
@@ -34,11 +36,22 @@ export interface IdleMessage {
 	/** Optional extra over the DES protocol so the idle screen can show the store. */
 	storeName?: string;
 }
+export type CartBreakdown = Pick<CartMessage, 'subtotal' | 'discount' | 'discountLabel' | 'fee'>;
+
 export interface CartMessage {
 	type: 'cart';
 	storeName: string;
 	items: CartLine[];
 	total: number;
+	/** Breakdown under the lines, so the shown lines add up to the total. Each is optional —
+	 *  sent only when it applies (no discount → no discount row). */
+	subtotal?: number;
+	/** Discount amount in baht (positive). */
+	discount?: number;
+	/** Code or reason the discount came from. */
+	discountLabel?: string;
+	/** Delivery / travel fee. */
+	fee?: number;
 }
 export interface QrMessage {
 	type: 'qr';
@@ -50,8 +63,11 @@ export interface PaidMessage {
 	type: 'paid';
 	/** PaymentMethod value ('cash', 'qrCode', ...). */
 	method: string;
-	/** Cash only. */
+	/** Cash only: what the customer handed over, and the change back. */
+	received?: number;
 	change?: number;
+	/** COD: nothing was paid — the amount to pay on delivery. */
+	amount?: number;
 }
 export type DisplayState = IdleMessage | CartMessage | QrMessage | PaidMessage;
 
@@ -129,7 +145,9 @@ export interface Publisher {
 	/** Send a display state and remember it so a newly opened display can be caught up. */
 	publish(state: DisplayState): void;
 	/** Cart → cart message; empty cart → idle (unless a thank-you was just sent). */
-	syncCart(storeName: string, items: CartLine[], total: number): void;
+	syncCart(storeName: string, items: CartLine[], total: number, breakdown?: CartBreakdown): void;
+	/** The cashier started the next sale: leave the thank-you / change screen. */
+	endSale(): void;
 	/** If the display is showing a QR, put the cart (or idle) back. No-op otherwise. */
 	restoreCart(): void;
 	/** True while the last thing sent is a QR for the display. */
@@ -175,17 +193,27 @@ export function createPublisher(options: PublisherOptions = {}): Publisher {
 		post(state);
 	}
 
-	function syncCart(storeName: string, items: CartLine[], total: number) {
+	function syncCart(
+		storeName: string,
+		items: CartLine[],
+		total: number,
+		breakdown?: CartBreakdown
+	) {
 		if (items.length > 0) {
-			publish({ type: 'cart', storeName, items, total });
+			publish({ type: 'cart', storeName, items, total, ...breakdown });
 			return;
 		}
 		lastCart = undefined;
 		lastStoreName = storeName || lastStoreName;
 		// The cart is cleared right after a successful payment — don't overwrite the
-		// thank-you screen; the display returns to idle on its own after PAID_VISIBLE_MS.
+		// thank-you / change screen; it stays until the cashier starts the next sale (endSale,
+		// or a new item in the cart) — PAID_VISIBLE_MS is only a safety net.
 		if (last?.type === 'paid' && now() - lastAt < PAID_VISIBLE_MS) return;
 		publish({ type: 'idle', storeName });
+	}
+
+	function endSale() {
+		if (last?.type === 'paid') publish({ type: 'idle', storeName: lastStoreName });
 	}
 
 	function restoreCart() {
@@ -247,6 +275,7 @@ export function createPublisher(options: PublisherOptions = {}): Publisher {
 	return {
 		publish,
 		syncCart,
+		endSale,
 		restoreCart,
 		isShowingQr: () => last?.type === 'qr',
 		acquire() {

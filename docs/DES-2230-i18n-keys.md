@@ -92,10 +92,17 @@ Demo-only: BroadcastChannel between two windows of the same browser, opt-in via 
 | `payment.v3.qr.display.lost` | เชื่อมจอลูกค้าไม่ได้ | Customer display disconnected |
 | `payment.v3.qr.display.show_here` | แสดงเต็มจอที่นี่แทน | Show full screen here instead |
 | `payment.v3.display.idle.welcome` | ยินดีต้อนรับ | Welcome |
-| `payment.v3.display.cart.total` | รวม | Total |
+| `payment.v3.display.cart.subtotal` | ราคารวม | Subtotal |
+| `payment.v3.display.cart.discount` | ส่วนลด | Discount |
+| `payment.v3.display.cart.fee` | ค่าจัดส่ง/ค่าเดินทาง | Delivery / travel fee |
+| `payment.v3.display.cart.total` | ยอดที่ต้องชำระ | Amount due |
 | `payment.v3.display.qr.title` | สแกนเพื่อชำระ | Scan to pay |
 | `payment.v3.display.paid.title` | ชำระเงินเรียบร้อย ขอบคุณค่ะ | Payment complete, thank you |
 | `payment.v3.display.paid.change` | เงินทอน | Change |
+| `payment.v3.display.paid.received` | รับเงินมา | Received |
+| `payment.v3.display.paid.exact` | รับเงินพอดี ไม่มีเงินทอน | Exact amount, no change |
+| `payment.v3.display.cod.title` | บันทึกออเดอร์แล้ว ขอบคุณค่ะ | Order saved, thank you |
+| `payment.v3.display.cod.detail` | ชำระเงินปลายทาง | Pay on delivery |
 | `payment.v3.display.paid.with` | ชำระด้วย | Paid with |
 | `payment.v3.display.method.cash` | เงินสด | Cash |
 | `payment.v3.display.method.bank_transfer` | โอนเงิน | Bank transfer |

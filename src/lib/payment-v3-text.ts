@@ -164,13 +164,26 @@ export const PAYMENT_V3_TEXT: Record<string, { th: string; en: string }> = {
 
 	// Customer display (second screen) — customer side
 	'payment.v3.display.idle.welcome': { th: 'ยินดีต้อนรับ', en: 'Welcome' },
-	'payment.v3.display.cart.total': { th: 'รวม', en: 'Total' },
+	'payment.v3.display.cart.total': { th: 'ยอดที่ต้องชำระ', en: 'Amount due' },
 	'payment.v3.display.qr.title': { th: 'สแกนเพื่อชำระ', en: 'Scan to pay' },
 	'payment.v3.display.paid.title': {
 		th: 'ชำระเงินเรียบร้อย ขอบคุณค่ะ',
 		en: 'Payment complete, thank you'
 	},
 	'payment.v3.display.paid.change': { th: 'เงินทอน', en: 'Change' },
+	'payment.v3.display.paid.received': { th: 'รับเงินมา', en: 'Received' },
+	'payment.v3.display.paid.exact': {
+		th: 'รับเงินพอดี ไม่มีเงินทอน',
+		en: 'Exact amount, no change'
+	},
+	'payment.v3.display.cart.subtotal': { th: 'ราคารวม', en: 'Subtotal' },
+	'payment.v3.display.cart.discount': { th: 'ส่วนลด', en: 'Discount' },
+	'payment.v3.display.cart.fee': { th: 'ค่าจัดส่ง/ค่าเดินทาง', en: 'Delivery / travel fee' },
+	'payment.v3.display.cod.title': {
+		th: 'บันทึกออเดอร์แล้ว ขอบคุณค่ะ',
+		en: 'Order saved, thank you'
+	},
+	'payment.v3.display.cod.detail': { th: 'ชำระเงินปลายทาง', en: 'Pay on delivery' },
 	'payment.v3.display.paid.with': { th: 'ชำระด้วย', en: 'Paid with' },
 	'payment.v3.display.method.cash': { th: 'เงินสด', en: 'Cash' },
 	'payment.v3.display.method.bank_transfer': { th: 'โอนเงิน', en: 'Bank transfer' },

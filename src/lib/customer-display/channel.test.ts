@@ -65,7 +65,14 @@ describe('message guards', () => {
 	});
 
 	it('rejects malformed input', () => {
-		for (const m of [null, 'x', {}, { type: 'cart' }, { type: 'qr', amount: '1' }, { type: 'nope' }]) {
+		for (const m of [
+			null,
+			'x',
+			{},
+			{ type: 'cart' },
+			{ type: 'qr', amount: '1' },
+			{ type: 'nope' }
+		]) {
 			expect(isChannelMessage(m)).toBe(false);
 		}
 		expect(isDisplayState({ type: 'ping' })).toBe(false);
@@ -188,6 +195,32 @@ describe('syncCart / restoreCart', () => {
 		advance(PAID_VISIBLE_MS + 1);
 		pub.syncCart('S', [], 0);
 		expect(seen.map((s) => s.type)).toEqual(['paid', 'idle']);
+	});
+
+	it('carries the discount / fee breakdown with the cart', () => {
+		const { pub, seen } = setup();
+		const items = cart.type === 'cart' ? cart.items : [];
+		pub.syncCart('S', items, 548, { subtotal: 598, discount: 50, discountLabel: 'SALE50' });
+		expect(seen[0]).toMatchObject({
+			type: 'cart',
+			total: 548,
+			subtotal: 598,
+			discount: 50,
+			discountLabel: 'SALE50'
+		});
+	});
+
+	it('keeps the change screen until endSale, then goes idle', () => {
+		const { pub, seen } = setup();
+		pub.syncCart('S', [], 0);
+		seen.length = 0;
+		pub.publish({ type: 'paid', method: 'cash', received: 500, change: 110 });
+		pub.syncCart('S', [], 0);
+		expect(seen).toEqual([{ type: 'paid', method: 'cash', received: 500, change: 110 }]);
+		pub.endSale();
+		expect(seen.map((s) => s.type)).toEqual(['paid', 'idle']);
+		pub.endSale();
+		expect(seen).toHaveLength(2);
 	});
 
 	it('restoreCart only acts while a QR is showing', () => {
