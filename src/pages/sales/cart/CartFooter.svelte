@@ -61,8 +61,8 @@
 		showNoPaymentChannelModal
 	} from '$stores/payment/payment-transaction';
 	import {
-		ONLINE_PAYMENT_METHODS,
-		OFFLINE_PAYMENT_METHODS,
+		getOnlinePaymentMethods,
+		getOfflinePaymentMethods,
 		type PaymentMethod
 	} from '$lib/entities/payment/payment-method';
 	import {
@@ -730,7 +730,7 @@
 				availableMethods = await resolveAvailablePaymentMethods(
 					companyId,
 					storeId,
-					ONLINE_PAYMENT_METHODS
+					getOnlinePaymentMethods()
 				);
 				if (availableMethods.length === 0) {
 					showNoPaymentChannelModal();
@@ -827,7 +827,10 @@
 		// has no usable payment channel, and drive the modal's tabs from real config.
 		let availableMethods: PaymentMethod[] = [];
 		if (isSukipay && storeId) {
-			const contextMethods = isOnline ? ONLINE_PAYMENT_METHODS : OFFLINE_PAYMENT_METHODS;
+			// TODO(DES-2230): COD eligibility (every item is delivery / home-service) is decided
+			// here, not in the modal — drop PaymentMethod.COD from the offline list when the cart
+			// is not eligible. Until that rule exists, v3 offers COD on every offline sale.
+			const contextMethods = isOnline ? getOnlinePaymentMethods() : getOfflinePaymentMethods();
 			availableMethods = await resolveAvailablePaymentMethods(companyId, storeId, contextMethods);
 			if (availableMethods.length === 0) {
 				showNoPaymentChannelModal();

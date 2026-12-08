@@ -1,0 +1,58 @@
+# DES-2230 / PAT-2858 — Payment modal v3 i18n keys
+
+New keys to add to the i18n backend (tag used by the seller center). Components fall back to the Thai text below when the store returns the raw key, and dev mocks (`src/lib/mock/mock-i18n.ts`) are generated from the same source (`src/lib/payment-v3-text.ts`).
+
+Existing key reused: `payment.method.*`, `payment.cta.confirm` (unchanged). New method label key for COD: `payment.v3.method.cod`.
+
+| Key | Thai | English |
+|---|---|---|
+| `payment.v3.tab.cash` | เงินสด | Cash |
+| `payment.v3.tab.transfer` | โอน | Transfer |
+| `payment.v3.tab.qr` | QR | QR |
+| `payment.v3.tab.card` | บัตร | Card |
+| `payment.v3.tab.cod` | COD | COD |
+| `payment.v3.method.cod` | เก็บเงินปลายทาง | Cash on delivery |
+| `payment.v3.qr.receive_into` | เงินเข้า: | Funds go to: |
+| `payment.v3.qr.alt` | QR พร้อมเพย์ | PromptPay QR |
+| `payment.v3.qr.generating` | กำลังสร้าง QR... | Generating QR... |
+| `payment.v3.qr.error` | สร้าง QR ไม่สำเร็จ | Could not generate QR |
+| `payment.v3.qr.show_to` | แสดง QR ให้ลูกค้าที่ | Show QR to customer on |
+| `payment.v3.qr.target.this_screen` | จอนี้ (เต็มจอ) | This screen (full screen) |
+| `payment.v3.qr.target.customer_display` | จอลูกค้า · ยังไม่ได้จับคู่ | Customer display · not paired |
+| `payment.v3.qr.target.edc` | เครื่อง EDC · ยังไม่ได้เชื่อม | EDC terminal · not connected |
+| `payment.v3.qr.note` | ลูกค้าสแกนแล้ว ตรวจเงินเข้าในแอปธนาคารของร้านก่อนกดยืนยัน | After the customer scans, check the money arrived in the store's banking app before confirming |
+| `payment.v3.qr.cta.confirm` | ยืนยันรับเงิน | Confirm received |
+| `payment.v3.qr_full.amount_label` | ยอดที่ต้องชำระ | Amount due |
+| `payment.v3.qr_full.caption` | PromptPay · สแกนด้วยแอปธนาคาร ยอดเติมให้อัตโนมัติ | PromptPay · scan with your banking app, the amount is filled in automatically |
+| `payment.v3.qr_full.close` | ปิด | Close |
+| `payment.v3.qr_confirm.title` | ตรวจว่าเงินเข้าแล้ว | Check the money arrived |
+| `payment.v3.qr_confirm.into_account` | เข้าบัญชี | Into account |
+| `payment.v3.qr_confirm.generated_at` | QR สร้างเมื่อ | QR generated at |
+| `payment.v3.qr_confirm.ref_label` | เลขอ้างอิง 4 ตัวท้ายจากแอปธนาคาร (ไม่บังคับ) | Last 4 characters of the reference from the banking app (optional) |
+| `payment.v3.qr_confirm.ref_helper` | ช่วยให้ตรวจสอบรายการย้อนหลังได้ง่ายขึ้น | Makes the transaction easier to trace later |
+| `payment.v3.qr_confirm.not_yet` | ยังไม่เห็นเงินเข้า | Money not received yet |
+| `payment.v3.qr_confirm.received` | เงินเข้าแล้ว | Money received |
+| `payment.v3.card.mode` | โหมด: บันทึกเอง | Mode: manual entry |
+| `payment.v3.card.no_edc` | ไม่ได้เชื่อมเครื่อง EDC | EDC terminal not connected |
+| `payment.v3.card.warning` | รูดบัตรที่เครื่อง EDC ให้สำเร็จก่อนกดบันทึก | Complete the card payment on the EDC terminal before saving |
+| `payment.v3.card.type_label` | ประเภทบัตร | Card type |
+| `payment.v3.card.type.credit` | เครดิต | Credit |
+| `payment.v3.card.type.debit` | เดบิต | Debit |
+| `payment.v3.card.amount_label` | ยอดที่รูด | Amount charged |
+| `payment.v3.card.full_amount` | (เต็มยอด) | (full amount) |
+| `payment.v3.card.edc_label` | เครื่อง EDC / ธนาคาร | EDC terminal / bank |
+| `payment.v3.card.edc_placeholder` | เลือกเครื่อง EDC / ธนาคาร | Select EDC terminal / bank |
+| `payment.v3.card.approval_label` | รหัสอนุมัติ | Approval code |
+| `payment.v3.card.approval_placeholder` | เช่น A1B2C3 | e.g. A1B2C3 |
+| `payment.v3.card.last4_label` | เลข 4 ตัวท้าย (ไม่บังคับ) | Last 4 digits (optional) |
+| `payment.v3.card.last4_placeholder` | เช่น 1234 | e.g. 1234 |
+| `payment.v3.card.error.type_required` | กรุณาเลือกประเภทบัตร | Please select a card type |
+| `payment.v3.card.error.approval_required` | กรุณากรอกรหัสอนุมัติ | Please enter the approval code |
+| `payment.v3.card.error.approval_invalid` | รหัสอนุมัติต้องเป็นตัวอักษรหรือตัวเลข 6 หลัก | Approval code must be 6 letters or digits |
+| `payment.v3.card.error.last4_invalid` | ต้องเป็นตัวเลข 4 หลัก | Must be exactly 4 digits |
+| `payment.v3.card.cta.save` | บันทึกการรูดบัตร | Save card payment |
+| `payment.v3.cod.title` | ยอดที่ต้องเก็บปลายทาง | Amount to collect on delivery |
+| `payment.v3.cod.includes` | รวมค่าจัดส่ง/ค่าเดินทาง | Includes delivery / travel fee |
+| `payment.v3.cod.warning` | ออเดอร์จะรอเก็บเงินตอนส่งมอบ ไม่ต้องรับเงินตอนนี้ | The order waits for payment at handover. Do not collect money now |
+| `payment.v3.cod.cta.save` | บันทึกออเดอร์ | Save order |
+

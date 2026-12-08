@@ -30,7 +30,22 @@
 	import { currentCompany } from '$stores/company/current-company';
 	import type { PaymentChannel } from '$lib/entities/payment/payment';
 	import { PaymentType } from '$lib/entities/payment/payment';
-	import { PaymentMethod, PAYMENT_METHOD_LABEL_KEYS } from '$lib/entities/payment/payment-method';
+	import {
+		PaymentMethod,
+		PAYMENT_METHOD_LABEL_KEYS,
+		PAYMENT_METHOD_ICONS,
+		PAYMENT_METHOD_SHORT_LABEL_KEYS
+	} from '$lib/entities/payment/payment-method';
+	import { isPaymentV3Enabled } from '$lib/feature-flags';
+	import { payV3Fallback } from '$lib/payment-v3-text';
+	import { loadPaymentV3Texts } from '$utils/payment-v3-i18n';
+	import { MOCK_PROMPTPAY_ACCOUNT } from '$lib/mock/promptpay-account';
+	import PaymentMethodTabs from '$components/payment/PaymentMethodTabs.svelte';
+	import QrPaymentTab from '$components/payment/QrPaymentTab.svelte';
+	import QrConfirmDialog from '$components/payment/QrConfirmDialog.svelte';
+	import CardManualTab from '$components/payment/CardManualTab.svelte';
+	import type { CardType } from '$components/payment/CardManualTab.svelte';
+	import CodTab from '$components/payment/CodTab.svelte';
 	import { onMount, tick, getContext } from 'svelte';
 	import { openModal } from '$stores/sales/modals';
 	import { currentLanguage } from '$stores/i18n';
@@ -69,6 +84,11 @@
 	let methodLabels: Partial<Record<PaymentMethod, string>> = {};
 
 	let dtMsg: Record<string, string> = {};
+
+	// Payment modal v3 (DES-2230) — opt-in via VITE_ENABLE_PAYMENT_V3; off = today's modal.
+	const paymentV3 = isPaymentV3Enabled();
+	let v3Texts: Record<string, string> = {};
+	$: t = (key: string): string => v3Texts[key] ?? payV3Fallback(key);
 
 	async function loadKeywords() {
 		const lang = $currentLanguage.code;
@@ -131,6 +151,7 @@
 			)
 		);
 		dtMsg = Object.fromEntries(dtEntries);
+		if (paymentV3) v3Texts = await loadPaymentV3Texts(i18nStore, lang);
 	}
 
 	$: if ($currentLanguage.code) void loadKeywords();
@@ -148,11 +169,16 @@
 	// payment, drop cash from the available set on subsequent tenders.
 	$: hasPriorPayment = usedMethods.length > 0 || paidAmount > 0;
 	$: effectiveMethods = availableMethods.filter(
-		(m) => !(m === PaymentMethod.CASH && hasPriorPayment)
+		(m) => !((m === PaymentMethod.CASH || m === PaymentMethod.COD) && hasPriorPayment)
 	);
 	$: paymentMethodTabs = effectiveMethods.map(
 		(m): PaymentMethodTab => ({ key: m, label: methodLabels[m] ?? '' })
 	);
+	$: v3Tabs = effectiveMethods.map((m) => ({
+		key: m,
+		label: t(PAYMENT_METHOD_SHORT_LABEL_KEYS[m]),
+		icon: PAYMENT_METHOD_ICONS[m]
+	}));
 	$: showMethodTabs = effectiveMethods.length > 1;
 	let activeMethod: PaymentMethod = PaymentMethod.CASH;
 	$: if (effectiveMethods.length && !effectiveMethods.includes(activeMethod)) {
@@ -165,6 +191,22 @@
 		activeMethod === PaymentMethod.BANK_TRANSFER ||
 		activeMethod === PaymentMethod.BANK_TRANSFER_OFFLINE;
 	$: isSlipRequired = activeMethod === PaymentMethod.BANK_TRANSFER;
+	$: isQrMethod = activeMethod === PaymentMethod.QR_CODE;
+	$: isCardMethod = activeMethod === PaymentMethod.CREDIT_CARD;
+	$: isCodMethod = activeMethod === PaymentMethod.COD;
+
+	// v3 tab state (QR / card). Cash / bank state stays below, unchanged.
+	let qrDataUrl = '';
+	let qrGeneratedAt: Date | null = null;
+	let qrConfirmOpen = false;
+	// TODO(DES-2230): the QR reference (last 4 from the bank app) is not sent — no backend field.
+	let qrReference = '';
+	let cardTab: CardManualTab | undefined;
+	let cardType: CardType | '' = '';
+	let cardEdcId = '';
+	let cardApprovalCode = '';
+	let cardLast4 = '';
+	let isCardValid = false;
 
 	let cashAmount = '';
 	let bankSelectedId: string = '';
@@ -237,7 +279,21 @@
 	$: hideCloseButton = status === PaymentModalStatus.Submitting;
 	$: isConfirmDisabled =
 		status !== PaymentModalStatus.Idle ||
-		(isCashMethod ? cashAmount.trim() === '' || cashNum <= 0 : !isBankTransferValid);
+		(isCashMethod
+			? cashAmount.trim() === '' || cashNum <= 0
+			: isQrMethod || isCodMethod
+				? false
+				: isCardMethod
+					? !isCardValid
+					: !isBankTransferValid);
+
+	$: confirmLabelKey = isQrMethod
+		? 'payment.v3.qr.cta.confirm'
+		: isCardMethod
+			? 'payment.v3.card.cta.save'
+			: isCodMethod
+				? 'payment.v3.cod.cta.save'
+				: '';
 
 	let paymentChannels: PaymentChannel[] = [];
 
@@ -282,6 +338,11 @@
 		selectMethodByIndex(idx);
 	}
 
+	function handleV3Select(key: PaymentMethod) {
+		if (status === PaymentModalStatus.Submitting || status === PaymentModalStatus.Polling) return;
+		activeMethod = key;
+	}
+
 	function handleTabClick(e: Event) {
 		// fallback for ssk-tabs click event (when on:change isn't dispatched)
 		const target = e.target as HTMLElement;
@@ -301,6 +362,19 @@
 		activeMethod = effectiveMethods[0] ?? availableMethods[0] ?? PaymentMethod.CASH;
 		cashTouched = false;
 		bankTouched = {};
+		resetV3Form();
+	}
+
+	function resetV3Form() {
+		qrConfirmOpen = false;
+		qrReference = '';
+		qrDataUrl = '';
+		qrGeneratedAt = null;
+		cardTab?.reset();
+		cardType = '';
+		cardEdcId = '';
+		cardApprovalCode = '';
+		cardLast4 = '';
 	}
 
 	function _onClose() {
@@ -370,11 +444,50 @@
 				full_image_url: uploadedSlip?.fullImageUrl,
 				thumbnail_url: uploadedSlip?.thumbnailUrl
 			};
+		} else if (isQrMethod) {
+			// QR: the cashier first confirms the money arrived (F3 dialog); it calls submitQrPayment.
+			qrConfirmOpen = true;
+			return;
+		} else if (isCardMethod) {
+			cardTab?.touchAll();
+			if (!isCardValid) return;
+			// TODO(DES-2230): card type (credit/debit), approval code, last-4 and EDC are collected
+			// but NOT sent — submit-payment has no fields for them. Debit may also need its own
+			// payment method; both card types go out as `creditCard` for now.
+			submitRequest = {
+				payment_method: PaymentMethod.CREDIT_CARD,
+				payment_provider: PAYMENT_PROVIDER,
+				payment_amount: payableAmount,
+				currency: 'THB'
+			};
+		} else if (isCodMethod) {
+			// TODO(DES-2230): the backend must add a COD payment method — until then this request
+			// is rejected and the modal's existing Failed state is shown.
+			submitRequest = {
+				payment_method: PaymentMethod.COD,
+				payment_provider: PAYMENT_PROVIDER,
+				payment_amount: payableAmount,
+				currency: 'THB'
+			};
 		} else {
 			return;
 		}
 
 		await submitPayment({ storeId, orderId, submitRequest, slipCleanup });
+	}
+
+	async function submitQrPayment() {
+		if (!storeId || !orderId) return;
+		qrConfirmOpen = false;
+		// TODO(DES-2230): PromptPay ID / QR reference (qrReference) are not sent — the backend
+		// has no fields for them yet; only the method + amount are recorded.
+		const submitRequest: SubmitPaymentRequest = {
+			payment_method: PaymentMethod.QR_CODE,
+			payment_provider: PAYMENT_PROVIDER,
+			payment_amount: payableAmount,
+			currency: 'THB'
+		};
+		await submitPayment({ storeId, orderId, submitRequest });
 	}
 
 	async function _onSubmitAndApprove() {
@@ -511,6 +624,7 @@
 		transferTime = '';
 		cashTouched = false;
 		bankTouched = {};
+		resetV3Form();
 		continuePayment();
 	}
 
@@ -617,7 +731,14 @@
 				</ssk-text>
 			</div>
 
-			{#if showMethodTabs}
+			{#if showMethodTabs && paymentV3}
+				<PaymentMethodTabs
+					tabs={v3Tabs}
+					active={activeMethod}
+					disabled={status === PaymentModalStatus.Submitting}
+					onSelect={handleV3Select}
+				/>
+			{:else if showMethodTabs}
 				<ssk-tabs
 					id="order-payment-tabs"
 					widthtab="true"
@@ -773,6 +894,27 @@
 						disabled={status === PaymentModalStatus.Submitting}
 					/>
 				</div>
+			{:else if isQrMethod}
+				<QrPaymentTab
+					amount={payableAmount}
+					{t}
+					bind:qrDataUrl
+					bind:generatedAt={qrGeneratedAt}
+				/>
+			{:else if isCardMethod}
+				<CardManualTab
+					bind:this={cardTab}
+					amount={payableAmount}
+					{t}
+					disabled={status === PaymentModalStatus.Submitting}
+					bind:cardType
+					bind:edcId={cardEdcId}
+					bind:approvalCode={cardApprovalCode}
+					bind:last4={cardLast4}
+					bind:isValid={isCardValid}
+				/>
+			{:else if isCodMethod}
+				<CodTab amount={payableAmount} {t} />
 			{/if}
 		{:else if status === PaymentModalStatus.Polling}
 			<div class="polling-block" data-testid="order-payment.loading">
@@ -820,11 +962,15 @@
 				on:click={_onConfirm}
 				data-testid="order-payment.button.confirm"
 			>
-				<ssk-i18n-translate
-					key="payment.cta.confirm"
-					lang={$currentLanguage.code}
-					fallbackLang="default"
-				/>
+				{#if confirmLabelKey}
+					{t(confirmLabelKey)}
+				{:else}
+					<ssk-i18n-translate
+						key="payment.cta.confirm"
+						lang={$currentLanguage.code}
+						fallbackLang="default"
+					/>
+				{/if}
 			</ssk-button>
 		</div>
 		{#if canManagePayment && isSlipRequired}
@@ -844,6 +990,20 @@
 		{/if}
 	</div>
 </ModalWithDivider>
+
+{#if paymentV3}
+	<QrConfirmDialog
+		show={qrConfirmOpen && isQrMethod}
+		amount={payableAmount}
+		accountName={MOCK_PROMPTPAY_ACCOUNT.displayName}
+		generatedAt={qrGeneratedAt}
+		{t}
+		disabled={status !== PaymentModalStatus.Idle}
+		bind:reference={qrReference}
+		onCancel={() => (qrConfirmOpen = false)}
+		onConfirm={submitQrPayment}
+	/>
+{/if}
 
 <PartialPaymentAlertModal
 	show={status === PaymentModalStatus.Partial}

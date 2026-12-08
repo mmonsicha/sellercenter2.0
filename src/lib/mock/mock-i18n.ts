@@ -12,6 +12,8 @@
  * Shape matches TagListKeywordResponse: { [key]: { [lang]: string } }.
  * `default` mirrors `th` so components using fallbackLang="default" resolve too.
  */
+import { PAYMENT_V3_TEXT } from '$lib/payment-v3-text';
+
 const t = (th: string, en: string): { th: string; en: string; default: string } => ({
 	th,
 	en,
@@ -295,7 +297,139 @@ export const KEYWORDS: Record<string, Record<string, string>> = {
 	/* ------------------------------------------------------------- common */
 	'patona-sellercenter-company-button-next': t('ถัดไป', 'Next'),
 	'patona-sellercenter-company-button-back': t('ย้อนกลับ', 'Back'),
-	'patona-sellercenter-company-button-cancel': t('ยกเลิก', 'Cancel')
+	'patona-sellercenter-company-button-cancel': t('ยกเลิก', 'Cancel'),
+
+	/* ------------- existing payment modal keys (dev mock, DES-2230 preview) */
+	// Mock wording only — the real text lives in the i18n backend and wins in staging/prod.
+	'patona-sellercenter-modal-payment-title-amountpaid': t('ยอดที่ต้องชำระ', 'Amount due'),
+	'patona-sellercenter-modal-payment-title-awaitingpayment': t('รอชำระเงิน', 'Awaiting payment'),
+	'patona-sellercenter-modal-payment-title-note': t('หมายเหตุ', 'Note'),
+	'patona-sellercenter-modal-payment-placeholder-note': t(
+		'ระบุหมายเหตุ (ถ้ามี)',
+		'Add a note (optional)'
+	),
+	'patona-sellercenter-modal-payment-title-refcode': t('เลขอ้างอิง', 'Reference number'),
+	'patona-sellercenter-modal-payment-placeholder-refcode': t(
+		'ระบุเลขอ้างอิง',
+		'Enter reference number'
+	),
+	'patona-sellercenter-modal-payment-tab-card-radio-credit': t('บัตรเครดิต', 'Credit card'),
+	'patona-sellercenter-modal-payment-tab-card-radio-debit': t('บัตรเดบิต', 'Debit card'),
+	'patona-sellercenter-modal-payment-tab-cash-title-amountreceived': t(
+		'จำนวนเงินที่รับ',
+		'Amount received'
+	),
+	'patona-sellercenter-modal-payment-tab-cash-placeholder-received': t(
+		'กรอกจำนวนเงินที่รับ',
+		'Enter amount received'
+	),
+	'patona-sellercenter-modal-payment-tab-cash-summary-amountreceived': t('รับเงินมา', 'Received'),
+	'patona-sellercenter-modal-payment-tab-cash-summary-change': t('เงินทอน', 'Change'),
+	'patona-sellercenter-modal-payment-tab-other': t('อื่นๆ', 'Other'),
+	'payment.method.cash': t('เงินสด', 'Cash'),
+	'payment.method.bank_transfer': t('โอนผ่านธนาคาร', 'Bank transfer'),
+	'payment.cash.label.received': t('จำนวนเงินที่รับ', 'Amount received'),
+	'payment.cash.label.change': t('เงินทอน', 'Change'),
+	'payment.cash.error.required': t('กรุณากรอกจำนวนเงินที่รับ', 'Please enter the amount received'),
+	'payment.bank_account.empty_state.message': t(
+		'ยังไม่มีบัญชีรับโอน ตั้งค่าได้ที่ ตั้งค่า › การชำระเงิน',
+		'No receiving account yet. Set one up in Settings › Payment'
+	),
+	'payment.bank_transfer.label.bank': t('บัญชีที่รับโอน', 'Receiving account'),
+	'payment.bank_transfer.label.amount': t('จำนวนเงินตามสลิป', 'Amount on slip'),
+	'payment.bank_transfer.label.slip': t('สลิปโอนเงิน', 'Transfer slip'),
+	'payment.bank_transfer.label.transfer_date': t('วันที่โอน', 'Transfer date'),
+	'payment.bank_transfer.label.transfer_time': t('เวลาโอน', 'Transfer time'),
+	'payment.bank_transfer.placeholder.transfer_date': t('เลือกวันที่', 'Select date'),
+	'payment.bank_transfer.placeholder.transfer_time': t('เลือกเวลา', 'Select time'),
+	'payment.bank_transfer.cta.upload_slip': t('แนบสลิป', 'Upload slip'),
+	'payment.bank_transfer.error.amount_required': t(
+		'กรุณากรอกจำนวนเงินตามสลิป',
+		'Please enter the amount on the slip'
+	),
+	'payment.bank_transfer.error.no_account_selected': t(
+		'กรุณาเลือกบัญชีที่รับโอน',
+		'Please select a receiving account'
+	),
+	'payment.slip.helper_text': t('ไฟล์ขนาดไม่เกิน 2MB', 'Max file size 2MB'),
+	'payment.slip.accepted_extensions': t('รองรับไฟล์ JPG, PNG, WEBP', 'JPG, PNG, WEBP supported'),
+	'payment.slip.error.invalid_file': t(
+		'ไฟล์ไม่ถูกต้อง รองรับเฉพาะรูปภาพ',
+		'Invalid file. Images only'
+	),
+	'payment.slip.error.too_large': t('ไฟล์ใหญ่เกิน 2MB', 'File is larger than 2MB'),
+	'payment.slip.error.required': t('กรุณาแนบสลิปโอนเงิน', 'Please attach the transfer slip'),
+	'payment.slip.error.upload_failed': t(
+		'อัปโหลดสลิปไม่สำเร็จ กรุณาลองใหม่',
+		'Slip upload failed. Please try again'
+	),
+	'payment.transfer_datetime.error.date_required': t(
+		'กรุณาเลือกวันที่โอน',
+		'Please select the transfer date'
+	),
+	'payment.transfer_datetime.error.time_required': t(
+		'กรุณาเลือกเวลาโอน',
+		'Please select the transfer time'
+	),
+	'payment.transfer_datetime.error.date_format': t('รูปแบบวันที่ไม่ถูกต้อง', 'Invalid date format'),
+	'payment.transfer_datetime.error.time_format': t('รูปแบบเวลาไม่ถูกต้อง', 'Invalid time format'),
+	'payment.transfer_datetime.error.future': t(
+		'วันเวลาโอนต้องไม่เกินปัจจุบัน',
+		'Transfer time cannot be in the future'
+	),
+	'payment.transfer_datetime.error.too_old': t(
+		'วันที่โอนต้องอยู่ภายใน 7 วันที่ผ่านมา',
+		'Transfer date must be within the last 7 days'
+	),
+	'payment.cta.confirm': t('ยืนยัน', 'Confirm'),
+	'payment.cta.submit_and_approve': t('ยืนยันและอนุมัติการชำระ', 'Submit and approve'),
+	'payment.cta.add_more': t('ชำระเพิ่ม', 'Pay more'),
+	'payment.status.partially_paid': t('ชำระบางส่วน', 'Partially paid'),
+	'payment.submit_approve.pending_approval': t(
+		'บันทึกการชำระแล้ว รอการอนุมัติ',
+		'Payment recorded, awaiting approval'
+	),
+	'payment.error.timeout': t(
+		'เชื่อมต่อไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่',
+		'Connection timed out. Check your internet and try again'
+	),
+	'payment.error.sukipay_unavailable': t(
+		'ระบบชำระเงินไม่พร้อมใช้งานชั่วคราว กรุณาลองใหม่ภายหลัง',
+		'Payment service is temporarily unavailable. Please try again later'
+	),
+	'order.payment.label.outstanding_amount': t('ยอดค้างชำระ', 'Outstanding amount'),
+	'order.payment.label.amount_sent': t('ชำระแล้ว', 'Paid'),
+	'order.payment.label.of': t('จาก', 'of'),
+	'order.payment.label.still_owed': t('คงเหลือ', 'Remaining'),
+	'order.payment.shortcut.exact': t('พอดี', 'Exact'),
+	'order.payment.status.processing': t('กำลังดำเนินการชำระเงิน…', 'Processing payment…'),
+	'order.payment.error.title': t('ชำระเงินไม่สำเร็จ', 'Payment failed'),
+	'order.payment.error.try_again': t(
+		'เกิดข้อผิดพลาด กรุณาลองใหม่อีกครั้ง',
+		'Something went wrong. Please try again'
+	),
+	'order.payment.toast.success': t('ชำระเงินสำเร็จ', 'Payment successful'),
+	'order.payment.toast.partial_success': t('บันทึกการชำระบางส่วนแล้ว', 'Partial payment recorded'),
+	'order.payment.partial.title': t('ชำระเงินบางส่วน', 'Partial payment'),
+	'order.payment.partial.body_line1': t(
+		'ออเดอร์นี้ยังมียอดค้างชำระ',
+		'This order still has an outstanding balance'
+	),
+	'order.payment.partial.body_status_prefix': t('สถานะการชำระ:', 'Payment status:'),
+	'order.payment.partial.cta_close_owe': t('ปิดและค้างชำระ', 'Close and owe'),
+	'order.payment.no_channel.title': t('ยังไม่มีช่องทางชำระเงิน', 'No payment method available'),
+	'order.payment.no_channel.body_line1': t(
+		'สาขานี้ยังไม่ได้เปิดช่องทางชำระเงินที่ใช้ได้',
+		'This store has no usable payment method enabled'
+	),
+	'order.payment.no_channel.body_line2': t(
+		'เปิดใช้งานได้ที่ ตั้งค่า › การชำระเงิน',
+		'Enable one in Settings › Payment'
+	),
+	'order.payment.no_channel.cta_settings': t('ไปที่ตั้งค่า', 'Go to settings'),
+
+	/* ------------------------------------------- payment modal v3 (DES-2230) */
+	...Object.fromEntries(Object.entries(PAYMENT_V3_TEXT).map(([key, v]) => [key, t(v.th, v.en)]))
 };
 
 export const LANGUAGES = [

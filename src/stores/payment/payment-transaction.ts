@@ -17,8 +17,8 @@ import { cleanupUploadedSlipFiles, type UploadedSlipFiles } from '$utils/slip-up
 import {
 	PaymentMethod,
 	PaymentProvider,
-	OFFLINE_PAYMENT_METHODS,
-	ONLINE_PAYMENT_METHODS
+	getOfflinePaymentMethods,
+	getOnlinePaymentMethods
 } from '$lib/entities/payment/payment-method';
 import { PaymentType } from '$lib/entities/payment/payment';
 import { SlipPaymentState, type PaymentTransaction } from '$lib/entities/payment/payment-transaction';
@@ -80,7 +80,7 @@ const initial: PaymentModalState = {
 	totalAmount: 0,
 	paidAmount: 0,
 	transactionId: '',
-	methods: OFFLINE_PAYMENT_METHODS,
+	methods: getOfflinePaymentMethods(),
 	usedMethods: [],
 	context: 'checkout'
 };
@@ -178,7 +178,7 @@ export function openPaymentModal(args: {
 		orderId: args.orderId,
 		orderSerial: args.orderSerial,
 		totalAmount: args.totalAmount,
-		methods: args.methods ?? OFFLINE_PAYMENT_METHODS
+		methods: args.methods ?? getOfflinePaymentMethods()
 	});
 }
 
@@ -204,7 +204,7 @@ export function openRecordPaymentModal(args: {
 		paidAmount: args.paidAmount,
 		transactionId: args.transactionId,
 		usedMethods: args.usedMethods,
-		methods: args.methods ?? OFFLINE_PAYMENT_METHODS
+		methods: args.methods ?? getOfflinePaymentMethods()
 	});
 }
 
@@ -608,8 +608,8 @@ export async function tryOpenRecordPaymentModal(order: Order): Promise<boolean> 
 	// Online orders accept bankTransfer only; offline orders accept cash + bankTransferOffline.
 	const contextMethods =
 		order.saleChannel?.type === SaleChannelType.Online
-			? ONLINE_PAYMENT_METHODS
-			: OFFLINE_PAYMENT_METHODS;
+			? getOnlinePaymentMethods()
+			: getOfflinePaymentMethods();
 
 	const methods = await resolveAvailablePaymentMethods(companyId, storeId, contextMethods);
 	if (methods.length === 0) {

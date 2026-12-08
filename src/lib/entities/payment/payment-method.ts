@@ -1,3 +1,5 @@
+import { isPaymentV3Enabled } from '$lib/feature-flags';
+
 /**
  * Sukipay payment methods — the method used WITHIN a Sukipay transaction.
  *
@@ -14,7 +16,10 @@ export enum PaymentMethod {
 	BANK_TRANSFER = 'bankTransfer',
 	BANK_TRANSFER_OFFLINE = 'bankTransferOffline',
 	CREDIT_CARD = 'creditCard',
-	QR_CODE = 'qrCode'
+	QR_CODE = 'qrCode',
+	// TODO(DES-2230): the backend has no COD payment method yet — submit-payment will reject
+	// 'cod' until it is added. Only offered when the payment v3 flag is on.
+	COD = 'cod'
 }
 
 /**
@@ -32,7 +37,38 @@ export const PAYMENT_METHOD_LABEL_KEYS: Record<PaymentMethod, string> = {
 	[PaymentMethod.BANK_TRANSFER]: 'payment.method.bank_transfer',
 	[PaymentMethod.BANK_TRANSFER_OFFLINE]: 'payment.method.bank_transfer',
 	[PaymentMethod.CREDIT_CARD]: 'patona-sellercenter-modal-payment-tab-card-radio-credit',
-	[PaymentMethod.QR_CODE]: 'patona-sellercenter-modal-payment-tab-other'
+	[PaymentMethod.QR_CODE]: 'patona-sellercenter-modal-payment-tab-other',
+	[PaymentMethod.COD]: 'payment.v3.method.cod'
+};
+
+/** Short tab label key + icon per method for the v3 icon tab bar (PaymentMethodTabs). */
+export const PAYMENT_METHOD_SHORT_LABEL_KEYS: Record<PaymentMethod, string> = {
+	[PaymentMethod.CASH]: 'payment.v3.tab.cash',
+	[PaymentMethod.BANK_TRANSFER]: 'payment.v3.tab.transfer',
+	[PaymentMethod.BANK_TRANSFER_OFFLINE]: 'payment.v3.tab.transfer',
+	[PaymentMethod.QR_CODE]: 'payment.v3.tab.qr',
+	[PaymentMethod.CREDIT_CARD]: 'payment.v3.tab.card',
+	[PaymentMethod.COD]: 'payment.v3.tab.cod'
+};
+
+/** Thai fallback when the i18n store returns the raw key. */
+export const PAYMENT_METHOD_SHORT_LABEL_FALLBACKS: Record<PaymentMethod, string> = {
+	[PaymentMethod.CASH]: 'เงินสด',
+	[PaymentMethod.BANK_TRANSFER]: 'โอน',
+	[PaymentMethod.BANK_TRANSFER_OFFLINE]: 'โอน',
+	[PaymentMethod.QR_CODE]: 'QR',
+	[PaymentMethod.CREDIT_CARD]: 'บัตร',
+	[PaymentMethod.COD]: 'COD'
+};
+
+/** `<ssk-icon>` names per method (all exist in the design-system icon catalogue). */
+export const PAYMENT_METHOD_ICONS: Record<PaymentMethod, string> = {
+	[PaymentMethod.CASH]: 'outline-banknotes',
+	[PaymentMethod.BANK_TRANSFER]: 'outline-building-library',
+	[PaymentMethod.BANK_TRANSFER_OFFLINE]: 'outline-building-library',
+	[PaymentMethod.QR_CODE]: 'outline-qr-code',
+	[PaymentMethod.CREDIT_CARD]: 'outline-credit-card',
+	[PaymentMethod.COD]: 'outline-truck'
 };
 
 /**
@@ -46,3 +82,27 @@ export const OFFLINE_PAYMENT_METHODS: PaymentMethod[] = [
 ];
 
 export const ONLINE_PAYMENT_METHODS: PaymentMethod[] = [PaymentMethod.BANK_TRANSFER];
+
+/** v3 (flag on) lists — fixed display order; the modal tab bar follows this order. */
+export const OFFLINE_PAYMENT_METHODS_V3: PaymentMethod[] = [
+	PaymentMethod.CASH,
+	PaymentMethod.BANK_TRANSFER_OFFLINE,
+	PaymentMethod.QR_CODE,
+	PaymentMethod.CREDIT_CARD,
+	PaymentMethod.COD
+];
+
+export const ONLINE_PAYMENT_METHODS_V3: PaymentMethod[] = [
+	PaymentMethod.BANK_TRANSFER,
+	PaymentMethod.QR_CODE
+];
+
+/** Offline (POS) method list — v3 set when the payment v3 flag is on, else today's list. */
+export function getOfflinePaymentMethods(): PaymentMethod[] {
+	return isPaymentV3Enabled() ? OFFLINE_PAYMENT_METHODS_V3 : OFFLINE_PAYMENT_METHODS;
+}
+
+/** Online method list — v3 set when the payment v3 flag is on, else today's list. */
+export function getOnlinePaymentMethods(): PaymentMethod[] {
+	return isPaymentV3Enabled() ? ONLINE_PAYMENT_METHODS_V3 : ONLINE_PAYMENT_METHODS;
+}

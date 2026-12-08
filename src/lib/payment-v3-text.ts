@@ -1,0 +1,94 @@
+// Payment modal v3 (DES-2230) copy. Single source for:
+//  - the Thai fallback literals components show when the i18n store returns the raw key
+//  - the dev mock keyword fixtures (mock-i18n.ts)
+//  - docs/DES-2230-i18n-keys.md (keys to add to the i18n backend)
+export const PAYMENT_V3_TEXT: Record<string, { th: string; en: string }> = {
+	'payment.v3.tab.cash': { th: 'เงินสด', en: 'Cash' },
+	'payment.v3.tab.transfer': { th: 'โอน', en: 'Transfer' },
+	'payment.v3.tab.qr': { th: 'QR', en: 'QR' },
+	'payment.v3.tab.card': { th: 'บัตร', en: 'Card' },
+	'payment.v3.tab.cod': { th: 'COD', en: 'COD' },
+	'payment.v3.method.cod': { th: 'เก็บเงินปลายทาง', en: 'Cash on delivery' },
+
+	'payment.v3.qr.receive_into': { th: 'เงินเข้า:', en: 'Funds go to:' },
+	'payment.v3.qr.alt': { th: 'QR พร้อมเพย์', en: 'PromptPay QR' },
+	'payment.v3.qr.generating': { th: 'กำลังสร้าง QR...', en: 'Generating QR...' },
+	'payment.v3.qr.error': { th: 'สร้าง QR ไม่สำเร็จ', en: 'Could not generate QR' },
+	'payment.v3.qr.show_to': { th: 'แสดง QR ให้ลูกค้าที่', en: 'Show QR to customer on' },
+	'payment.v3.qr.target.this_screen': { th: 'จอนี้ (เต็มจอ)', en: 'This screen (full screen)' },
+	'payment.v3.qr.target.customer_display': {
+		th: 'จอลูกค้า · ยังไม่ได้จับคู่',
+		en: 'Customer display · not paired'
+	},
+	'payment.v3.qr.target.edc': { th: 'เครื่อง EDC · ยังไม่ได้เชื่อม', en: 'EDC terminal · not connected' },
+	'payment.v3.qr.note': {
+		th: 'ลูกค้าสแกนแล้ว ตรวจเงินเข้าในแอปธนาคารของร้านก่อนกดยืนยัน',
+		en: "After the customer scans, check the money arrived in the store's banking app before confirming"
+	},
+	'payment.v3.qr.cta.confirm': { th: 'ยืนยันรับเงิน', en: 'Confirm received' },
+
+	'payment.v3.qr_full.amount_label': { th: 'ยอดที่ต้องชำระ', en: 'Amount due' },
+	'payment.v3.qr_full.caption': {
+		th: 'PromptPay · สแกนด้วยแอปธนาคาร ยอดเติมให้อัตโนมัติ',
+		en: 'PromptPay · scan with your banking app, the amount is filled in automatically'
+	},
+	'payment.v3.qr_full.close': { th: 'ปิด', en: 'Close' },
+
+	'payment.v3.qr_confirm.title': { th: 'ตรวจว่าเงินเข้าแล้ว', en: 'Check the money arrived' },
+	'payment.v3.qr_confirm.into_account': { th: 'เข้าบัญชี', en: 'Into account' },
+	'payment.v3.qr_confirm.generated_at': { th: 'QR สร้างเมื่อ', en: 'QR generated at' },
+	'payment.v3.qr_confirm.ref_label': {
+		th: 'เลขอ้างอิง 4 ตัวท้ายจากแอปธนาคาร (ไม่บังคับ)',
+		en: 'Last 4 characters of the reference from the banking app (optional)'
+	},
+	'payment.v3.qr_confirm.ref_helper': {
+		th: 'ช่วยให้ตรวจสอบรายการย้อนหลังได้ง่ายขึ้น',
+		en: 'Makes the transaction easier to trace later'
+	},
+	'payment.v3.qr_confirm.not_yet': { th: 'ยังไม่เห็นเงินเข้า', en: 'Money not received yet' },
+	'payment.v3.qr_confirm.received': { th: 'เงินเข้าแล้ว', en: 'Money received' },
+
+	'payment.v3.card.mode': { th: 'โหมด: บันทึกเอง', en: 'Mode: manual entry' },
+	'payment.v3.card.no_edc': { th: 'ไม่ได้เชื่อมเครื่อง EDC', en: 'EDC terminal not connected' },
+	'payment.v3.card.warning': {
+		th: 'รูดบัตรที่เครื่อง EDC ให้สำเร็จก่อนกดบันทึก',
+		en: 'Complete the card payment on the EDC terminal before saving'
+	},
+	'payment.v3.card.type_label': { th: 'ประเภทบัตร', en: 'Card type' },
+	'payment.v3.card.type.credit': { th: 'เครดิต', en: 'Credit' },
+	'payment.v3.card.type.debit': { th: 'เดบิต', en: 'Debit' },
+	'payment.v3.card.amount_label': { th: 'ยอดที่รูด', en: 'Amount charged' },
+	'payment.v3.card.full_amount': { th: '(เต็มยอด)', en: '(full amount)' },
+	'payment.v3.card.edc_label': { th: 'เครื่อง EDC / ธนาคาร', en: 'EDC terminal / bank' },
+	'payment.v3.card.edc_placeholder': { th: 'เลือกเครื่อง EDC / ธนาคาร', en: 'Select EDC terminal / bank' },
+	'payment.v3.card.approval_label': { th: 'รหัสอนุมัติ', en: 'Approval code' },
+	'payment.v3.card.approval_placeholder': { th: 'เช่น A1B2C3', en: 'e.g. A1B2C3' },
+	'payment.v3.card.last4_label': { th: 'เลข 4 ตัวท้าย (ไม่บังคับ)', en: 'Last 4 digits (optional)' },
+	'payment.v3.card.last4_placeholder': { th: 'เช่น 1234', en: 'e.g. 1234' },
+	'payment.v3.card.error.type_required': { th: 'กรุณาเลือกประเภทบัตร', en: 'Please select a card type' },
+	'payment.v3.card.error.approval_required': {
+		th: 'กรุณากรอกรหัสอนุมัติ',
+		en: 'Please enter the approval code'
+	},
+	'payment.v3.card.error.approval_invalid': {
+		th: 'รหัสอนุมัติต้องเป็นตัวอักษรหรือตัวเลข 6 หลัก',
+		en: 'Approval code must be 6 letters or digits'
+	},
+	'payment.v3.card.error.last4_invalid': {
+		th: 'ต้องเป็นตัวเลข 4 หลัก',
+		en: 'Must be exactly 4 digits'
+	},
+	'payment.v3.card.cta.save': { th: 'บันทึกการรูดบัตร', en: 'Save card payment' },
+
+	'payment.v3.cod.title': { th: 'ยอดที่ต้องเก็บปลายทาง', en: 'Amount to collect on delivery' },
+	'payment.v3.cod.includes': { th: 'รวมค่าจัดส่ง/ค่าเดินทาง', en: 'Includes delivery / travel fee' },
+	'payment.v3.cod.warning': {
+		th: 'ออเดอร์จะรอเก็บเงินตอนส่งมอบ ไม่ต้องรับเงินตอนนี้',
+		en: 'The order waits for payment at handover. Do not collect money now'
+	},
+	'payment.v3.cod.cta.save': { th: 'บันทึกออเดอร์', en: 'Save order' }
+};
+
+export function payV3Fallback(key: string): string {
+	return PAYMENT_V3_TEXT[key]?.th ?? key;
+}
