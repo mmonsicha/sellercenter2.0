@@ -132,6 +132,14 @@ export const PAYMENT_V3_TEXT: Record<string, { th: string; en: string }> = {
 
 	// Customer display (second screen) — cashier side
 	'payment.v3.display.open': { th: 'เปิดจอลูกค้า', en: 'Open customer display' },
+	'payment.v3.display.theme.to_light': {
+		th: 'จอลูกค้า: โหมดมืด (กดเพื่อเปลี่ยนเป็นโหมดสว่าง)',
+		en: 'Customer display: dark (switch to light)'
+	},
+	'payment.v3.display.theme.to_dark': {
+		th: 'จอลูกค้า: โหมดสว่าง (กดเพื่อเปลี่ยนเป็นโหมดมืด)',
+		en: 'Customer display: light (switch to dark)'
+	},
 	'payment.v3.qr.target.customer_display_ready': { th: 'จอลูกค้า', en: 'Customer display' },
 	'payment.v3.qr.display.showing': {
 		th: 'กำลังแสดง QR บนจอลูกค้า',

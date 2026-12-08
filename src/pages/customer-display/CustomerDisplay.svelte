@@ -10,6 +10,13 @@
 	import { payV3Fallback as t } from '$lib/payment-v3-text';
 	import { formatPriceWithBath } from '$utils/format-number';
 	import { renderQrDataUrl } from '$utils/promptpay';
+	import {
+		getDisplayTheme,
+		onDisplayThemeChange,
+		parseDisplayTheme,
+		setDisplayTheme,
+		type DisplayTheme
+	} from '$lib/customer-display/theme';
 
 	// Demo-only customer display (DES-2230 3 "จอลูกค้า L2"). View-only: it mirrors whatever
 	// the POS window broadcasts. No auth/company data needed — everything arrives by message.
@@ -95,12 +102,20 @@
 	}
 
 	let unsubscribe: () => void = () => {};
+	let unsubscribeTheme: () => void = () => {};
+	// ?theme=light|dark on the URL wins and is remembered; otherwise the saved choice (dark).
+	let theme: DisplayTheme = 'dark';
 	onMount(() => {
 		document.title = 'จอลูกค้า';
+		const fromUrl = parseDisplayTheme(new URLSearchParams(location.search).get('theme'));
+		if (fromUrl) setDisplayTheme(fromUrl);
+		theme = fromUrl ?? getDisplayTheme();
+		unsubscribeTheme = onDisplayThemeChange((next) => (theme = next));
 		unsubscribe = subscribeToPos({ onState, onPosSeen: () => (posSeen = true) });
 	});
 	onDestroy(() => {
 		unsubscribe();
+		unsubscribeTheme();
 		clearPaidTimer();
 		renderToken++;
 	});
@@ -115,7 +130,13 @@
 	/>
 </svelte:head>
 
-<main class="display" data-testid="customer-display" data-view={view.kind}>
+<main
+	class="display"
+	class:light={theme === 'light'}
+	data-testid="customer-display"
+	data-theme={theme}
+	data-view={view.kind}
+>
 	{#if view.kind === 'idle'}
 		<section class="center idle" data-testid="customer-display.idle">
 			<div class="avatar" aria-hidden="true">{storeInitial}</div>
@@ -226,10 +247,36 @@
 		display: flex;
 		flex-direction: column;
 		overflow: hidden;
-		background: #0f1115;
-		color: #f5f6f8;
+		/* Dark is the original look (default). Light overrides the same tokens below. */
+		--cd-bg: #0f1115;
+		--cd-fg: #f5f6f8;
+		--cd-muted: #9aa1ad;
+		--cd-soft: #cfd4dc;
+		--cd-faint: #5d6574;
+		--cd-rule: #2a2f3a;
+		--cd-rule-soft: #1d212a;
+		--cd-rule-strong: #3a4150;
+		--cd-accent: var(--ssk-colors-primary-400, #ee7b46);
+		--cd-discount: #5ee39a;
+		--cd-qr-border: transparent;
+		background: var(--cd-bg);
+		color: var(--cd-fg);
 		cursor: none;
 		user-select: none;
+	}
+
+	.display.light {
+		--cd-bg: #ffffff;
+		--cd-fg: #111827;
+		--cd-muted: #6b7280;
+		--cd-soft: #374151;
+		--cd-faint: #9ca3af;
+		--cd-rule: #e5e7eb;
+		--cd-rule-soft: #f0f1f4;
+		--cd-rule-strong: #d1d5db;
+		--cd-accent: var(--ssk-colors-primary-500, #ec5e2a);
+		--cd-discount: #15803d;
+		--cd-qr-border: #e5e7eb;
 	}
 
 	.center {
@@ -265,7 +312,7 @@
 	.welcome {
 		margin: 0;
 		font-size: clamp(1.5rem, 3.5vmin, 2.75rem);
-		color: #9aa1ad;
+		color: var(--cd-muted);
 	}
 
 	/* cart */
@@ -278,9 +325,9 @@
 	}
 	.cart-store {
 		padding-bottom: 1rem;
-		border-bottom: 1px solid #2a2f3a;
+		border-bottom: 1px solid var(--cd-rule);
 		font-size: clamp(1.25rem, 2.5vmin, 2rem);
-		color: #9aa1ad;
+		color: var(--cd-muted);
 	}
 	.lines {
 		flex: 1;
@@ -296,11 +343,11 @@
 		gap: 2rem;
 		align-items: baseline;
 		padding: 1rem 0;
-		border-bottom: 1px solid #1d212a;
+		border-bottom: 1px solid var(--cd-rule-soft);
 		font-size: clamp(1.5rem, 3vmin, 2.5rem);
 	}
 	.line-qty {
-		color: #9aa1ad;
+		color: var(--cd-muted);
 	}
 	.line-total {
 		min-width: 9ch;
@@ -312,7 +359,7 @@
 		align-items: baseline;
 		justify-content: space-between;
 		padding-top: 1.5rem;
-		border-top: 2px solid #3a4150;
+		border-top: 2px solid var(--cd-rule-strong);
 	}
 	.total-label {
 		font-size: clamp(2rem, 5vmin, 4rem);
@@ -322,7 +369,7 @@
 		font-size: clamp(3.5rem, 11vmin, 8rem);
 		font-weight: 700;
 		line-height: 1.1;
-		color: var(--ssk-colors-primary-400, #ee7b46);
+		color: var(--cd-accent);
 		font-variant-numeric: tabular-nums;
 	}
 
@@ -337,7 +384,7 @@
 		font-size: clamp(3rem, 10vmin, 7rem);
 		font-weight: 700;
 		line-height: 1.1;
-		color: var(--ssk-colors-primary-400, #ee7b46);
+		color: var(--cd-accent);
 	}
 	.qr-frame {
 		display: flex;
@@ -348,6 +395,7 @@
 		padding: 1.25rem;
 		border-radius: 1.5rem;
 		background: #fff;
+		border: 2px solid var(--cd-qr-border);
 	}
 	.qr-frame img {
 		width: 100%;
@@ -357,7 +405,7 @@
 	.qr-caption {
 		margin: 0;
 		font-size: clamp(1rem, 2vmin, 1.5rem);
-		color: #9aa1ad;
+		color: var(--cd-muted);
 	}
 
 	/* paid */
@@ -384,9 +432,9 @@
 		gap: 0.5rem;
 		margin: 0 0 1rem;
 		padding-top: 1rem;
-		border-top: 1px solid #3a4150;
+		border-top: 1px solid var(--cd-rule-strong);
 		font-size: clamp(1.25rem, 2.6vmin, 2rem);
-		color: #cfd4dc;
+		color: var(--cd-soft);
 	}
 	.bd-row {
 		display: flex;
@@ -399,15 +447,15 @@
 		font-variant-numeric: tabular-nums;
 	}
 	.bd-row.discount {
-		color: #5ee39a;
+		color: var(--cd-discount);
 	}
 	.bd-label {
-		color: #9aa1ad;
+		color: var(--cd-muted);
 	}
 	.paid-detail {
 		margin: 0;
 		font-size: clamp(2rem, 5vmin, 4rem);
-		color: #cfd4dc;
+		color: var(--cd-soft);
 	}
 
 	.hint {
@@ -418,6 +466,6 @@
 		margin: 0;
 		text-align: center;
 		font-size: 0.875rem;
-		color: #5d6574;
+		color: var(--cd-faint);
 	}
 </style>
