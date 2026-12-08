@@ -15,8 +15,6 @@
 	// Bound out so the confirm dialog (2.3) can show the generation time.
 	export let generatedAt: Date | null = null;
 	export let qrDataUrl = '';
-	// "ยืนยันรับเงิน" link — the parent opens the existing QrConfirmDialog.
-	export let onConfirmPaid: () => void;
 
 	// TODO(DES-2230): replace with PromptPay ID from payment channel config once backend adds it.
 	const account = MOCK_PROMPTPAY_ACCOUNT;
@@ -100,41 +98,34 @@
 		<ssk-text size="lg" color="primary.500" fontweight="medium">{formatPriceWithBath(amount)}</ssk-text>
 	</div>
 
-	<ssk-button
-		themeColor="primary"
-		width="full"
-		disabled={!payload}
-		on:click={copyLink}
-		data-testid="order-payment.qr-online.copy"
-	>
-		{copied ? t('payment.v3.qr.online.copied') : t('payment.v3.qr.online.copy_link')}
-	</ssk-button>
-	<ssk-button
-		variant="outline"
-		themeColor="gray"
-		width="full"
-		disabled={!qrDataUrl}
-		on:click={download}
-		data-testid="order-payment.qr-online.download"
-	>
-		{t('payment.v3.qr.online.download')}
-	</ssk-button>
+	<div class="share-row">
+		<ssk-button
+			variant="outline"
+			themeColor="gray"
+			width="full"
+			disabled={!payload}
+			on:click={copyLink}
+			data-testid="order-payment.qr-online.copy"
+		>
+			<ssk-icon slot="prefix" name={copied ? 'outline-check' : 'outline-link'} size="sm"></ssk-icon>
+			{copied ? t('payment.v3.qr.online.copied') : t('payment.v3.qr.online.copy_link')}
+		</ssk-button>
+		<ssk-button
+			variant="outline"
+			themeColor="gray"
+			width="full"
+			disabled={!qrDataUrl}
+			on:click={download}
+			data-testid="order-payment.qr-online.download"
+		>
+			<ssk-icon slot="prefix" name="outline-arrow-down-tray" size="sm"></ssk-icon>
+			{t('payment.v3.qr.online.download')}
+		</ssk-button>
+	</div>
 
 	<div class="note">
 		<ssk-icon name="outline-information-circle" size="md" color="sky.500"></ssk-icon>
 		<ssk-text size="sm" color="gray.700">{t('payment.v3.qr.online.info')}</ssk-text>
-	</div>
-
-	<div class="paid-row">
-		<ssk-text size="sm" color="gray.600">{t('payment.v3.qr.online.paid_prompt')}</ssk-text>
-		<button
-			type="button"
-			class="link"
-			on:click={onConfirmPaid}
-			data-testid="order-payment.qr-online.confirm-link"
-		>
-			{t('payment.v3.qr.online.confirm_link')}
-		</button>
 	</div>
 </div>
 
@@ -175,21 +166,9 @@
 		border: 1px solid var(--ssk-colors-sky-200);
 	}
 
-	.paid-row {
-		display: flex;
-		justify-content: center;
-		align-items: center;
-		gap: 0.25rem;
-	}
-
-	.link {
-		padding: 0;
-		border: 0;
-		background: none;
-		color: var(--ssk-colors-sky-700, #1473e1);
-		font: inherit;
-		font-size: 0.875rem;
-		text-decoration: underline;
-		cursor: pointer;
+	.share-row {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 0.5rem;
 	}
 </style>

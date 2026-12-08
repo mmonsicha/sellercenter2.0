@@ -28,15 +28,14 @@ export const PAYMENT_V3_TEXT: Record<string, { th: string; en: string }> = {
 	'payment.v3.qr.cta.confirm': { th: 'ยืนยันรับเงิน', en: 'Confirm received' },
 
 	// Online order: share the QR with the customer instead of showing it at the counter (wireframe 7.3)
-	'payment.v3.qr.online.copy_link': { th: 'คัดลอกลิงก์ QR ส่งลูกค้า', en: 'Copy QR link for customer' },
-	'payment.v3.qr.online.copied': { th: 'คัดลอกแล้ว ✓', en: 'Copied ✓' },
-	'payment.v3.qr.online.download': { th: 'ดาวน์โหลดรูป QR', en: 'Download QR image' },
+	'payment.v3.qr.online.copy_link': { th: 'คัดลอกลิงก์', en: 'Copy link' },
+	'payment.v3.qr.online.copied': { th: 'คัดลอกแล้ว', en: 'Copied' },
+	'payment.v3.qr.online.download': { th: 'ดาวน์โหลด QR', en: 'Download QR' },
 	'payment.v3.qr.online.info': {
-		th: 'ส่งให้ลูกค้าทางแชท แล้วปิดหน้าต่างได้ เห็นเงินเข้าเมื่อไรค่อยกลับมายืนยันจากหน้ารายการ',
-		en: 'Send it to the customer in chat, then close this window. When you see the money arrive, come back and confirm from the order list'
+		th: 'ส่งลิงก์หรือ QR ให้ลูกค้าทางแชท เห็นเงินเข้าแล้วกดยืนยันรับเงินได้เลย หรือปิดไว้แล้วค่อยยืนยันจากหน้ารายการภายหลัง',
+		en: 'Send the link or QR to the customer in chat. Once the money arrives, confirm it here, or close and confirm later from the order list'
 	},
-	'payment.v3.qr.online.paid_prompt': { th: 'ลูกค้าโอนมาแล้ว?', en: 'Customer already paid?' },
-	'payment.v3.qr.online.confirm_link': { th: 'ยืนยันรับเงิน', en: 'Confirm received' },
+	'payment.v3.qr.online.confirm': { th: 'ยืนยันรับเงิน', en: 'Confirm received' },
 	'payment.v3.qr.online.close_later': { th: 'ปิด ชำระภายหลัง', en: 'Close, pay later' },
 
 	'payment.v3.qr_full.amount_label': { th: 'ยอดที่ต้องชำระ', en: 'Amount due' },

@@ -22,12 +22,11 @@ Existing key reused: `payment.method.*`, `payment.cta.confirm` (unchanged). New 
 | `payment.v3.qr.target.edc` | เครื่อง EDC · ยังไม่ได้เชื่อม | EDC terminal · not connected |
 | `payment.v3.qr.note` | ลูกค้าสแกนแล้ว ตรวจเงินเข้าในแอปธนาคารของร้านก่อนกดยืนยัน | After the customer scans, check the money arrived in the store's banking app before confirming |
 | `payment.v3.qr.cta.confirm` | ยืนยันรับเงิน | Confirm received |
-| `payment.v3.qr.online.copy_link` | คัดลอกลิงก์ QR ส่งลูกค้า | Copy QR link for customer |
-| `payment.v3.qr.online.copied` | คัดลอกแล้ว ✓ | Copied ✓ |
-| `payment.v3.qr.online.download` | ดาวน์โหลดรูป QR | Download QR image |
-| `payment.v3.qr.online.info` | ส่งให้ลูกค้าทางแชท แล้วปิดหน้าต่างได้ เห็นเงินเข้าเมื่อไรค่อยกลับมายืนยันจากหน้ารายการ | Send it to the customer in chat, then close this window. When you see the money arrive, come back and confirm from the order list |
-| `payment.v3.qr.online.paid_prompt` | ลูกค้าโอนมาแล้ว? | Customer already paid? |
-| `payment.v3.qr.online.confirm_link` | ยืนยันรับเงิน | Confirm received |
+| `payment.v3.qr.online.copy_link` | คัดลอกลิงก์ | Copy link |
+| `payment.v3.qr.online.copied` | คัดลอกแล้ว | Copied |
+| `payment.v3.qr.online.download` | ดาวน์โหลด QR | Download QR |
+| `payment.v3.qr.online.info` | ส่งลิงก์หรือ QR ให้ลูกค้าทางแชท เห็นเงินเข้าแล้วกดยืนยันรับเงินได้เลย หรือปิดไว้แล้วค่อยยืนยันจากหน้ารายการภายหลัง | Send the link or QR to the customer in chat. Once the money arrives, confirm it here, or close and confirm later from the order list |
+| `payment.v3.qr.online.confirm` | ยืนยันรับเงิน | Confirm received |
 | `payment.v3.qr.online.close_later` | ปิด ชำระภายหลัง | Close, pay later |
 | `payment.v3.qr_full.amount_label` | ยอดที่ต้องชำระ | Amount due |
 | `payment.v3.qr_full.caption` | PromptPay · สแกนด้วยแอปธนาคาร ยอดเติมให้อัตโนมัติ | PromptPay · scan with your banking app, the amount is filled in automatically |

@@ -950,7 +950,6 @@
 					{t}
 					bind:qrDataUrl
 					bind:generatedAt={qrGeneratedAt}
-					onConfirmPaid={() => (qrConfirmOpen = true)}
 				/>
 			{:else if isQrMethod}
 				<QrPaymentTab
@@ -1002,16 +1001,28 @@
 		{#if isOnlineQr}
 			<!-- Closing never cancels the order/transaction (see _onClose): it stays unpaid and is
 			     confirmed later from the order list (record-payment modal). -->
-			<ssk-button
-				variant="solid-light"
-				themeColor="gray"
-				width="full"
-				on:click={_onClose}
-				disabled={hideCloseButton}
-				data-testid="order-payment.button.close-pay-later"
-			>
-				{t('payment.v3.qr.online.close_later')}
-			</ssk-button>
+			<div class="footer-row">
+				<ssk-button
+					variant="solid-light"
+					themeColor="gray"
+					width="full"
+					on:click={_onClose}
+					disabled={hideCloseButton}
+					data-testid="order-payment.button.close-pay-later"
+				>
+					{t('payment.v3.qr.online.close_later')}
+				</ssk-button>
+				<!-- Customer already paid: confirm right away, still through dialog 2.3 (F3 check). -->
+				<ssk-button
+					themeColor="primary"
+					width="full"
+					on:click={() => (qrConfirmOpen = true)}
+					disabled={!qrDataUrl || status === PaymentModalStatus.Submitting}
+					data-testid="order-payment.button.qr-online-confirm"
+				>
+					{t('payment.v3.qr.online.confirm')}
+				</ssk-button>
+			</div>
 		{:else}
 		<div class="footer-row">
 			<ssk-button
