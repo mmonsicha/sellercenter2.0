@@ -86,7 +86,38 @@ export const PAYMENT_V3_TEXT: Record<string, { th: string; en: string }> = {
 		th: 'ออเดอร์จะรอเก็บเงินตอนส่งมอบ ไม่ต้องรับเงินตอนนี้',
 		en: 'The order waits for payment at handover. Do not collect money now'
 	},
-	'payment.v3.cod.cta.save': { th: 'บันทึกออเดอร์', en: 'Save order' }
+	'payment.v3.cod.cta.save': { th: 'บันทึกออเดอร์', en: 'Save order' },
+
+	// Customer display (second screen) — cashier side
+	'payment.v3.display.open': { th: 'เปิดจอลูกค้า', en: 'Open customer display' },
+	'payment.v3.qr.target.customer_display_ready': { th: 'จอลูกค้า', en: 'Customer display' },
+	'payment.v3.qr.display.showing': {
+		th: 'กำลังแสดง QR บนจอลูกค้า',
+		en: 'Showing QR on the customer display'
+	},
+	'payment.v3.qr.display.cancel': { th: 'ยกเลิกการแสดง', en: 'Stop showing' },
+	'payment.v3.qr.display.lost': { th: 'เชื่อมจอลูกค้าไม่ได้', en: 'Customer display disconnected' },
+	'payment.v3.qr.display.show_here': { th: 'แสดงเต็มจอที่นี่แทน', en: 'Show full screen here instead' },
+
+	// Customer display (second screen) — customer side
+	'payment.v3.display.idle.welcome': { th: 'ยินดีต้อนรับ', en: 'Welcome' },
+	'payment.v3.display.cart.total': { th: 'รวม', en: 'Total' },
+	'payment.v3.display.qr.title': { th: 'สแกนเพื่อชำระ', en: 'Scan to pay' },
+	'payment.v3.display.paid.title': {
+		th: 'ชำระเงินเรียบร้อย ขอบคุณค่ะ',
+		en: 'Payment complete, thank you'
+	},
+	'payment.v3.display.paid.change': { th: 'เงินทอน', en: 'Change' },
+	'payment.v3.display.paid.with': { th: 'ชำระด้วย', en: 'Paid with' },
+	'payment.v3.display.method.cash': { th: 'เงินสด', en: 'Cash' },
+	'payment.v3.display.method.bank_transfer': { th: 'โอนเงิน', en: 'Bank transfer' },
+	'payment.v3.display.method.qr': { th: 'QR พร้อมเพย์', en: 'PromptPay QR' },
+	'payment.v3.display.method.card': { th: 'บัตรเครดิต/เดบิต', en: 'Credit/debit card' },
+	'payment.v3.display.method.cod': { th: 'เก็บเงินปลายทาง', en: 'Cash on delivery' },
+	'payment.v3.display.hint.open_pos': {
+		th: 'เปิดหน้าขายสินค้าในอีกหน้าต่างของ browser เดียวกัน',
+		en: 'Open the sales page in another window of the same browser'
+	}
 };
 
 export function payV3Fallback(key: string): string {

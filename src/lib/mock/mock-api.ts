@@ -565,6 +565,173 @@ const PAYMENT_CHANNELS = [
 	})
 ];
 
+/* ------------------------------------------------------- order payments */
+// The POS checkout is POST /store/{id}/order → GET order (serial) → POST .../payment-transaction
+// → the modal's POST .../submit-payment | submit-and-approve → poll GET order until the
+// payments task shows the new payment_id. Everything below keeps that loop in memory:
+// created orders are served back by GET, and each order's payments task is rebuilt from
+// PAYMENT_TXNS on every read (the real one is projected from Kafka; here it is instant).
+type MockPayment = {
+	payment_id: string;
+	payment_state: string;
+	amount: number;
+	method: string;
+	payment_channel_id?: number;
+	created_at: string;
+};
+type MockPaymentTxn = { transactionId: string; amount: number; payments: MockPayment[] };
+
+const CREATED_ORDERS = new Map<string, Record<string, any>>();
+const PAYMENT_TXNS = new Map<string, MockPaymentTxn>();
+let nextOrderId = 5001;
+let nextPaymentSeq = 1;
+
+/** What the cart will charge: items + shipping - discount, mirroring makeOrder's request. */
+function orderTotalFromRequest(body: Record<string, any>): number {
+	const items = (body.items ?? []) as Array<{ sale_price?: number; qty?: number }>;
+	const subtotal = items.reduce((sum, i) => sum + (i.sale_price ?? 0) * (i.qty ?? 0), 0);
+	const shipping = ((body.deliveries ?? []) as Array<{ shipping_fee?: number }>).reduce(
+		(sum, d) => sum + (d.shipping_fee ?? 0),
+		0
+	);
+	const discount = ((body.buyer_statement ?? []) as Array<Record<string, any>>)
+		.filter((d) => d.kind === 'discount')
+		.reduce((sum, d) => {
+			const v = Math.abs(d.pricing?.value ?? 0);
+			return sum + (d.pricing?.type === 'percentage' ? (v / 100) * subtotal : v);
+		}, 0);
+	return Math.max(0, subtotal + shipping - discount);
+}
+
+/** Order as the BFF would return it right after creation (no tasks yet — added on read). */
+function mkCreatedOrder(id: number, body: Record<string, any>) {
+	const total = orderTotalFromRequest(body);
+	const base = mkOrder(0, {
+		state: 'pending',
+		status: 'pending',
+		buyerName: body.buyer?.name ?? 'ลูกค้าหน้าร้าน',
+		buyerPhone: body.buyer?.phone ?? '',
+		total,
+		paymentType: '',
+		createdAt: new Date().toISOString(),
+		items: body.items ?? []
+	});
+	return {
+		...base,
+		order_id: id,
+		order_serial: `POS-2026-${id}`,
+		order_doc_ref: `DOC-${id}`,
+		refs: body.refs ?? [],
+		flow: { revision: 1, type: body.flow_type ?? 'pos' },
+		cashier_info: body.cashier_info ?? base.cashier_info,
+		sale_channel: body.sale_channel ?? base.sale_channel,
+		buyer: { ...base.buyer, ...(body.buyer ?? {}) },
+		seller: { ...base.seller, ...(body.seller ?? {}) },
+		buyer_statement: { ...base.buyer_statement, details: body.buyer_statement ?? [] },
+		seller_statement: { ...base.seller_statement, details: body.seller_statement ?? [] },
+		deliveries: body.deliveries ?? []
+	};
+}
+
+const orderTotal = (order: Record<string, any>): number =>
+	order.buyer_statement?.net_price ?? order.buyer_statement?.total_Price ?? 0;
+
+/** Paid is capped at the total: a cash tender above the amount is change, not credit. */
+const paidOf = (txn: MockPaymentTxn): number =>
+	Math.min(
+		txn.amount,
+		txn.payments.filter((p) => p.payment_state === 'COMPLETED').reduce((s, p) => s + p.amount, 0)
+	);
+
+function ensureTxn(orderId: string, fallbackAmount = 0): MockPaymentTxn {
+	let txn = PAYMENT_TXNS.get(orderId);
+	if (!txn) {
+		const order = CREATED_ORDERS.get(orderId);
+		txn = {
+			transactionId: `mock-txn-${orderId}`,
+			amount: order ? orderTotal(order) : fallbackAmount,
+			payments: []
+		};
+		PAYMENT_TXNS.set(orderId, txn);
+	}
+	return txn;
+}
+
+/** GET /store/{id}/order/{orderId}: created orders, else the fixtures; payments task attached
+ *  whenever the order has a transaction. Keys are exactly what readPaymentAttributes /
+ *  toPaymentTransaction parse (task attributes travel as a JSON string, like the real BFF). */
+function getOrderResponse(orderId: string) {
+	const found =
+		CREATED_ORDERS.get(orderId) ??
+		ORDERS_RESPONSE.data.find((o) => String(o.order_id) === orderId) ??
+		ORDERS_RESPONSE.data[0];
+	const txn = PAYMENT_TXNS.get(orderId);
+	if (!txn) return found;
+	const paid = paidOf(txn);
+	return {
+		...found,
+		tasks: [
+			{
+				task_id: 1,
+				name: 'payments',
+				state: paid >= txn.amount && txn.amount > 0 ? 'completed' : 'pending',
+				status: paid >= txn.amount && txn.amount > 0 ? 'completed' : 'pending',
+				attributes: JSON.stringify({
+					transaction_id: txn.transactionId,
+					transaction_state: paid >= txn.amount && txn.amount > 0 ? 'CLOSED' : 'PENDING',
+					amount: txn.amount,
+					paid_amount: paid,
+					payments: txn.payments
+				}),
+				subtask: []
+			}
+		]
+	};
+}
+
+/**
+ * POST submit-payment / submit-and-approve. Records the tender and answers in the
+ * submitOrderPaymentResponse (+ approved flag for the combined endpoint) shape.
+ * Every method settles straight to COMPLETED — including `cod`.
+ * TODO(DES-2230): the real backend has no COD payment method yet and rejects it; the mock
+ * accepts it only so the demo can reach the success screen.
+ */
+function recordPayment(orderId: string, body: Record<string, any>, approve: boolean) {
+	const known =
+		CREATED_ORDERS.get(orderId) ?? ORDERS_RESPONSE.data.find((o) => String(o.order_id) === orderId);
+	const txn = ensureTxn(orderId, known ? orderTotal(known) : body.payment_amount ?? 0);
+	const payment: MockPayment = {
+		payment_id: `mock-pay-${nextPaymentSeq++}`,
+		payment_state: 'COMPLETED',
+		amount: Number(body.payment_amount ?? 0),
+		method: body.payment_method ?? '',
+		payment_channel_id: body.payment_channel_id,
+		created_at: new Date().toISOString()
+	};
+	txn.payments.push(payment);
+	const base = {
+		payment_id: payment.payment_id,
+		transaction_id: txn.transactionId
+	};
+	if (approve) {
+		return {
+			...base,
+			approved: true,
+			paid_amount: paidOf(txn),
+			payment_state: payment.payment_state,
+			transaction_state: paidOf(txn) >= txn.amount ? 'CLOSED' : 'PENDING',
+			timestamp: payment.created_at
+		};
+	}
+	return {
+		...base,
+		order_id: Number(orderId),
+		payment_amount: payment.amount,
+		payment_method: payment.method,
+		currency: body.currency ?? 'THB'
+	};
+}
+
 /* -------------------------------------------------------------- the adapter */
 function parseBody(data: unknown): unknown {
 	if (typeof data === 'string') {
@@ -636,6 +803,36 @@ export function getMockAdapter(): AxiosAdapter {
 			return ok(config, resp);
 		}
 
+		if (method === 'post') {
+			// Checkout: create the order in memory so the id handed back is retrievable.
+			if (/\/store\/[^/]+\/order$/.test(path)) {
+				const id = nextOrderId++;
+				CREATED_ORDERS.set(
+					String(id),
+					mkCreatedOrder(id, (parseBody(config.data) ?? {}) as Record<string, any>)
+				);
+				return ok(config, String(id));
+			}
+			const txnRoute = path.match(/\/store\/[^/]+\/order\/([^/]+)\/payment-transaction$/);
+			if (txnRoute) {
+				const txn = ensureTxn(txnRoute[1]);
+				return ok(config, {
+					transaction_id: txn.transactionId,
+					amount: txn.amount,
+					paid_amount: paidOf(txn),
+					state: 'PENDING',
+					created_at: new Date().toISOString()
+				});
+			}
+			const payRoute = path.match(
+				/\/store\/[^/]+\/order\/([^/]+)\/(submit-payment|submit-and-approve)$/
+			);
+			if (payRoute) {
+				const body = (parseBody(config.data) ?? {}) as Record<string, any>;
+				return ok(config, recordPayment(payRoute[1], body, payRoute[2] === 'submit-and-approve'));
+			}
+		}
+
 		if (method === 'get') {
 			// i18n (legacy client): real Thai labels so menus/tables are reviewable.
 			if (path.includes('/public/keywords/')) return ok(config, KEYWORDS);
@@ -668,7 +865,10 @@ export function getMockAdapter(): AxiosAdapter {
 				if (branch) return ok(config, branch);
 			}
 			// Single order detail: GET /store/{id}/order/{orderId} → one order object.
-			if (/\/store\/[^/]+\/order\/[^/]+$/.test(path)) return ok(config, ORDERS_RESPONSE.data[0]);
+			if (/\/store\/[^/]+\/order\/[^/]+$/.test(path)) {
+				const orderId = path.split('/').pop() ?? '';
+				return ok(config, getOrderResponse(orderId));
+			}
 			// Single customer must come BEFORE the list route: the sales cart picks a
 			// customer through GET /customers/{id}/access, and answering that with the
 			// whole list left the adapter with no first_name — which the cart reads as

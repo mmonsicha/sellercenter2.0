@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Layout from '$components/Layout.svelte';
+	import CustomerDisplay from '$pages/customer-display/CustomerDisplay.svelte';
 	import Home from '$pages/Home.svelte';
 	import NotFound from '$pages/NotFound.svelte';
 	import NewCompany from '$pages/company/NewCompany.svelte';
@@ -17,6 +18,8 @@
 	import Settings from '$pages/setting/index.svelte';
 	import NewStore from '$pages/store/NewStore.svelte';
 	import { companyList, loadCompany } from '$stores/company/company';
+	import { isPaymentV3Enabled } from '$lib/feature-flags';
+	import { CUSTOMER_DISPLAY_PATH } from '$lib/customer-display/channel';
 	import { currentCompany, setCurrentCompany } from '$stores/company/current-company';
 	import {
 		configurationStore,
@@ -103,7 +106,16 @@
 	setContext('i18n', i18nStore);
 	export let url = window.location.pathname;
 
+	// Customer display (DES-2230 L2, demo): a kiosk second screen that only listens on a
+	// BroadcastChannel. Rendered outside <Layout> (no sidebar) and without loading profile /
+	// company data. Only exists when the payment v3 flag is on.
+	const appBase = import.meta.env.BASE_URL.replace(/\/$/, '');
+	const isCustomerDisplayRoute =
+		isPaymentV3Enabled() &&
+		url.replace(/\/+$/, '') === `${appBase}${CUSTOMER_DISPLAY_PATH}`;
+
 	onMount(async () => {
+		if (isCustomerDisplayRoute) return;
 		await loadProfile();
 		await loadCountries();
 		Promise.all([loadSettings(), loadPrinterConfig()]);
@@ -161,6 +173,9 @@
 			<!-- basepath follows the build's base so a sub-path review deploy matches routes;
 			     '/' in every normal build, which is Router's own default. -->
 			<Router {url} basepath={import.meta.env.BASE_URL.replace(/\/$/, '') || '/'}>
+				{#if isCustomerDisplayRoute}
+					<Route path={CUSTOMER_DISPLAY_PATH} component={CustomerDisplay} />
+				{:else}
 				<Layout>
 					{#if !$companyList.loading}
 						<Route path="*" component={NotFound} />
@@ -187,6 +202,7 @@
 						<Route path="/settings" component={Settings} />
 					{/if}
 				</Layout>
+				{/if}
 			</Router>
 		</ssk-toast-provider>
 	</ssk-i18n-provider>

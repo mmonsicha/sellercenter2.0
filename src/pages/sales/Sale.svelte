@@ -39,7 +39,11 @@
 	import { validationSchema as validatePaymentForm } from '$utils/form-validation/payment-form';
 	import { formatPriceWithBath } from '$utils/format-number';
 	import type { I18nStore } from '@sellsuki-org/sellsuki-components';
-	import { getContext, onDestroy } from 'svelte';
+	import { isPaymentV3Enabled } from '$lib/feature-flags';
+	import { openCustomerDisplay } from '$lib/customer-display/channel';
+	import { startCartSync } from '$lib/customer-display/pos-sync';
+	import { payV3Fallback } from '$lib/payment-v3-text';
+	import { getContext, onDestroy, onMount } from 'svelte';
 	import { useLocation } from 'svelte-routing';
 	import { getCustomerById, updateCustomerWithAccess } from '../../service/customer-book-v2-rest';
 	import Cart from './cart/Cart.svelte';
@@ -341,6 +345,10 @@
 		}
 	}
 
+	// Customer display (DES-2230 L2, demo): mirror the cart to the second screen.
+	const customerDisplayEnabled = isPaymentV3Enabled();
+	onMount(() => (customerDisplayEnabled ? startCartSync() : undefined));
+
 	onDestroy(() => {
 		unsubscribeCompany();
 		unsubscribeStore();
@@ -438,6 +446,16 @@
 									<ssk-icon name="outline-magnifying-glass" size="md"></ssk-icon>
 								</ssk-input-addon>
 							</ssk-input>
+							{#if customerDisplayEnabled}
+								<button
+									type="button"
+									class="open-display"
+									data-testid="sales.open-customer-display"
+									on:click={openCustomerDisplay}
+								>
+									{payV3Fallback('payment.v3.display.open')}
+								</button>
+							{/if}
 							<div class="grid-density" role="group" aria-label="จำนวนสินค้าต่อแถว">
 								{#each gridColumnOptions as n}
 									<button
@@ -587,6 +605,26 @@
 
 	.search-row ssk-input {
 		flex: 1;
+	}
+
+	.open-display {
+		flex-shrink: 0;
+		height: 40px;
+		margin-top: 4px;
+		padding: 0 0.75rem;
+		box-sizing: border-box;
+		border: 1px solid var(--ssk-colors-gray-200);
+		border-radius: 10px;
+		background: var(--ssk-colors-white, #fff);
+		color: var(--ssk-colors-gray-700);
+		font: inherit;
+		font-size: 0.875rem;
+		white-space: nowrap;
+		cursor: pointer;
+	}
+
+	.open-display:hover {
+		background: var(--ssk-colors-gray-50);
 	}
 
 	.grid-density {

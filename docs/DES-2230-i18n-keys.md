@@ -56,3 +56,27 @@ Existing key reused: `payment.method.*`, `payment.cta.confirm` (unchanged). New 
 | `payment.v3.cod.warning` | ออเดอร์จะรอเก็บเงินตอนส่งมอบ ไม่ต้องรับเงินตอนนี้ | The order waits for payment at handover. Do not collect money now |
 | `payment.v3.cod.cta.save` | บันทึกออเดอร์ | Save order |
 
+## Customer display (second screen, L2)
+
+Demo-only: BroadcastChannel between two windows of the same browser, opt-in via `VITE_ENABLE_PAYMENT_V3`.
+
+| Key | Thai | English |
+|---|---|---|
+| `payment.v3.display.open` | เปิดจอลูกค้า | Open customer display |
+| `payment.v3.qr.target.customer_display_ready` | จอลูกค้า | Customer display |
+| `payment.v3.qr.display.showing` | กำลังแสดง QR บนจอลูกค้า | Showing QR on the customer display |
+| `payment.v3.qr.display.cancel` | ยกเลิกการแสดง | Stop showing |
+| `payment.v3.qr.display.lost` | เชื่อมจอลูกค้าไม่ได้ | Customer display disconnected |
+| `payment.v3.qr.display.show_here` | แสดงเต็มจอที่นี่แทน | Show full screen here instead |
+| `payment.v3.display.idle.welcome` | ยินดีต้อนรับ | Welcome |
+| `payment.v3.display.cart.total` | รวม | Total |
+| `payment.v3.display.qr.title` | สแกนเพื่อชำระ | Scan to pay |
+| `payment.v3.display.paid.title` | ชำระเงินเรียบร้อย ขอบคุณค่ะ | Payment complete, thank you |
+| `payment.v3.display.paid.change` | เงินทอน | Change |
+| `payment.v3.display.paid.with` | ชำระด้วย | Paid with |
+| `payment.v3.display.method.cash` | เงินสด | Cash |
+| `payment.v3.display.method.bank_transfer` | โอนเงิน | Bank transfer |
+| `payment.v3.display.method.qr` | QR พร้อมเพย์ | PromptPay QR |
+| `payment.v3.display.method.card` | บัตรเครดิต/เดบิต | Credit/debit card |
+| `payment.v3.display.method.cod` | เก็บเงินปลายทาง | Cash on delivery |
+| `payment.v3.display.hint.open_pos` | เปิดหน้าขายสินค้าในอีกหน้าต่างของ browser เดียวกัน | Open the sales page in another window of the same browser |

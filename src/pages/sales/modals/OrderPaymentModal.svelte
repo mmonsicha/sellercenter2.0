@@ -40,6 +40,7 @@
 	import { payV3Fallback } from '$lib/payment-v3-text';
 	import { loadPaymentV3Texts } from '$utils/payment-v3-i18n';
 	import { MOCK_PROMPTPAY_ACCOUNT } from '$lib/mock/promptpay-account';
+	import { posPublisher } from '$lib/customer-display/channel';
 	import PaymentMethodTabs from '$components/payment/PaymentMethodTabs.svelte';
 	import QrPaymentTab from '$components/payment/QrPaymentTab.svelte';
 	import QrConfirmDialog from '$components/payment/QrConfirmDialog.svelte';
@@ -634,11 +635,22 @@
 	// across multiple open/close cycles.
 	let prevStatus: PaymentModalStatus = PaymentModalStatus.Idle;
 	onMount(() => {
+		// Customer display (demo): keep the heartbeat running while this modal exists, so the
+		// QR tab knows whether a display window is open. Flag-gated; no-op without BroadcastChannel.
+		const releaseDisplay = paymentV3 ? posPublisher.acquire() : undefined;
 		const unsubscribe = paymentModal.subscribe((state) => {
 			if (
 				state.status === PaymentModalStatus.Success &&
 				prevStatus !== PaymentModalStatus.Success
 			) {
+				// Before the cart is cleared / the form reset: both lose what the display needs.
+				if (paymentV3) {
+					posPublisher.publish({
+						type: 'paid',
+						method: activeMethod,
+						change: isCashMethod ? changeAmount : undefined
+					});
+				}
 				void handleSuccessTransition();
 			}
 			if (
@@ -649,7 +661,10 @@
 			}
 			prevStatus = state.status;
 		});
-		return unsubscribe;
+		return () => {
+			unsubscribe();
+			releaseDisplay?.();
+		};
 	});
 
 	async function handlePendingTransition() {
