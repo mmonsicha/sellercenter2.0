@@ -15,7 +15,9 @@ function memoryStorage(): Storage {
 	};
 }
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+	vi.unstubAllGlobals();
+});
 
 describe('customer display theme', () => {
 	it('parses only light / dark', () => {
