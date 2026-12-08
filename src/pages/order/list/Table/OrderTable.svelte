@@ -14,6 +14,11 @@
 	import type { I18nStore } from '@sellsuki-org/sellsuki-components';
 	import { getContext } from 'svelte';
 	import { navigate, useLocation } from 'svelte-routing';
+	import { isPaymentV3Enabled } from '$lib/feature-flags';
+	import { PaymentMethod } from '$lib/entities/payment/payment-method';
+	import { storeGetOrder } from '$service/management-rest';
+	import { tryOpenRecordPaymentModal } from '$stores/payment/payment-transaction';
+	import { currentStore } from '$stores/store/current-store';
 	import {
 		Oms2RowAction,
 		StockState,
@@ -136,8 +141,31 @@
 	const formatCreated = (iso: string) => dateFmt.format(new Date(iso));
 
 	// API bypassed: payment/COD/slip modals need the full Order entity, which the mock
-	// list row doesn't carry. Until the real API lands every action opens the detail page.
-	function handleRowAction(order: Oms2OrderRow) {
+	// list row doesn't carry. Until the real API lands every action opens the detail page —
+	// except, with payment v3 (DES-2230), รับชำระ on an order saved as พร้อมเพย์ QR: fetch the
+	// full order and open the payment modal right here, locked to QR (wireframe 7.3). Other
+	// methods keep the existing flow (detail page) for now.
+	// TODO(DES-2230): extend to โอน / COD once the OMS 2.0 list API (PAT-2617) carries the
+	// order's payment type and transaction, so no extra fetch per click is needed.
+	let openingPayment = false;
+	async function handleRowAction(order: Oms2OrderRow) {
+		if (
+			isPaymentV3Enabled() &&
+			moneyAction(order) === Oms2RowAction.RecordPayment &&
+			$currentStore?.id
+		) {
+			if (openingPayment) return;
+			openingPayment = true;
+			try {
+				const full = await storeGetOrder($currentStore.id, order.id);
+				if (full.paymentType === PaymentMethod.QR_CODE && (await tryOpenRecordPaymentModal(full)))
+					return;
+			} catch (err) {
+				console.warn('[order-list] open payment modal failed, opening detail instead:', err);
+			} finally {
+				openingPayment = false;
+			}
+		}
 		onClickToViewOrder(order.id);
 	}
 </script>
