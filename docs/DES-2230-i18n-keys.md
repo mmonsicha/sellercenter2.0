@@ -65,6 +65,7 @@ Existing key reused: `payment.method.*`, `payment.cta.confirm` (unchanged). New 
 | `payment.v3.cod.warning` | ออเดอร์จะรอเก็บเงินตอนส่งมอบ ไม่ต้องรับเงินตอนนี้ | The order waits for payment at handover. Do not collect money now |
 | `payment.v3.cod.cta.save` | บันทึกออเดอร์ | Save order |
 | `payment.v3.pos_paid.title` | ชำระเงินสำเร็จ | Payment complete |
+| `payment.v3.pos_paid.order_no` | เลขออเดอร์ | Order no. |
 | `payment.v3.pos_paid.paid_label` | ยอดที่ชำระ | Amount paid |
 | `payment.v3.pos_paid.change_label` | เงินทอน | Change |
 | `payment.v3.pos_paid.print_receipt` | พิมพ์ใบเสร็จ | Print receipt |
@@ -99,7 +100,6 @@ Demo-only: BroadcastChannel between two windows of the same browser, opt-in via 
 | `payment.v3.display.qr.title` | สแกนเพื่อชำระ | Scan to pay |
 | `payment.v3.display.paid.title` | ชำระเงินเรียบร้อย ขอบคุณค่ะ | Payment complete, thank you |
 | `payment.v3.display.paid.change` | เงินทอน | Change |
-| `payment.v3.display.paid.received` | รับเงินมา | Received |
 | `payment.v3.display.paid.exact` | รับเงินพอดี ไม่มีเงินทอน | Exact amount, no change |
 | `payment.v3.display.cod.title` | บันทึกออเดอร์แล้ว ขอบคุณค่ะ | Order saved, thank you |
 | `payment.v3.display.cod.detail` | ชำระเงินปลายทาง | Pay on delivery |

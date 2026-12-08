@@ -128,6 +128,7 @@ export const PAYMENT_V3_TEXT: Record<string, { th: string; en: string }> = {
 
 	// COD "order saved" result modal (wireframe 6.2, F6)
 	'payment.v3.pos_paid.title': { th: 'ชำระเงินสำเร็จ', en: 'Payment complete' },
+	'payment.v3.pos_paid.order_no': { th: 'เลขออเดอร์', en: 'Order no.' },
 	'payment.v3.pos_paid.paid_label': { th: 'ยอดที่ชำระ', en: 'Amount paid' },
 	'payment.v3.pos_paid.change_label': { th: 'เงินทอน', en: 'Change' },
 	'payment.v3.pos_paid.print_receipt': { th: 'พิมพ์ใบเสร็จ', en: 'Print receipt' },
@@ -171,7 +172,6 @@ export const PAYMENT_V3_TEXT: Record<string, { th: string; en: string }> = {
 		en: 'Payment complete, thank you'
 	},
 	'payment.v3.display.paid.change': { th: 'เงินทอน', en: 'Change' },
-	'payment.v3.display.paid.received': { th: 'รับเงินมา', en: 'Received' },
 	'payment.v3.display.paid.exact': {
 		th: 'รับเงินพอดี ไม่มีเงินทอน',
 		en: 'Exact amount, no change'

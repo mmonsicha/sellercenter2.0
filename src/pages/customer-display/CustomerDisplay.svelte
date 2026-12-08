@@ -194,17 +194,11 @@
 			{#if view.method === 'cod'}
 				<!-- detail above -->
 			{:else if view.method === 'cash'}
-				{#if view.received !== undefined}
-					<p class="paid-detail" data-testid="customer-display.received">
-						{t('payment.v3.display.paid.received')}
-						{formatPriceWithBath(view.received)}
-					</p>
-				{/if}
 				{#if view.change}
-					<div class="change-box" data-testid="customer-display.change">
-						<span class="change-label">{t('payment.v3.display.paid.change')}</span>
-						<span class="change-value">{formatPriceWithBath(view.change)}</span>
-					</div>
+					<p class="paid-detail" data-testid="customer-display.change">
+						{t('payment.v3.display.paid.change')}
+						{formatPriceWithBath(view.change)}
+					</p>
 				{:else}
 					<p class="paid-detail" data-testid="customer-display.no-change">
 						{t('payment.v3.display.paid.exact')}
@@ -409,26 +403,6 @@
 	}
 	.bd-label {
 		color: #9aa1ad;
-	}
-	.change-box {
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		gap: 0.25rem;
-		padding: 1rem 3rem;
-		border-radius: 1.25rem;
-		background: #262c38;
-	}
-	.change-label {
-		font-size: clamp(1.75rem, 4vmin, 3rem);
-		color: #cfd4dc;
-	}
-	.change-value {
-		font-size: clamp(4rem, 13vmin, 9rem);
-		font-weight: 700;
-		line-height: 1.1;
-		color: var(--ssk-colors-primary-400, #ee7b46);
-		font-variant-numeric: tabular-nums;
 	}
 	.paid-detail {
 		margin: 0;

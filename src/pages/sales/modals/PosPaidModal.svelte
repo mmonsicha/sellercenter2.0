@@ -56,12 +56,12 @@
 	<div slot="body" class="body" data-testid="pos-paid.modal">
 		<ssk-text
 			size="lg"
-			color="gray.800"
+			color="primary.500"
 			fontweight="medium"
 			class="serial"
 			data-testid="pos-paid.serial"
 		>
-			{$posPaid.orderSerial || '-'}
+			{t('payment.v3.pos_paid.order_no')} : {$posPaid.orderSerial || '-'}
 		</ssk-text>
 
 		<div class="summary">
