@@ -18,6 +18,15 @@
 import type { AxiosAdapter, AxiosResponse, InternalAxiosRequestConfig } from 'axios';
 import { NameServiceConfig } from '$lib/entities/configuration/configuration';
 import { KEYWORDS, LANGUAGES } from './mock-i18n';
+import { sessionChannel, setSessionOrderSource } from './mock-oms2-orders';
+import {
+	FulfillmentType,
+	Oms2OrderStatus,
+	Oms2PaymentStatus,
+	Oms2RowAction,
+	StockState,
+	type Oms2OrderRow
+} from '$lib/entities/order/oms2-order-list';
 
 const COMPANY_ID = 'mock-company-0001';
 const STORE_ID = 'mock-store-0001';
@@ -660,6 +669,52 @@ function ensureTxn(orderId: string, fallbackAmount = 0): MockPaymentTxn {
 	}
 	return txn;
 }
+
+/** Sale-page orders as OMS 2.0 list rows (DES-2235 list), newest first, payment state live. */
+function sessionOrderRows(): Oms2OrderRow[] {
+	return [...CREATED_ORDERS.entries()].reverse().map(([id, o]) => {
+		const txn = PAYMENT_TXNS.get(id);
+		const total = orderTotal(o);
+		const paid = txn ? paidOf(txn) : 0;
+		const isCod = o.payment_type === 'cod';
+		const online = o.sale_channel?.type === 'online';
+		const paymentStatus =
+			total > 0 && paid >= total
+				? Oms2PaymentStatus.Paid
+				: paid > 0
+					? Oms2PaymentStatus.PartiallyPaid
+					: isCod
+						? Oms2PaymentStatus.CodPending
+						: Oms2PaymentStatus.Unpaid;
+		const settled = paymentStatus === Oms2PaymentStatus.Paid;
+		return {
+			id,
+			serial: o.order_serial,
+			customerName: o.buyer?.name || 'ลูกค้าหน้าร้าน',
+			channel: sessionChannel(online ? 'online' : 'pos', o.sale_channel?.sale_origin),
+			total,
+			paymentStatus,
+			status: settled && !online ? Oms2OrderStatus.Completed : Oms2OrderStatus.Created,
+			fulfillment: {
+				types: [online ? FulfillmentType.Shipping : FulfillmentType.PickupNow],
+				shippingGroups: online ? 1 : 0
+			},
+			stock: StockState.Reserved,
+			actions: settled
+				? [Oms2RowAction.View]
+				: [isCod ? Oms2RowAction.RecordCod : Oms2RowAction.RecordPayment],
+			payments: (txn?.payments ?? []).map((p) => ({
+				id: p.payment_id,
+				amount: p.amount,
+				method: p.method,
+				status: Oms2PaymentStatus.Paid,
+				paidAt: p.created_at
+			})),
+			createdAt: o.created_at ?? new Date().toISOString()
+		};
+	});
+}
+setSessionOrderSource(sessionOrderRows);
 
 /** GET /store/{id}/order/{orderId}: created orders, else the fixtures; payments task attached
  *  whenever the order has a transaction. Keys are exactly what readPaymentAttributes /

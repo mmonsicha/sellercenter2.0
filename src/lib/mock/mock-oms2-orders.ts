@@ -641,11 +641,26 @@ const MOCK_MODE: string =
 		? ''
 		: new URLSearchParams(window.location.search).get('mock') ?? '';
 
+// Orders created on the sale page this session (DES-2230 payment demo). mock-api.ts owns
+// them (create order / payments live there) and registers a reader so the list shows them
+// above the fixtures with their current payment state, e.g. an online QR order closed with
+// "ปิด ชำระภายหลัง" can be found and paid later.
+let sessionOrders: () => Oms2OrderRow[] = () => [];
+export function setSessionOrderSource(fn: () => Oms2OrderRow[]): void {
+	sessionOrders = fn;
+}
+
+/** Channel chip for a sale-page order: POS, or ออนไลน์ × its sub-channel when known. */
+export function sessionChannel(group: 'pos' | 'online', source?: string): Oms2Channel {
+	if (group === 'pos') return CH.pos;
+	return Object.values(CH).find((c) => c.source === source) ?? CH.onlineUnknown;
+}
+
 export async function listOms2Orders(q: Oms2ListQuery, delayMs = 600): Promise<Oms2ListResult> {
 	await new Promise((r) => setTimeout(r, delayMs));
 	const mode = MOCK_MODE;
 	if (mode === 'error') throw new Error('mock: order list unavailable');
-	return queryOms2Orders(q, mode === 'empty' ? [] : MOCK_OMS2_ORDERS);
+	return queryOms2Orders(q, mode === 'empty' ? [] : [...sessionOrders(), ...MOCK_OMS2_ORDERS]);
 }
 
 // Distinct channels present in data — feeds the channel filter instead of a hardcoded list.
