@@ -11,6 +11,9 @@
 	// so instead of display targets the cashier shares the QR over chat and confirms later.
 	export let amount = 0;
 	export let orderSerial = '';
+	// Creates the order if there is none yet and returns its number ('' = failed). Sharing is
+	// where the order gets made: the shared text and file name carry the order number.
+	export let ensureOrder: () => Promise<string> = async () => orderSerial;
 	// Localised text lookup (resolved by the parent with Thai fallback).
 	export let t: (key: string) => string;
 	// Bound out so the confirm dialog (2.3) can show the generation time.
@@ -50,10 +53,23 @@
 
 	$: void generate(account.promptPayId, amount);
 
+	let sharing = false;
+	async function withOrder(): Promise<string> {
+		if (orderSerial) return orderSerial;
+		sharing = true;
+		try {
+			return await ensureOrder();
+		} finally {
+			sharing = false;
+		}
+	}
+
 	async function copyLink() {
+		const serial = await withOrder();
+		if (!serial) return;
 		const text = buildQrShareText({
 			storeName: $currentStore?.name,
-			orderSerial,
+			orderSerial: serial,
 			amount,
 			payload
 		});
@@ -79,9 +95,11 @@
 		copiedTimer = setTimeout(() => (copied = false), COPIED_RESET_MS);
 	}
 
-	function download() {
+	async function download() {
 		if (!qrDataUrl) return;
-		downloadUrl(qrDataUrl, qrFileName(orderSerial));
+		const serial = await withOrder();
+		if (!serial) return;
+		downloadUrl(qrDataUrl, qrFileName(serial));
 	}
 
 	onDestroy(() => {
@@ -115,7 +133,7 @@
 			variant="outline"
 			themeColor="gray"
 			width="full"
-			disabled={!qrDataUrl}
+			disabled={!qrDataUrl || sharing}
 			on:click={download}
 			data-testid="order-payment.qr-online.download"
 		>
@@ -127,7 +145,7 @@
 			variant="outline"
 			themeColor="primary"
 			width="full"
-			disabled={!payload}
+			disabled={!payload || sharing}
 			on:click={copyLink}
 			data-testid="order-payment.qr-online.copy"
 		>

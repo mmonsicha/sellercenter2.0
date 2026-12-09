@@ -211,11 +211,13 @@
 	// Checkout, POS and online alike (PAT-2858, PO decision 2026-12): any order can be saved
 	// unpaid and paid later from the order list. Paying from the list (record context) has no
 	// such button — its order already exists — and keeps a plain ปิด.
-	$: showPayLater = paymentV3 && !isRecordContext;
+	// COD has no such button: confirming already saves the order to be paid on delivery.
+	$: isCheckoutContext = paymentV3 && !isRecordContext;
+	$: showPayLater = isCheckoutContext && !isCodMethod;
 	// ยกเลิก backs out before any order exists (same as the header X): no order, cart kept,
 	// the cashier edits the cart and checks out again. Once the order exists (a payment failed
 	// after create) it is hidden — cancelling would leave that order behind, not undo it.
-	$: showCancelAction = showPayLater && !orderId;
+	$: showCancelAction = isCheckoutContext && !orderId;
 	$: isFailed = status === PaymentModalStatus.Failed;
 	// Transfer with a slip (online, or paying from the order list) and the approve permission:
 	// approving at once is a checkbox on the single confirm button, not a second primary button
@@ -456,10 +458,11 @@
 		finishDeferredSale();
 	}
 
-	/** Online QR: the QR is sent to the customer with the order number, so generating it is
-	 *  where the order gets created (POS shows its QR on the counter and does not need one). */
-	async function _onCreateOnlineQr() {
-		await createDeferredOrder({
+	/** Online QR: the QR shows at once (it needs only the PromptPay account and the amount).
+	 *  The order is created when the QR is shared — the shared text and file carry the order
+	 *  number — or on confirm / pay later. Returns the order number, or '' when creating failed. */
+	async function _ensureOnlineQrOrder(): Promise<string> {
+		const created = await createDeferredOrder({
 			onCreateError: () =>
 				toastStore.addToast({
 					message: t('payment.v3.deferred.create_failed'),
@@ -467,6 +470,7 @@
 					timeout: 5000
 				})
 		});
+		return created?.orderSerial ?? '';
 	}
 
 	function _onClose() {
@@ -1109,27 +1113,11 @@
 						</div>
 					{/if}
 				</div>
-			{:else if isOnlineQr && isDeferred}
-				<div class="qr-create" data-testid="order-payment.qr-online.create-block">
-					<ssk-text size="xl" color="gray.800">{amountPaidText}</ssk-text>
-					<ssk-text size="4xl" color="primary.500" fontweight="medium">
-						{formatPriceWithBath(payableAmount)}
-					</ssk-text>
-					<ssk-text size="sm" color="gray.500">{t('payment.v3.qr.online.create_note')}</ssk-text>
-					<ssk-button
-						themeColor="primary"
-						variant="outline"
-						on:click={_onCreateOnlineQr}
-						disabled={status === PaymentModalStatus.Submitting}
-						data-testid="order-payment.qr-online.create"
-					>
-						{t('payment.v3.qr.online.create')}
-					</ssk-button>
-				</div>
 			{:else if isOnlineQr}
 				<QrOnlinePanel
 					amount={payableAmount}
 					{orderSerial}
+					ensureOrder={_ensureOnlineQrOrder}
 					{t}
 					accounts={qrAccounts}
 					bind:accountId={qrAccountId}
@@ -1199,7 +1187,7 @@
 						>
 							{t('payment.v3.cancel.button')}
 						</ssk-button>
-					{:else if !showPayLater}
+					{:else if !isCheckoutContext || !showPayLater}
 						<ssk-button
 							variant="ghost"
 							themeColor="gray"
@@ -1434,14 +1422,6 @@
 />
 
 <style>
-	.qr-create {
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		gap: 0.75rem;
-		padding: 2rem 1rem;
-		text-align: center;
-	}
 	.modal-header {
 		margin-top: 0.5rem;
 		padding-right: 1.5rem;
