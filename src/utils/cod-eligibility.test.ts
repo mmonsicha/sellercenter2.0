@@ -1,22 +1,42 @@
 import { describe, expect, it } from 'vitest';
-import { isPosCodAllowed } from './cod-eligibility';
+import { isCodAllowed } from './cod-eligibility';
 import { FullfilmentType } from '$lib/entities/order/order';
 import { DeliveryGroupKind } from '$lib/entities/order/delivery-group';
 
-describe('isPosCodAllowed', () => {
+describe('isCodAllowed', () => {
 	it('hides COD on a รับทันที sale', () => {
-		expect(isPosCodAllowed(FullfilmentType.PickupImmediate, [])).toBe(false);
+		expect(isCodAllowed(FullfilmentType.PickupImmediate, [])).toBe(false);
+	});
+	it('hides COD on a digital sale', () => {
+		expect(isCodAllowed(FullfilmentType.DigitalDelivery, [])).toBe(false);
 	});
 	it('hides COD when any group is รับทันที', () => {
 		expect(
-			isPosCodAllowed(FullfilmentType.ShopDelivery, [
+			isCodAllowed(FullfilmentType.ShopDelivery, [
 				DeliveryGroupKind.Shipping,
 				DeliveryGroupKind.PickupInStore
 			])
 		).toBe(false);
 	});
-	it('offers COD on a delivery / home-service sale', () => {
-		expect(isPosCodAllowed(FullfilmentType.ShopDelivery, [DeliveryGroupKind.Shipping])).toBe(true);
-		expect(isPosCodAllowed(FullfilmentType.OnSite, [])).toBe(true);
+	it('hides COD when any group is digital', () => {
+		expect(
+			isCodAllowed(FullfilmentType.ShopDelivery, [
+				DeliveryGroupKind.Shipping,
+				DeliveryGroupKind.Digital
+			])
+		).toBe(false);
+		expect(isCodAllowed(undefined, [DeliveryGroupKind.OnSite, DeliveryGroupKind.Digital])).toBe(
+			false
+		);
+	});
+	it('offers COD on delivery, home service, and both together', () => {
+		expect(isCodAllowed(FullfilmentType.ShopDelivery, [DeliveryGroupKind.Shipping])).toBe(true);
+		expect(isCodAllowed(FullfilmentType.OnSite, [])).toBe(true);
+		expect(
+			isCodAllowed(FullfilmentType.ShopDelivery, [
+				DeliveryGroupKind.Shipping,
+				DeliveryGroupKind.OnSite
+			])
+		).toBe(true);
 	});
 });
