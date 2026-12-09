@@ -46,7 +46,7 @@
 	import { isPaymentV3Enabled } from '$lib/feature-flags';
 	import { payV3Fallback } from '$lib/payment-v3-text';
 	import { loadPaymentV3Texts } from '$utils/payment-v3-i18n';
-	import { MOCK_PROMPTPAY_ACCOUNT } from '$lib/mock/promptpay-account';
+	import { MOCK_PROMPTPAY_ACCOUNTS } from '$lib/mock/promptpay-account';
 	import { posPublisher } from '$lib/customer-display/channel';
 	import PaymentMethodTabs from '$components/payment/PaymentMethodTabs.svelte';
 	import QrPaymentTab from '$components/payment/QrPaymentTab.svelte';
@@ -228,6 +228,12 @@
 
 	// v3 tab state (QR / card). Cash / bank state stays below, unchanged.
 	let qrDataUrl = '';
+	// PromptPay account the QR pays into; with several accounts the cashier picks one per QR.
+	// Kept between sales (a counter usually sticks to one account).
+	// TODO(DES-2230): accounts come from payment channel config once backend adds it.
+	const qrAccounts = MOCK_PROMPTPAY_ACCOUNTS;
+	let qrAccountId = qrAccounts[0]?.id ?? '';
+	$: qrAccount = qrAccounts.find((a) => a.id === qrAccountId) ?? qrAccounts[0];
 	let qrGeneratedAt: Date | null = null;
 	let qrConfirmOpen = false;
 	// TODO(DES-2230): the QR reference (last 4 from the bank app) is not sent — no backend field.
@@ -1125,11 +1131,20 @@
 					amount={payableAmount}
 					{orderSerial}
 					{t}
+					accounts={qrAccounts}
+					bind:accountId={qrAccountId}
 					bind:qrDataUrl
 					bind:generatedAt={qrGeneratedAt}
 				/>
 			{:else if isQrMethod}
-				<QrPaymentTab amount={payableAmount} {t} bind:qrDataUrl bind:generatedAt={qrGeneratedAt} />
+				<QrPaymentTab
+					amount={payableAmount}
+					{t}
+					accounts={qrAccounts}
+					bind:accountId={qrAccountId}
+					bind:qrDataUrl
+					bind:generatedAt={qrGeneratedAt}
+				/>
 			{:else if isCardMethod}
 				<CardManualTab
 					bind:this={cardTab}
@@ -1401,7 +1416,7 @@
 	<QrConfirmDialog
 		show={qrConfirmOpen && isQrMethod}
 		amount={payableAmount}
-		accountName={MOCK_PROMPTPAY_ACCOUNT.displayName}
+		accountName={qrAccount?.displayName ?? ''}
 		generatedAt={qrGeneratedAt}
 		{t}
 		disabled={status !== PaymentModalStatus.Idle}

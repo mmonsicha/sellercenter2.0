@@ -2,7 +2,8 @@
 	import { onDestroy, onMount } from 'svelte';
 	import { buildPromptPayPayload, renderQrDataUrl } from '$utils/promptpay';
 	import { formatPriceWithBath } from '$utils/format-number';
-	import { MOCK_PROMPTPAY_ACCOUNT } from '$lib/mock/promptpay-account';
+	import { MOCK_PROMPTPAY_ACCOUNTS, type PromptPayAccount } from '$lib/mock/promptpay-account';
+	import PromptPayAccountPicker from './PromptPayAccountPicker.svelte';
 	import {
 		isDisplayConnected,
 		openCustomerDisplay,
@@ -17,8 +18,11 @@
 	export let generatedAt: Date | null = null;
 	export let qrDataUrl = '';
 
-	// TODO(DES-2230): replace with PromptPay ID from payment channel config once backend adds it.
-	const account = MOCK_PROMPTPAY_ACCOUNT;
+	// PromptPay accounts of the store and the one this QR pays into (bound: the confirm dialog
+	// names it). TODO(DES-2230): accounts come from payment channel config once backend adds it.
+	export let accounts: PromptPayAccount[] = MOCK_PROMPTPAY_ACCOUNTS;
+	export let accountId = accounts[0]?.id ?? '';
+	$: account = accounts.find((a) => a.id === accountId) ?? accounts[0];
 
 	let fullscreen = false;
 	// Showing the QR on the customer display window (DES-2230 3.6, demo via BroadcastChannel).
@@ -42,11 +46,11 @@
 	let failed = false;
 	let renderToken = 0;
 
-	async function generate(value: number) {
+	async function generate(promptPayId: string, value: number) {
 		const token = ++renderToken;
 		failed = false;
 		try {
-			const url = await renderQrDataUrl(buildPromptPayPayload(account.promptPayId, value), 640);
+			const url = await renderQrDataUrl(buildPromptPayPayload(promptPayId, value), 640);
 			if (token !== renderToken) return;
 			qrDataUrl = url;
 			generatedAt = new Date();
@@ -59,7 +63,7 @@
 	}
 
 	// The QR is locked to the payable amount; regenerate if it changes (e.g. pay-remaining).
-	$: void generate(amount);
+	$: void generate(account.promptPayId, amount);
 
 	onMount(() => () => {
 		renderToken++;
@@ -72,10 +76,8 @@
 </script>
 
 <div class="qr-tab" data-testid="order-payment.qr-tab">
-	<ssk-text size="md" color="gray.600" data-testid="order-payment.qr-account">
-		{t('payment.v3.qr.receive_into')}
-		<span class="account">{account.displayName}</span>
-	</ssk-text>
+	<!-- Locked while the QR is on the customer display: switching would change what they scan. -->
+	<PromptPayAccountPicker {accounts} bind:selectedId={accountId} {t} disabled={onDisplay} />
 
 	{#if onDisplay}
 		<div
@@ -123,13 +125,20 @@
 	{:else}
 		<div class="qr-box">
 			{#if qrDataUrl}
-				<img class="qr-img" src={qrDataUrl} alt={t('payment.v3.qr.alt')} data-testid="order-payment.qr-image" />
+				<img
+					class="qr-img"
+					src={qrDataUrl}
+					alt={t('payment.v3.qr.alt')}
+					data-testid="order-payment.qr-image"
+				/>
 			{:else if failed}
 				<ssk-text size="sm" color="error.500">{t('payment.v3.qr.error')}</ssk-text>
 			{:else}
 				<ssk-text size="sm" color="gray.500">{t('payment.v3.qr.generating')}</ssk-text>
 			{/if}
-			<ssk-text size="lg" color="primary.500" fontweight="medium">{formatPriceWithBath(amount)}</ssk-text>
+			<ssk-text size="lg" color="primary.500" fontweight="medium"
+				>{formatPriceWithBath(amount)}</ssk-text
+			>
 		</div>
 
 		<div class="show-to">
@@ -195,11 +204,6 @@
 		flex-direction: column;
 		gap: 0.875rem;
 		padding: 16px;
-	}
-
-	.account {
-		font-weight: 500;
-		color: var(--ssk-colors-gray-800);
 	}
 
 	.qr-box {
@@ -316,5 +320,4 @@
 		background: var(--ssk-colors-primary-500);
 		color: #fff;
 	}
-
 </style>
