@@ -11,7 +11,6 @@ export const PAYMENT_V3_TEXT: Record<string, { th: string; en: string }> = {
 	'payment.v3.method.cod': { th: 'เก็บเงินปลายทาง', en: 'Cash on delivery' },
 
 	'payment.v3.qr.receive_into': { th: 'เงินเข้า:', en: 'Funds go to:' },
-	'payment.v3.qr.account.label': { th: 'บัญชีพร้อมเพย์ที่รับเงิน', en: 'PromptPay account' },
 	'payment.v3.qr.alt': { th: 'QR พร้อมเพย์', en: 'PromptPay QR' },
 	'payment.v3.qr.generating': { th: 'กำลังสร้าง QR...', en: 'Generating QR...' },
 	'payment.v3.qr.error': { th: 'สร้าง QR ไม่สำเร็จ', en: 'Could not generate QR' },
