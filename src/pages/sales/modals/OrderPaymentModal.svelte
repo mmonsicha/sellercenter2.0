@@ -1155,27 +1155,15 @@
 		{/if}
 	</div>
 
-	<div slot="footer" class="pay-modal-footer">
+	<div slot="footer" class="pay-modal-footer" class:v3={paymentV3}>
 		{#if paymentV3}
-			{#if showApproveToggle}
-				<!-- Transfer: one confirm button; approving the slip at once is a choice, not a
-			     second primary button (PAT-2858 UX). -->
-				<div class="approve-row">
-					<ssk-checkbox
-						label={t('payment.v3.approve_now.label')}
-						checked={approveNow}
-						on:change={() => (approveNow = !approveNow)}
-						testId="order-payment.approve-now"
-					></ssk-checkbox>
-				</div>
-			{/if}
-			<!-- Left: the way out (light, away from the actions). Right: ชำระภายหลัง (secondary)
-		     and the one primary action. Sized for touch — most counters run on a tablet. -->
+			<!-- One row, as the central DS modal footer ("Multiple Actions" / "Checkbox"): the way
+			     out and the approve checkbox on the left, ชำระภายหลัง (secondary) and the one primary
+			     action pushed right at their natural width. Touch-sized — counters run on tablets. -->
 			<div class="footer-split">
 				<div class="footer-left">
 					{#if showCancelAction}
 						<ssk-button
-							width="full"
 							variant="ghost"
 							themeColor="gray"
 							on:click={_onClose}
@@ -1186,7 +1174,6 @@
 						</ssk-button>
 					{:else if !showPayLater}
 						<ssk-button
-							width="full"
 							variant="ghost"
 							themeColor="gray"
 							on:click={_onClose}
@@ -1200,11 +1187,22 @@
 							/>
 						</ssk-button>
 					{/if}
+					{#if showApproveToggle}
+						<!-- Transfer: one confirm button; approving the slip at once is a choice, not a
+						     second primary button (PAT-2858 UX). -->
+						<div class="approve-row">
+							<ssk-checkbox
+								label={t('payment.v3.approve_now.label')}
+								checked={approveNow}
+								on:change={() => (approveNow = !approveNow)}
+								testId="order-payment.approve-now"
+							></ssk-checkbox>
+						</div>
+					{/if}
 				</div>
 				<div class="footer-right">
 					{#if showPayLater}
 						<ssk-button
-							width="full"
 							variant="outline"
 							themeColor="gray"
 							on:click={_onPayLater}
@@ -1217,7 +1215,6 @@
 					{#if isFailed}
 						<!-- The order (if one was created) is reused: confirming again pays it. -->
 						<ssk-button
-							width="full"
 							themeColor="primary"
 							on:click={continuePayment}
 							data-testid="order-payment.button.retry"
@@ -1227,7 +1224,6 @@
 					{:else if isOnlineQr}
 						<!-- Customer already paid: confirm right away, still through dialog 2.3 (F3 check). -->
 						<ssk-button
-							width="full"
 							themeColor="primary"
 							on:click={() => (qrConfirmOpen = true)}
 							disabled={!qrDataUrl || status === PaymentModalStatus.Submitting}
@@ -1237,7 +1233,6 @@
 						</ssk-button>
 					{:else}
 						<ssk-button
-							width="full"
 							themeColor="primary"
 							disabled={isConfirmDisabled}
 							on:click={approveSelected ? _onSubmitAndApprove : _onConfirm}
@@ -1515,27 +1510,38 @@
 		flex: 1;
 	}
 
-	/* v3 footer: way out on the left, actions on the right (tablet-first touch targets). */
+	/* v3 footer — layout of the central DS modal footer (node 18123:6176): one row,
+	   left = text actions / checkbox, right = secondary + primary at natural width,
+	   16px gaps. Kept ≥48px tall for touch (tablet). */
+	/* The modal's footer slot already pads 16px; 8px more gives the DS 24px edge. */
+	.pay-modal-footer.v3 {
+		padding: 8px;
+	}
 	.footer-split {
 		display: flex;
+		flex-wrap: wrap; /* long labels (other languages): the actions drop to a row of their own */
 		align-items: center;
-		justify-content: space-between;
-		gap: 0.75rem;
+		gap: 16px;
 		width: 100%;
 	}
 	.footer-left {
-		flex: 0 0 6.5rem;
-		margin-left: -0.5rem;
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		flex: 0 1 auto;
+		min-width: 0;
 	}
 	.footer-right {
 		display: flex;
-		gap: 0.75rem;
-		flex: 1 1 auto;
+		align-items: center;
+		gap: 16px;
+		flex: 1 0 auto;
 		justify-content: flex-end;
+		margin-left: auto;
 	}
 	.footer-right ssk-button {
-		flex: 0 1 11rem;
-		min-width: 8.5rem;
+		flex: 0 0 auto;
+		min-width: 90px;
 	}
 	/* The host gets the whole touch target (≥48px); taps on it outside the inner button
 	   still reach on:click, which sits on the host. */
@@ -1547,7 +1553,8 @@
 	.approve-row {
 		display: flex;
 		align-items: center;
-		min-height: 44px;
+		min-height: 48px;
+		white-space: nowrap;
 	}
 
 	.status-block {
