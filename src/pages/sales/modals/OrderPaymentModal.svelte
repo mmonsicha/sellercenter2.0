@@ -1090,6 +1090,18 @@
 						onTimeInput={handleTransferTimeInput}
 						disabled={status === PaymentModalStatus.Submitting}
 					/>
+					{#if showApproveToggle}
+						<!-- Transfer with a slip: approving it at once is a choice under the form, not a
+						     second primary button (PAT-2858 UX). Ticked, the primary reads ยืนยันและอนุมัติ. -->
+						<div class="approve-row">
+							<ssk-checkbox
+								label={t('payment.v3.approve_now.label')}
+								checked={approveNow}
+								on:change={() => (approveNow = !approveNow)}
+								testId="order-payment.approve-now"
+							></ssk-checkbox>
+						</div>
+					{/if}
 				</div>
 			{:else if isOnlineQr && isDeferred}
 				<div class="qr-create" data-testid="order-payment.qr-online.create-block">
@@ -1158,7 +1170,7 @@
 	<div slot="footer" class="pay-modal-footer" class:v3={paymentV3}>
 		{#if paymentV3}
 			<!-- One row, as the central DS modal footer ("Multiple Actions" / "Checkbox"): the way
-			     out and the approve checkbox on the left, ชำระภายหลัง (secondary) and the one primary
+			     out on the left, ชำระภายหลัง (secondary) and the one primary
 			     action pushed right at their natural width. Touch-sized — counters run on tablets. -->
 			<div class="footer-split">
 				<div class="footer-left">
@@ -1186,18 +1198,6 @@
 								fallbackLang="default"
 							/>
 						</ssk-button>
-					{/if}
-					{#if showApproveToggle}
-						<!-- Transfer: one confirm button; approving the slip at once is a choice, not a
-						     second primary button (PAT-2858 UX). -->
-						<div class="approve-row">
-							<ssk-checkbox
-								label={t('payment.v3.approve_now.label')}
-								checked={approveNow}
-								on:change={() => (approveNow = !approveNow)}
-								testId="order-payment.approve-now"
-							></ssk-checkbox>
-						</div>
 					{/if}
 				</div>
 				<div class="footer-right">
@@ -1511,7 +1511,7 @@
 	}
 
 	/* v3 footer — layout of the central DS modal footer (node 18123:6176): one row,
-	   left = text actions / checkbox, right = secondary + primary at natural width,
+	   left = the way out, right = secondary + primary at natural width,
 	   16px gaps. Kept ≥48px tall for touch (tablet). */
 	/* The modal's footer slot already pads 16px; 8px more gives the DS 24px edge. */
 	.pay-modal-footer.v3 {
@@ -1554,7 +1554,7 @@
 		display: flex;
 		align-items: center;
 		min-height: 48px;
-		white-space: nowrap;
+		margin-top: 8px;
 	}
 
 	.status-block {
