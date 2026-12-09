@@ -26,6 +26,7 @@ import {
 	submitAndApprovePayment,
 	openDeferredPaymentModal,
 	ensureOrderForPayment,
+	createDeferredOrder,
 	closePaymentModal
 } from './payment-transaction';
 import { PaymentMethod } from '$lib/entities/payment/payment-method';
@@ -232,6 +233,33 @@ describe('deferred POS checkout (PAT-2858 §4)', () => {
 			orderId: '',
 			status: PaymentModalStatus.Idle
 		});
+		expect(onCreateError).toHaveBeenCalledOnce();
+	});
+
+	it('pay later creates the order with no payment transaction, once', async () => {
+		const createOrder = vi.fn().mockResolvedValue({ orderId: 'o-1', orderSerial: 'POS-1' });
+		openDeferredPaymentModal({ totalAmount: 500, createOrder });
+		expect(await createDeferredOrder()).toEqual({ orderId: 'o-1', orderSerial: 'POS-1' });
+		expect(get(paymentModal)).toMatchObject({
+			deferred: false,
+			orderId: 'o-1',
+			transactionId: '',
+			status: PaymentModalStatus.Idle
+		});
+		// pressed again (or after a QR already created it): the same order, not a new one
+		expect(await createDeferredOrder()).toEqual({ orderId: 'o-1', orderSerial: 'POS-1' });
+		expect(createOrder).toHaveBeenCalledTimes(1);
+		expect(createOrderPaymentTransaction).not.toHaveBeenCalled();
+	});
+
+	it('pay later create failure leaves no order and reports it', async () => {
+		const onCreateError = vi.fn();
+		openDeferredPaymentModal({
+			totalAmount: 500,
+			createOrder: vi.fn().mockRejectedValue(new Error('x'))
+		});
+		expect(await createDeferredOrder({ onCreateError })).toBeUndefined();
+		expect(get(paymentModal)).toMatchObject({ deferred: true, orderId: '' });
 		expect(onCreateError).toHaveBeenCalledOnce();
 	});
 

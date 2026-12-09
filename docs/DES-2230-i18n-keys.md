@@ -30,7 +30,9 @@ Existing key reused: `payment.method.*`, `payment.cta.confirm` (unchanged). New 
 | `payment.v3.qr_full.amount_label` | ยอดที่ต้องชำระ | Amount due |
 | `payment.v3.qr_full.caption` | PromptPay · สแกนด้วยแอปธนาคาร ยอดเติมให้อัตโนมัติ | PromptPay · scan with your banking app, the amount is filled in automatically |
 | `payment.v3.qr_full.close` | ปิด | Close |
-| `payment.v3.deferred.note` | กดยืนยันแล้วระบบสร้างออเดอร์และบันทึกการชำระพร้อมกัน | Confirming creates the order and records the payment together |
+| `payment.v3.deferred.note` | ยืนยันชำระ หรือกด ชำระภายหลัง ระบบจึงสร้างออเดอร์ | The order is created when you confirm the payment or choose Pay later |
+| `payment.v3.pay_later.button` | ชำระภายหลัง | Pay later |
+| `payment.v3.pay_later.toast` | บันทึกออเดอร์ {serial} แล้ว (รอชำระ) ชำระต่อได้จากหน้ารายการคำสั่งซื้อ | Order {serial} saved (awaiting payment). Continue the payment from the order list |
 | `payment.v3.deferred.create_failed` | สร้างออเดอร์ไม่สำเร็จ ลองใหม่อีกครั้ง | Could not create the order. Please try again |
 | `payment.v3.deferred.unpaid_toast` | บันทึกออเดอร์ {serial} แล้วแต่ยังไม่ได้ชำระ ชำระต่อได้จากหน้ารายการคำสั่งซื้อ | Order {serial} was saved but not paid. Continue the payment from the order list |
 | `payment.v3.qr_confirm.title` | ตรวจว่าเงินเข้าแล้ว | Check the money arrived |

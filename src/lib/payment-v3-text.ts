@@ -45,8 +45,13 @@ export const PAYMENT_V3_TEXT: Record<string, { th: string; en: string }> = {
 	'payment.v3.qr_full.close': { th: 'ปิด', en: 'Close' },
 
 	'payment.v3.deferred.note': {
-		th: 'กดยืนยันแล้วระบบสร้างออเดอร์และบันทึกการชำระพร้อมกัน',
-		en: 'Confirming creates the order and records the payment together'
+		th: 'ยืนยันชำระ หรือกด ชำระภายหลัง ระบบจึงสร้างออเดอร์',
+		en: 'The order is created when you confirm the payment or choose Pay later'
+	},
+	'payment.v3.pay_later.button': { th: 'ชำระภายหลัง', en: 'Pay later' },
+	'payment.v3.pay_later.toast': {
+		th: 'บันทึกออเดอร์ {serial} แล้ว (รอชำระ) ชำระต่อได้จากหน้ารายการคำสั่งซื้อ',
+		en: 'Order {serial} saved (awaiting payment). Continue the payment from the order list'
 	},
 	'payment.v3.deferred.create_failed': {
 		th: 'สร้างออเดอร์ไม่สำเร็จ ลองใหม่อีกครั้ง',

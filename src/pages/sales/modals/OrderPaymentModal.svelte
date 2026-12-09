@@ -11,7 +11,8 @@
 		showNoPaymentChannelModal,
 		PaymentModalStatus,
 		PAYMENT_PROVIDER,
-		ensureOrderForPayment
+		ensureOrderForPayment,
+		createDeferredOrder
 	} from '$stores/payment/payment-transaction';
 	import { currentStore } from '$stores/store/current-store';
 	import BankTransferFields from '$components/payment/BankTransferFields.svelte';
@@ -209,6 +210,9 @@
 	// Online right after saving (PAT-2858 §5.4): closing leaves the order unpaid, so the left
 	// button says so. Paying later from the order list (record context) keeps plain ปิด.
 	$: closeLabelPayLater = paymentV3 && $paymentModal.channel === 'online' && !isRecordContext;
+	// POS checkout (PAT-2858, PO decision 2026-12): any order can be saved unpaid and paid
+	// later from the order list. The header X is the way out with NO order.
+	$: showPosPayLater = paymentV3 && $paymentModal.channel === 'pos' && !isRecordContext;
 
 	// v3 tab state (QR / card). Cash / bank state stays below, unchanged.
 	let qrDataUrl = '';
@@ -443,6 +447,29 @@
 			});
 		}
 
+		resetForm();
+		closePaymentModal();
+	}
+
+	/** ชำระภายหลัง: create the order (if the modal has not already) with no payment, end
+	 *  the sale at the counter and leave the order รอชำระ in the list. */
+	async function _onPayLater() {
+		if (status === PaymentModalStatus.Submitting) return;
+		const created = await createDeferredOrder({
+			onCreateError: () =>
+				toastStore.addToast({
+					message: t('payment.v3.deferred.create_failed'),
+					type: 'error',
+					timeout: 5000
+				})
+		});
+		if (!created) return;
+		ClearAllItem();
+		toastStore.addToast({
+			message: t('payment.v3.pay_later.toast').replace('{serial}', created.orderSerial),
+			type: 'success',
+			timeout: 8000
+		});
 		resetForm();
 		closePaymentModal();
 	}
@@ -1112,24 +1139,37 @@
 			</div>
 		{:else}
 			<div class="footer-row">
-				<ssk-button
-					variant="solid-light"
-					themeColor="gray"
-					width="full"
-					on:click={_onClose}
-					disabled={hideCloseButton}
-					data-testid="order-payment.button.close"
-				>
-					{#if closeLabelPayLater}
-						{t('payment.v3.qr.online.close_later')}
-					{:else}
-						<ssk-i18n-translate
-							key="patona-sellercenter-sales-modal-clear-button-close"
-							lang={$currentLanguage.code}
-							fallbackLang="default"
-						/>
-					{/if}
-				</ssk-button>
+				{#if showPosPayLater}
+					<ssk-button
+						variant="solid-light"
+						themeColor="gray"
+						width="full"
+						on:click={_onPayLater}
+						disabled={hideCloseButton}
+						data-testid="order-payment.button.pay-later"
+					>
+						{t('payment.v3.pay_later.button')}
+					</ssk-button>
+				{:else}
+					<ssk-button
+						variant="solid-light"
+						themeColor="gray"
+						width="full"
+						on:click={_onClose}
+						disabled={hideCloseButton}
+						data-testid="order-payment.button.close"
+					>
+						{#if closeLabelPayLater}
+							{t('payment.v3.qr.online.close_later')}
+						{:else}
+							<ssk-i18n-translate
+								key="patona-sellercenter-sales-modal-clear-button-close"
+								lang={$currentLanguage.code}
+								fallbackLang="default"
+							/>
+						{/if}
+					</ssk-button>
+				{/if}
 				<ssk-button
 					themeColor="primary"
 					width="full"

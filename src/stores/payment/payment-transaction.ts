@@ -241,6 +241,42 @@ export function openDeferredPaymentModal(args: {
 }
 
 /**
+ * Create the order of a deferred POS checkout, with no payment transaction — used by
+ * "ชำระภายหลัง" (PAT-2858, PO decision 2026-12) and as the first step of a payment.
+ * Returns the order, or undefined when nothing was created (the modal goes back to Idle
+ * with the form intact and `onCreateError` is called). A modal whose order already exists
+ * returns that order unchanged.
+ */
+export async function createDeferredOrder(
+	args: {
+		onCreateError?: (err: unknown) => void;
+	} = {}
+): Promise<{ orderId: string; orderSerial: string } | undefined> {
+	const state = get(paymentModal);
+	if (!state.deferred) {
+		return state.orderId ? { orderId: state.orderId, orderSerial: state.orderSerial } : undefined;
+	}
+	if (!deferredCreator) return undefined;
+	paymentModal.update((s) => ({ ...s, status: PaymentModalStatus.Submitting, error: undefined }));
+	try {
+		const created = await deferredCreator();
+		deferredCreator = null;
+		paymentModal.update((s) => ({
+			...s,
+			status: PaymentModalStatus.Idle,
+			deferred: false,
+			orderId: created.orderId,
+			orderSerial: created.orderSerial
+		}));
+		return created;
+	} catch (err) {
+		paymentModal.update((s) => ({ ...s, status: PaymentModalStatus.Idle }));
+		args.onCreateError?.(err);
+		return undefined;
+	}
+}
+
+/**
  * Make sure the order behind the modal exists and has a payment transaction, creating both
  * for a deferred checkout. Returns the order id, or undefined when the order could not be
  * created (the modal goes back to Idle with the form intact, `onCreateError` is called) or
@@ -253,22 +289,9 @@ export async function ensureOrderForPayment(args: {
 }): Promise<string | undefined> {
 	let state = get(paymentModal);
 	if (state.deferred) {
-		if (!deferredCreator) return undefined;
-		paymentModal.update((s) => ({ ...s, status: PaymentModalStatus.Submitting, error: undefined }));
-		try {
-			const created = await deferredCreator();
-			deferredCreator = null;
-			paymentModal.update((s) => ({
-				...s,
-				deferred: false,
-				orderId: created.orderId,
-				orderSerial: created.orderSerial
-			}));
-		} catch (err) {
-			paymentModal.update((s) => ({ ...s, status: PaymentModalStatus.Idle }));
-			args.onCreateError?.(err);
-			return undefined;
-		}
+		const created = await createDeferredOrder({ onCreateError: args.onCreateError });
+		if (!created) return undefined;
+		paymentModal.update((s) => ({ ...s, status: PaymentModalStatus.Submitting }));
 		state = get(paymentModal);
 	}
 	if (!state.orderId) return undefined;
