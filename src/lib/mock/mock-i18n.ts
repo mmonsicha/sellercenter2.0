@@ -518,7 +518,49 @@ export const KEYWORDS: Record<string, Record<string, string>> = {
 	'order.payment.no_channel.cta_settings': t('ไปที่ตั้งค่า', 'Go to settings'),
 
 	/* ------------------------------------------- payment modal v3 (DES-2230) */
-	...Object.fromEntries(Object.entries(PAYMENT_V3_TEXT).map(([key, v]) => [key, t(v.th, v.en)]))
+	...Object.fromEntries(Object.entries(PAYMENT_V3_TEXT).map(([key, v]) => [key, t(v.th, v.en)])),
+	// Cancel-order modal (order detail; also opened from the POS payment modal — PAT-2858).
+	'patona-sellercenter-orderdetail-modal-cancel-title': t('ยกเลิกคำสั่งซื้อ', 'Cancel order'),
+	'patona-sellercenter-orderdetail-modal-cancel-body-confirmation': t(
+		'ต้องการยกเลิกคำสั่งซื้อนี้ใช่หรือไม่?',
+		'Cancel this order?'
+	),
+	'patona-sellercenter-orderdetail-modal-cancel-refund-amount': t('ยอดที่ต้องคืน', 'Refund amount'),
+	'patona-sellercenter-orderdetail-modal-cancel-reason-label': t('เหตุผลที่ยกเลิก', 'Reason'),
+	'patona-sellercenter-orderdetail-modal-cancel-note-placeholder': t(
+		'ระบุเหตุผล',
+		'Enter a reason'
+	),
+	'patona-sellercenter-orderdetail-modal-cancel-confirm2-title': t(
+		'ยืนยันยกเลิกและคืนเงิน',
+		'Confirm cancel and refund'
+	),
+	'patona-sellercenter-orderdetail-modal-cancel-confirm2-body': t(
+		'คืนเงินให้ลูกค้าแล้ว\nยกเลิกแล้วย้อนกลับไม่ได้',
+		'Refund the customer first\nThis cannot be undone'
+	),
+	'patona-sellercenter-orderdetail-modal-button-cancel': t('ไม่ยกเลิก', 'Keep order'),
+	'patona-sellercenter-orderdetail-modal-button-confirm': t('ยืนยัน', 'Confirm'),
+	'order.payment.confirm_btn': t('ยืนยัน', 'Confirm'),
+	'patona-sellercenter-orderdetail-toast-canceled-success': t(
+		'ยกเลิกคำสั่งซื้อสำเร็จ',
+		'Order cancelled'
+	),
+	'patona-sellercenter-orderdetail-toast-canceled-cash': t(
+		'ยกเลิกคำสั่งซื้อและคืนเงินสดแล้ว',
+		'Order cancelled, cash refunded'
+	),
+	'patona-sellercenter-orderdetail-toast-canceled-transfer': t(
+		'ยกเลิกคำสั่งซื้อแล้ว รอคืนเงินโอน',
+		'Order cancelled, transfer refund pending'
+	),
+	'patona-sellercenter-order-cancel-reason-by_customer': t('ลูกค้ายกเลิก', 'Cancelled by customer'),
+	'patona-sellercenter-order-cancel-reason-customer_rejected': t(
+		'ลูกค้าปฏิเสธสินค้า',
+		'Customer rejected the goods'
+	),
+	'patona-sellercenter-order-cancel-reason-by_seller': t('ร้านค้ายกเลิก', 'Cancelled by seller'),
+	'patona-sellercenter-order-cancel-reason-other': t('อื่นๆ', 'Other')
 };
 
 export const LANGUAGES = [

@@ -536,20 +536,12 @@ const mkPaymentChannel = (
 
 const PAYMENT_CHANNELS = [
 	mkPaymentChannel(1, 101, 'เงินสด', 'รับชำระเป็นเงินสดที่เคาน์เตอร์', 'cash', true),
-	mkPaymentChannel(
-		2,
-		102,
-		'ธนาคารกสิกรไทย',
-		'โอนเข้าบัญชีร้าน แล้วแนบสลิป',
-		'bankTransfer',
-		true,
-		{
-			provider_bank_code: 'kbank',
-			provider_bank_logo: '/images/default-image.png',
-			account_number: '123-4-56789-0',
-			name: 'บริษัท พาโตน่า จำกัด'
-		}
-	),
+	mkPaymentChannel(2, 102, 'ธนาคารกสิกรไทย', 'โอนเข้าบัญชีร้าน แล้วแนบสลิป', 'bankTransfer', true, {
+		provider_bank_code: 'kbank',
+		provider_bank_logo: '/images/default-image.png',
+		account_number: '123-4-56789-0',
+		name: 'บริษัท พาโตน่า จำกัด'
+	}),
 	mkPaymentChannel(
 		3,
 		103,
@@ -573,7 +565,14 @@ const PAYMENT_CHANNELS = [
 		name: 'บริษัท พาโตน่า จำกัด'
 	}),
 	// Card via bank EDC terminal. TODO(DES-2230): backend channel type for card/EDC — mock only.
-	mkPaymentChannel(5, 105, 'EDC กสิกรไทย · เคาน์เตอร์ 1', 'เครื่อง EDC ธนาคารกสิกรไทย เคาน์เตอร์ 1', 'edc', true),
+	mkPaymentChannel(
+		5,
+		105,
+		'EDC กสิกรไทย · เคาน์เตอร์ 1',
+		'เครื่อง EDC ธนาคารกสิกรไทย เคาน์เตอร์ 1',
+		'edc',
+		true
+	),
 	mkPaymentChannel(6, 106, 'EDC ไทยพาณิชย์', 'เครื่อง EDC ธนาคารไทยพาณิชย์', 'edc', false)
 ];
 
@@ -880,6 +879,15 @@ export function getMockAdapter(): AxiosAdapter {
 					mkCreatedOrder(id, (parseBody(config.data) ?? {}) as Record<string, any>)
 				);
 				return ok(config, String(id));
+			}
+			const cancelRoute = path.match(/\/store\/[^/]+\/order\/([^/]+)\/cancel$/);
+			if (cancelRoute) {
+				const order = CREATED_ORDERS.get(cancelRoute[1]);
+				if (order) {
+					order.state = 'cancelled';
+					order.status = 'cancelled';
+				}
+				return ok(config, { ok: 'ok', compensating: false });
 			}
 			const txnRoute = path.match(/\/store\/[^/]+\/order\/([^/]+)\/payment-transaction$/);
 			if (txnRoute) {

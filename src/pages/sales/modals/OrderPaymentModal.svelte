@@ -12,8 +12,11 @@
 		PaymentModalStatus,
 		PAYMENT_PROVIDER,
 		ensureOrderForPayment,
-		createDeferredOrder
+		createDeferredOrder,
+		closeAfterOrderCancelled
 	} from '$stores/payment/payment-transaction';
+	import CancelOrderModal from '$components/order/CancelOrderModal.svelte';
+	import { orderData } from '$stores/order/order';
 	import { currentStore } from '$stores/store/current-store';
 	import BankTransferFields from '$components/payment/BankTransferFields.svelte';
 	import { toBankOptions } from '$components/payment/bank-option';
@@ -213,6 +216,10 @@
 	// POS checkout (PAT-2858, PO decision 2026-12): any order can be saved unpaid and paid
 	// later from the order list. The header X is the way out with NO order.
 	$: showPosPayLater = paymentV3 && $paymentModal.channel === 'pos' && !isRecordContext;
+	// Once the modal has created the order (a QR was generated, or a payment failed after
+	// create) the customer can still back out: cancel that order and keep the cart.
+	$: showPosCancelOrder = showPosPayLater && !!orderId;
+	let cancelOrderOpen = false;
 
 	// v3 tab state (QR / card). Cash / bank state stays below, unchanged.
 	let qrDataUrl = '';
@@ -449,6 +456,12 @@
 
 		resetForm();
 		closePaymentModal();
+	}
+
+	function _onOrderCancelled() {
+		cancelOrderOpen = false;
+		resetForm();
+		closeAfterOrderCancelled();
 	}
 
 	/** ชำระภายหลัง: create the order (if the modal has not already) with no payment, end
@@ -1139,6 +1152,18 @@
 			</div>
 		{:else}
 			<div class="footer-row">
+				{#if showPosCancelOrder}
+					<ssk-button
+						variant="outline"
+						themeColor="danger"
+						width="full"
+						on:click={() => (cancelOrderOpen = true)}
+						disabled={hideCloseButton}
+						data-testid="order-payment.button.cancel-order"
+					>
+						{t('payment.v3.cancel_order.button')}
+					</ssk-button>
+				{/if}
 				{#if showPosPayLater}
 					<ssk-button
 						variant="solid-light"
@@ -1219,6 +1244,17 @@
 		bind:reference={qrReference}
 		onCancel={() => (qrConfirmOpen = false)}
 		onConfirm={submitQrPayment}
+	/>
+{/if}
+
+{#if showPosCancelOrder && storeId}
+	<CancelOrderModal
+		show={cancelOrderOpen}
+		{storeId}
+		{orderId}
+		order={$orderData}
+		onClose={() => (cancelOrderOpen = false)}
+		onCancelled={_onOrderCancelled}
 	/>
 {/if}
 
