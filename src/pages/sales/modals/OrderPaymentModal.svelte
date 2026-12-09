@@ -217,6 +217,14 @@
 	// after create) it is hidden — cancelling would leave that order behind, not undo it.
 	$: showCancelAction = showPayLater && !orderId;
 	$: isFailed = status === PaymentModalStatus.Failed;
+	// Transfer with a slip (online, or paying from the order list) and the approve permission:
+	// approving at once is a checkbox on the single confirm button, not a second primary button
+	// (PAT-2858 UX). Off by default, so the usual submit → review stays two steps. (POS transfer
+	// is the offline method: no slip, no approval step.)
+	$: showApproveToggle = paymentV3 && canManagePayment && isSlipRequired && !isFailed;
+	let approveNow = false;
+	$: if (!$paymentModal.show) approveNow = false;
+	$: approveSelected = showApproveToggle && approveNow;
 
 	// v3 tab state (QR / card). Cash / bank state stays below, unchanged.
 	let qrDataUrl = '';
@@ -917,11 +925,6 @@
 					>
 						{formatPriceWithBath(payableAmount)}
 					</ssk-text>
-					{#if isDeferred}
-						<ssk-text size="sm" color="gray.500" data-testid="order-payment.deferred-note">
-							{t('payment.v3.deferred.note')}
-						</ssk-text>
-					{/if}
 				</div>
 			{/if}
 
@@ -1153,9 +1156,111 @@
 	</div>
 
 	<div slot="footer" class="pay-modal-footer">
-		{#if isOnlineQr}
+		{#if paymentV3}
+			{#if showApproveToggle}
+				<!-- Transfer: one confirm button; approving the slip at once is a choice, not a
+			     second primary button (PAT-2858 UX). -->
+				<div class="approve-row">
+					<ssk-checkbox
+						label={t('payment.v3.approve_now.label')}
+						checked={approveNow}
+						on:change={() => (approveNow = !approveNow)}
+						testId="order-payment.approve-now"
+					></ssk-checkbox>
+				</div>
+			{/if}
+			<!-- Left: the way out (light, away from the actions). Right: ชำระภายหลัง (secondary)
+		     and the one primary action. Sized for touch — most counters run on a tablet. -->
+			<div class="footer-split">
+				<div class="footer-left">
+					{#if showCancelAction}
+						<ssk-button
+							width="full"
+							variant="ghost"
+							themeColor="gray"
+							on:click={_onClose}
+							disabled={hideCloseButton}
+							data-testid="order-payment.button.cancel"
+						>
+							{t('payment.v3.cancel.button')}
+						</ssk-button>
+					{:else if !showPayLater}
+						<ssk-button
+							width="full"
+							variant="ghost"
+							themeColor="gray"
+							on:click={_onClose}
+							disabled={hideCloseButton}
+							data-testid="order-payment.button.close"
+						>
+							<ssk-i18n-translate
+								key="patona-sellercenter-sales-modal-clear-button-close"
+								lang={$currentLanguage.code}
+								fallbackLang="default"
+							/>
+						</ssk-button>
+					{/if}
+				</div>
+				<div class="footer-right">
+					{#if showPayLater}
+						<ssk-button
+							width="full"
+							variant="outline"
+							themeColor="gray"
+							on:click={_onPayLater}
+							disabled={hideCloseButton}
+							data-testid="order-payment.button.pay-later"
+						>
+							{t('payment.v3.pay_later.button')}
+						</ssk-button>
+					{/if}
+					{#if isFailed}
+						<!-- The order (if one was created) is reused: confirming again pays it. -->
+						<ssk-button
+							width="full"
+							themeColor="primary"
+							on:click={continuePayment}
+							data-testid="order-payment.button.retry"
+						>
+							{t('payment.v3.retry.button')}
+						</ssk-button>
+					{:else if isOnlineQr}
+						<!-- Customer already paid: confirm right away, still through dialog 2.3 (F3 check). -->
+						<ssk-button
+							width="full"
+							themeColor="primary"
+							on:click={() => (qrConfirmOpen = true)}
+							disabled={!qrDataUrl || status === PaymentModalStatus.Submitting}
+							data-testid="order-payment.button.qr-online-confirm"
+						>
+							{t('payment.v3.qr.online.confirm')}
+						</ssk-button>
+					{:else}
+						<ssk-button
+							width="full"
+							themeColor="primary"
+							disabled={isConfirmDisabled}
+							on:click={approveSelected ? _onSubmitAndApprove : _onConfirm}
+							data-testid="order-payment.button.confirm"
+						>
+							{#if approveSelected}
+								{t('payment.v3.approve_now.cta')}
+							{:else if confirmLabelKey}
+								{t(confirmLabelKey)}
+							{:else}
+								<ssk-i18n-translate
+									key="payment.cta.confirm"
+									lang={$currentLanguage.code}
+									fallbackLang="default"
+								/>
+							{/if}
+						</ssk-button>
+					{/if}
+				</div>
+			</div>
+		{:else if isOnlineQr}
 			<!-- Closing never cancels an order that exists (see _onClose): it stays unpaid and is
-			     confirmed later from the order list (record-payment modal). -->
+				     confirmed later from the order list (record-payment modal). -->
 			<div class="footer-row">
 				{#if showCancelAction}
 					<ssk-button
@@ -1408,6 +1513,41 @@
 
 	.footer-row ssk-button {
 		flex: 1;
+	}
+
+	/* v3 footer: way out on the left, actions on the right (tablet-first touch targets). */
+	.footer-split {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem;
+		width: 100%;
+	}
+	.footer-left {
+		flex: 0 0 6.5rem;
+		margin-left: -0.5rem;
+	}
+	.footer-right {
+		display: flex;
+		gap: 0.75rem;
+		flex: 1 1 auto;
+		justify-content: flex-end;
+	}
+	.footer-right ssk-button {
+		flex: 0 1 11rem;
+		min-width: 8.5rem;
+	}
+	/* The host gets the whole touch target (≥48px); taps on it outside the inner button
+	   still reach on:click, which sits on the host. */
+	.footer-split ssk-button {
+		display: flex;
+		align-items: center;
+		min-height: 48px;
+	}
+	.approve-row {
+		display: flex;
+		align-items: center;
+		min-height: 44px;
 	}
 
 	.status-block {
