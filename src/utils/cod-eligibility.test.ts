@@ -7,6 +7,15 @@ describe('isCodAllowed', () => {
 	it('hides COD on a รับทันที sale', () => {
 		expect(isCodAllowed(FullfilmentType.PickupImmediate, [])).toBe(false);
 	});
+	it('hides COD on a รับภายหลัง sale or group (paid later at the branch)', () => {
+		expect(isCodAllowed(FullfilmentType.PickupLater, [])).toBe(false);
+		expect(
+			isCodAllowed(FullfilmentType.ShopDelivery, [
+				DeliveryGroupKind.Shipping,
+				DeliveryGroupKind.PickupLater
+			])
+		).toBe(false);
+	});
 	it('hides COD on a digital sale', () => {
 		expect(isCodAllowed(FullfilmentType.DigitalDelivery, [])).toBe(false);
 	});

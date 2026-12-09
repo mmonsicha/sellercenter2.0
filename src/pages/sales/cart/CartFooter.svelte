@@ -881,7 +881,7 @@
 		// has no usable payment channel, and drive the modal's tabs from real config.
 		let availableMethods: PaymentMethod[] = [];
 		if (isSukipay && storeId) {
-			// COD eligibility is decided here, not in the modal: POS drops COD for a รับทันที or
+			// COD eligibility is decided here, not in the modal: POS drops COD for a รับทันที, รับภายหลัง or
 			// ดิจิทัล sale (PAT-2858 §1.1). Online picks its method in the cart, which filters COD.
 			const offline = getOfflinePaymentMethods().filter(
 				(m) =>

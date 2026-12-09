@@ -658,10 +658,8 @@
 		if (cardCheckKey === key) cardAccepted = methods.length > 0;
 	}
 	// COD is collected on delivery, so it needs a parcel going out or a home-service visit,
-	// no รับภายหลัง group (paid at the branch instead), and nothing รับทันที / ดิจิทัล
-	// (isCodAllowed — PAT-2858 §1.1, shared with POS).
-	$: codAllowed =
-		(hasShip || hasOnSite) && !hasPickupLater && isCodAllowed(undefined, presentKinds);
+	// and nothing รับทันที / รับภายหลัง / ดิจิทัล (isCodAllowed — PAT-2858 §1.1, shared with POS).
+	$: codAllowed = (hasShip || hasOnSite) && isCodAllowed(undefined, presentKinds);
 	$: onlinePaymentOptions = ONLINE_PAYMENT_OPTIONS.filter(
 		(o) =>
 			!o.hidden &&
