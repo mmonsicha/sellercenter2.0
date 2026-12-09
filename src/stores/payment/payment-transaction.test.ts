@@ -27,6 +27,7 @@ import {
 	openDeferredPaymentModal,
 	ensureOrderForPayment,
 	createDeferredOrder,
+	finishDeferredSale,
 	closePaymentModal
 } from './payment-transaction';
 import { PaymentMethod } from '$lib/entities/payment/payment-method';
@@ -261,6 +262,28 @@ describe('deferred POS checkout (PAT-2858 §4)', () => {
 		expect(await createDeferredOrder({ onCreateError })).toBeUndefined();
 		expect(get(paymentModal)).toMatchObject({ deferred: true, orderId: '' });
 		expect(onCreateError).toHaveBeenCalledOnce();
+	});
+
+	it('online checkout opens deferred on the online channel and ends the sale once', () => {
+		const onSaleDone = vi.fn();
+		openDeferredPaymentModal({
+			totalAmount: 500,
+			channel: 'online',
+			createOrder: vi.fn(),
+			onSaleDone
+		});
+		expect(get(paymentModal)).toMatchObject({ deferred: true, channel: 'online', orderId: '' });
+		finishDeferredSale();
+		finishDeferredSale();
+		expect(onSaleDone).toHaveBeenCalledOnce();
+	});
+
+	it('closing with no order never ends the sale (cart kept)', () => {
+		const onSaleDone = vi.fn();
+		openDeferredPaymentModal({ totalAmount: 500, createOrder: vi.fn(), onSaleDone });
+		closePaymentModal();
+		finishDeferredSale();
+		expect(onSaleDone).not.toHaveBeenCalled();
 	});
 
 	it('closing before confirm never calls the creator', async () => {

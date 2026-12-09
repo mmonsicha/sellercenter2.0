@@ -756,24 +756,33 @@
 				}
 			}
 
-			await handleOrder({
-				flow: OrderFlow.POS_ONLINE_SUKIPAY_V1,
-				beforeMakeOrder: () => {
-					// Folds the groups' combined shipping fee into the order's single Delivery
-					// right before makeOrder reads it — see delivery-group.ts's own comment on
-					// why this stays a fold rather than a real per-group payload today.
-					// Fold the delivery group(s) into the order's single Delivery before checkout reads
-					// it — not just on a split: a single-group sale (POS ShopDelivery/OnSite, or any
-					// online sale) sets its method/fee on the group via the fulfilment-info panel
-					// now, not on orderData.deliveries directly, so this must run whenever a group
-					// exists at all. commitDeliveryGroupsToOrder() is already a no-op on an empty list.
+			// PAT-2858 (PO decision 2026-12): like POS, open the payment modal WITHOUT creating the
+			// order. It is created when the cashier confirms, saves it unpaid (ชำระภายหลัง) or
+			// generates the QR to send; ยกเลิก / X before that leaves no order and keeps the cart.
+			openDeferredPaymentModal({
+				totalAmount: summary,
+				methods: availableMethods,
+				channel: 'online',
+				createOrder: async () => {
+					// Fold the delivery group(s) into the order's single Delivery before makeOrder
+					// reads it — see delivery-group.ts on why this stays a fold for now.
 					if ($deliveryGroups.length > 0) commitDeliveryGroupsToOrder();
-				},
-				onSuccess: async () => {
+					await makeOrder(
+						$cartListInfo,
+						+value,
+						storeId,
+						$currentCompany.id!,
+						$orderData.buyer,
+						OrderFlow.POS_ONLINE_SUKIPAY_V1,
+						$orderData.saleChannel!,
+						remark,
+						pickupStoreId
+					);
+					await createOrder($orderData, storeId);
 					const orderId = $orderData.orderId ?? '';
 					// v3 (DES-2230): the create-order request carries no payment type, so persist the
-					// method picked in the cart (โอน / พร้อมเพย์ QR). Paying later from the order list
-					// reads it back to lock the modal to that one method (wireframe 7).
+					// method picked in the cart. Paying later from the order list reads it back to
+					// lock the modal to that one method (wireframe 7).
 					// TODO(DES-2230): confirm the backend accepts 'qrCode' as an order payment type.
 					const chosenPaymentType = $orderData.paymentType ?? '';
 					if (isPaymentV3Enabled() && chosenPaymentType) {
@@ -783,41 +792,23 @@
 							console.warn('[payment] persist online payment type failed:', err);
 						}
 					}
-					// createOrder returns only the orderId — fetch the order to get its
-					// serial (running number) so the modal title shows it, not '-'.
-					try {
-						await getOrder(storeId, orderId);
-					} catch (err) {
-						console.warn('[payment] fetch order for serial failed:', err);
-					}
-
-					// SukiPay owns payment for this flow — open the modal + init the
-					// transaction. Do NOT write legacy payment-task attributes here
-					// (payment_ref/note/type): POS-ONLINE-SUKIPAY-V1's payments task
-					// rejects them, which previously threw before the modal could open.
-					openPaymentModal({
-						orderId,
-						orderSerial: $orderData.orderSerial ?? '',
-						totalAmount: summary,
-						methods: availableMethods,
-						// Online: the QR view is the share-with-customer variant (wireframe 7.3).
-						channel: 'online'
-					});
-					try {
-						await initPaymentTransaction({ storeId, orderId });
-					} catch (err) {
-						// Error already surfaced via store; modal will show 'failed' state
-						console.warn('[payment] init transaction failed:', err);
-					}
-
-					// Best-effort customer-book linkage — must run before clearData (needs
-					// buyer/order ids) and must not block the payment modal on failure.
+					// Best-effort customer-book linkage — before getOrder replaces orderData with
+					// the server copy, and never blocking the payment.
 					try {
 						await appendOrderToCustomer();
 					} catch (err) {
 						console.warn('[order] append to customer book failed:', err);
 					}
-
+					try {
+						// createOrder returns only the id — fetch the serial for the modal title.
+						await getOrder(storeId, orderId);
+					} catch (err) {
+						console.warn('[payment] fetch order for serial failed:', err);
+					}
+					return { orderId, orderSerial: $orderData.orderSerial ?? '' };
+				},
+				// The cart stays on screen until the sale is over (paid or saved unpaid).
+				onSaleDone: () => {
 					clearData();
 					clearPayment();
 					typePayment = '';

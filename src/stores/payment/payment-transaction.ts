@@ -215,29 +215,43 @@ export type DeferredOrderCreator = () => Promise<{ orderId: string; orderSerial:
 
 // Kept outside the store: a function is not state and must not leak into subscribers.
 let deferredCreator: DeferredOrderCreator | null = null;
+// Wipes what the cart page holds for this sale once it is over (paid or saved unpaid).
+let deferredSaleDone: (() => void) | null = null;
 
 /**
- * POS checkout (PAT-2858 §4): open the payment modal without creating the order. The order is
- * created by `createOrder` when the cashier confirms (see ensureOrderForPayment), so closing
- * the modal first leaves no order in the system and the cart untouched.
+ * POS and online checkout (PAT-2858 §4): open the payment modal without creating the order.
+ * The order is created by `createOrder` when the cashier confirms, saves it unpaid (ชำระภายหลัง)
+ * or — online — generates the QR to send (see ensureOrderForPayment / createDeferredOrder), so
+ * closing the modal first leaves no order in the system and the cart untouched.
  */
 export function openDeferredPaymentModal(args: {
 	totalAmount: number;
 	methods?: PaymentMethod[];
 	isHomeService?: boolean;
+	channel?: PaymentModalChannel;
 	createOrder: DeferredOrderCreator;
+	/** The sale is over (paid, or saved unpaid): clear what the cart page holds for it. */
+	onSaleDone?: () => void;
 }) {
 	pollGeneration++;
 	deferredCreator = args.createOrder;
+	deferredSaleDone = args.onSaleDone ?? null;
 	paymentModal.set({
 		...initial,
 		show: true,
 		deferred: true,
 		totalAmount: args.totalAmount,
 		methods: args.methods ?? getOfflinePaymentMethods(),
-		channel: 'pos',
+		channel: args.channel ?? 'pos',
 		isHomeService: args.isHomeService ?? false
 	});
+}
+
+/** Run the checkout's onSaleDone once (no-op for a modal not opened by a deferred checkout). */
+export function finishDeferredSale() {
+	const done = deferredSaleDone;
+	deferredSaleDone = null;
+	done?.();
 }
 
 /**
@@ -392,6 +406,7 @@ export function continuePayment() {
 export function closePaymentModal() {
 	pollGeneration++;
 	deferredCreator = null;
+	deferredSaleDone = null;
 	paymentModal.set(initial);
 }
 

@@ -35,7 +35,11 @@ export const PAYMENT_V3_TEXT: Record<string, { th: string; en: string }> = {
 		en: 'Send the link or QR to the customer in chat. Once the money arrives, confirm it here, or close and confirm later from the order list'
 	},
 	'payment.v3.qr.online.confirm': { th: 'ยืนยันรับเงิน', en: 'Confirm received' },
-	'payment.v3.qr.online.close_later': { th: 'ปิด ชำระภายหลัง', en: 'Close, pay later' },
+	'payment.v3.qr.online.create': { th: 'สร้าง QR', en: 'Create QR' },
+	'payment.v3.qr.online.create_note': {
+		th: 'กดสร้าง QR แล้วระบบจะสร้างออเดอร์ เพื่อส่ง QR พร้อมเลขออเดอร์ให้ลูกค้า',
+		en: 'Creating the QR creates the order, so the QR can be sent with its order number'
+	},
 
 	'payment.v3.qr_full.amount_label': { th: 'ยอดที่ต้องชำระ', en: 'Amount due' },
 	'payment.v3.qr_full.caption': {

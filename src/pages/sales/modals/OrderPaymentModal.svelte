@@ -12,7 +12,8 @@
 		PaymentModalStatus,
 		PAYMENT_PROVIDER,
 		ensureOrderForPayment,
-		createDeferredOrder
+		createDeferredOrder,
+		finishDeferredSale
 	} from '$stores/payment/payment-transaction';
 	import { currentStore } from '$stores/store/current-store';
 	import BankTransferFields from '$components/payment/BankTransferFields.svelte';
@@ -207,16 +208,14 @@
 	// Online order paying by PromptPay QR (DES-2230 wireframe 7.3): share-with-customer view,
 	// "close, pay later" footer — no display targets, no primary confirm button.
 	$: isOnlineQr = paymentV3 && $paymentModal.channel === 'online' && isQrMethod;
-	// Online right after saving (PAT-2858 §5.4): closing leaves the order unpaid, so the left
-	// button says so. Paying later from the order list (record context) keeps plain ปิด.
-	$: closeLabelPayLater = paymentV3 && $paymentModal.channel === 'online' && !isRecordContext;
-	// POS checkout (PAT-2858, PO decision 2026-12): any order can be saved unpaid and paid
-	// later from the order list. The header X is the way out with NO order.
-	$: showPosPayLater = paymentV3 && $paymentModal.channel === 'pos' && !isRecordContext;
+	// Checkout, POS and online alike (PAT-2858, PO decision 2026-12): any order can be saved
+	// unpaid and paid later from the order list. Paying from the list (record context) has no
+	// such button — its order already exists — and keeps a plain ปิด.
+	$: showPayLater = paymentV3 && !isRecordContext;
 	// ยกเลิก backs out before any order exists (same as the header X): no order, cart kept,
 	// the cashier edits the cart and checks out again. Once the order exists (a payment failed
 	// after create) it is hidden — cancelling would leave that order behind, not undo it.
-	$: showCancelAction = showPosPayLater && !orderId;
+	$: showCancelAction = showPayLater && !orderId;
 	$: isFailed = status === PaymentModalStatus.Failed;
 
 	// v3 tab state (QR / card). Cash / bank state stays below, unchanged.
@@ -436,15 +435,35 @@
 		return id;
 	}
 
+	/** The sale at the counter is over (paid, or saved unpaid): empty the cart and let the
+	 *  checkout that opened the modal clear the rest of its page (online: buyer, payment). */
+	function endSale() {
+		ClearAllItem();
+		finishDeferredSale();
+	}
+
+	/** Online QR: the QR is sent to the customer with the order number, so generating it is
+	 *  where the order gets created (POS shows its QR on the counter and does not need one). */
+	async function _onCreateOnlineQr() {
+		await createDeferredOrder({
+			onCreateError: () =>
+				toastStore.addToast({
+					message: t('payment.v3.deferred.create_failed'),
+					type: 'error',
+					timeout: 5000
+				})
+		});
+	}
+
 	function _onClose() {
 		if (status === PaymentModalStatus.Submitting) return;
 
 		if (status === PaymentModalStatus.Success) {
-			ClearAllItem();
-		} else if (paymentV3 && !isRecordContext && $paymentModal.channel === 'pos' && orderId) {
+			endSale();
+		} else if (paymentV3 && !isRecordContext && orderId) {
 			// The order was created on confirm but the payment did not go through: it stays
 			// unpaid in the list, so the sale is over at the counter (PAT-2858 dev question 1).
-			ClearAllItem();
+			endSale();
 			toastStore.addToast({
 				message: t('payment.v3.deferred.unpaid_toast').replace('{serial}', orderSerial),
 				type: 'warning',
@@ -469,7 +488,7 @@
 				})
 		});
 		if (!created) return;
-		ClearAllItem();
+		endSale();
 		toastStore.addToast({
 			message: t('payment.v3.pay_later.toast').replace('{serial}', created.orderSerial),
 			type: 'success',
@@ -704,7 +723,7 @@
 			void refreshOrders();
 		} else {
 			// POS checkout: clear the cart for the next sale.
-			ClearAllItem();
+			endSale();
 		}
 		void showPaymentToast('order.payment.toast.partial_success');
 	}
@@ -786,7 +805,7 @@
 		if (isRecordContext) {
 			void refreshOrders();
 		} else {
-			ClearAllItem();
+			endSale();
 		}
 		void showPaymentToast('payment.submit_approve.pending_approval', 'warning');
 	}
@@ -810,7 +829,7 @@
 				amount: $paymentModal.totalAmount,
 				isHomeService: $paymentModal.isHomeService
 			};
-			ClearAllItem();
+			endSale();
 			resetForm();
 			closePaymentModal();
 			await tick();
@@ -825,7 +844,7 @@
 				amount: $paymentModal.totalAmount,
 				change: submittedMethod === PaymentMethod.CASH ? submittedChange : undefined
 			};
-			ClearAllItem();
+			endSale();
 			resetForm();
 			closePaymentModal();
 			await tick();
@@ -838,7 +857,7 @@
 			void showPaymentToast('order.payment.toast.success');
 			return;
 		}
-		ClearAllItem();
+		endSale();
 		resetForm();
 		closePaymentModal();
 		await tick();
@@ -1069,6 +1088,23 @@
 						disabled={status === PaymentModalStatus.Submitting}
 					/>
 				</div>
+			{:else if isOnlineQr && isDeferred}
+				<div class="qr-create" data-testid="order-payment.qr-online.create-block">
+					<ssk-text size="xl" color="gray.800">{amountPaidText}</ssk-text>
+					<ssk-text size="4xl" color="primary.500" fontweight="medium">
+						{formatPriceWithBath(payableAmount)}
+					</ssk-text>
+					<ssk-text size="sm" color="gray.500">{t('payment.v3.qr.online.create_note')}</ssk-text>
+					<ssk-button
+						themeColor="primary"
+						variant="outline"
+						on:click={_onCreateOnlineQr}
+						disabled={status === PaymentModalStatus.Submitting}
+						data-testid="order-payment.qr-online.create"
+					>
+						{t('payment.v3.qr.online.create')}
+					</ssk-button>
+				</div>
 			{:else if isOnlineQr}
 				<QrOnlinePanel
 					amount={payableAmount}
@@ -1118,19 +1154,48 @@
 
 	<div slot="footer" class="pay-modal-footer">
 		{#if isOnlineQr}
-			<!-- Closing never cancels the order/transaction (see _onClose): it stays unpaid and is
+			<!-- Closing never cancels an order that exists (see _onClose): it stays unpaid and is
 			     confirmed later from the order list (record-payment modal). -->
 			<div class="footer-row">
-				<ssk-button
-					variant="solid-light"
-					themeColor="gray"
-					width="full"
-					on:click={_onClose}
-					disabled={hideCloseButton}
-					data-testid="order-payment.button.close-pay-later"
-				>
-					{t('payment.v3.qr.online.close_later')}
-				</ssk-button>
+				{#if showCancelAction}
+					<ssk-button
+						variant="outline"
+						themeColor="gray"
+						width="full"
+						on:click={_onClose}
+						disabled={hideCloseButton}
+						data-testid="order-payment.button.cancel"
+					>
+						{t('payment.v3.cancel.button')}
+					</ssk-button>
+				{/if}
+				{#if showPayLater}
+					<ssk-button
+						variant="solid-light"
+						themeColor="gray"
+						width="full"
+						on:click={_onPayLater}
+						disabled={hideCloseButton}
+						data-testid="order-payment.button.pay-later"
+					>
+						{t('payment.v3.pay_later.button')}
+					</ssk-button>
+				{:else}
+					<ssk-button
+						variant="solid-light"
+						themeColor="gray"
+						width="full"
+						on:click={_onClose}
+						disabled={hideCloseButton}
+						data-testid="order-payment.button.close"
+					>
+						<ssk-i18n-translate
+							key="patona-sellercenter-sales-modal-clear-button-close"
+							lang={$currentLanguage.code}
+							fallbackLang="default"
+						/>
+					</ssk-button>
+				{/if}
 				<!-- Customer already paid: confirm right away, still through dialog 2.3 (F3 check). -->
 				<ssk-button
 					themeColor="primary"
@@ -1156,7 +1221,7 @@
 						{t('payment.v3.cancel.button')}
 					</ssk-button>
 				{/if}
-				{#if showPosPayLater}
+				{#if showPayLater}
 					<ssk-button
 						variant="solid-light"
 						themeColor="gray"
@@ -1176,15 +1241,11 @@
 						disabled={hideCloseButton}
 						data-testid="order-payment.button.close"
 					>
-						{#if closeLabelPayLater}
-							{t('payment.v3.qr.online.close_later')}
-						{:else}
-							<ssk-i18n-translate
-								key="patona-sellercenter-sales-modal-clear-button-close"
-								lang={$currentLanguage.code}
-								fallbackLang="default"
-							/>
-						{/if}
+						<ssk-i18n-translate
+							key="patona-sellercenter-sales-modal-clear-button-close"
+							lang={$currentLanguage.code}
+							fallbackLang="default"
+						/>
 					</ssk-button>
 				{/if}
 				{#if isFailed}
@@ -1258,6 +1319,14 @@
 />
 
 <style>
+	.qr-create {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 0.75rem;
+		padding: 2rem 1rem;
+		text-align: center;
+	}
 	.modal-header {
 		margin-top: 0.5rem;
 		padding-right: 1.5rem;
