@@ -12,11 +12,8 @@
 		PaymentModalStatus,
 		PAYMENT_PROVIDER,
 		ensureOrderForPayment,
-		createDeferredOrder,
-		closeAfterOrderCancelled
+		createDeferredOrder
 	} from '$stores/payment/payment-transaction';
-	import CancelOrderModal from '$components/order/CancelOrderModal.svelte';
-	import { orderData } from '$stores/order/order';
 	import { currentStore } from '$stores/store/current-store';
 	import BankTransferFields from '$components/payment/BankTransferFields.svelte';
 	import { toBankOptions } from '$components/payment/bank-option';
@@ -216,10 +213,11 @@
 	// POS checkout (PAT-2858, PO decision 2026-12): any order can be saved unpaid and paid
 	// later from the order list. The header X is the way out with NO order.
 	$: showPosPayLater = paymentV3 && $paymentModal.channel === 'pos' && !isRecordContext;
-	// Once the modal has created the order (a QR was generated, or a payment failed after
-	// create) the customer can still back out: cancel that order and keep the cart.
-	$: showPosCancelOrder = showPosPayLater && !!orderId;
-	let cancelOrderOpen = false;
+	// ยกเลิก backs out before any order exists (same as the header X): no order, cart kept,
+	// the cashier edits the cart and checks out again. Once the order exists (a payment failed
+	// after create) it is hidden — cancelling would leave that order behind, not undo it.
+	$: showCancelAction = showPosPayLater && !orderId;
+	$: isFailed = status === PaymentModalStatus.Failed;
 
 	// v3 tab state (QR / card). Cash / bank state stays below, unchanged.
 	let qrDataUrl = '';
@@ -456,12 +454,6 @@
 
 		resetForm();
 		closePaymentModal();
-	}
-
-	function _onOrderCancelled() {
-		cancelOrderOpen = false;
-		resetForm();
-		closeAfterOrderCancelled();
 	}
 
 	/** ชำระภายหลัง: create the order (if the modal has not already) with no payment, end
@@ -1152,16 +1144,16 @@
 			</div>
 		{:else}
 			<div class="footer-row">
-				{#if showPosCancelOrder}
+				{#if showCancelAction}
 					<ssk-button
 						variant="outline"
-						themeColor="danger"
+						themeColor="gray"
 						width="full"
-						on:click={() => (cancelOrderOpen = true)}
+						on:click={_onClose}
 						disabled={hideCloseButton}
-						data-testid="order-payment.button.cancel-order"
+						data-testid="order-payment.button.cancel"
 					>
-						{t('payment.v3.cancel_order.button')}
+						{t('payment.v3.cancel.button')}
 					</ssk-button>
 				{/if}
 				{#if showPosPayLater}
@@ -1195,23 +1187,35 @@
 						{/if}
 					</ssk-button>
 				{/if}
-				<ssk-button
-					themeColor="primary"
-					width="full"
-					disabled={isConfirmDisabled}
-					on:click={_onConfirm}
-					data-testid="order-payment.button.confirm"
-				>
-					{#if confirmLabelKey}
-						{t(confirmLabelKey)}
-					{:else}
-						<ssk-i18n-translate
-							key="payment.cta.confirm"
-							lang={$currentLanguage.code}
-							fallbackLang="default"
-						/>
-					{/if}
-				</ssk-button>
+				{#if isFailed}
+					<!-- The order (if one was created) is reused: confirming again pays it. -->
+					<ssk-button
+						themeColor="primary"
+						width="full"
+						on:click={continuePayment}
+						data-testid="order-payment.button.retry"
+					>
+						{t('payment.v3.retry.button')}
+					</ssk-button>
+				{:else}
+					<ssk-button
+						themeColor="primary"
+						width="full"
+						disabled={isConfirmDisabled}
+						on:click={_onConfirm}
+						data-testid="order-payment.button.confirm"
+					>
+						{#if confirmLabelKey}
+							{t(confirmLabelKey)}
+						{:else}
+							<ssk-i18n-translate
+								key="payment.cta.confirm"
+								lang={$currentLanguage.code}
+								fallbackLang="default"
+							/>
+						{/if}
+					</ssk-button>
+				{/if}
 			</div>
 			{#if canManagePayment && isSlipRequired}
 				<ssk-button
@@ -1244,17 +1248,6 @@
 		bind:reference={qrReference}
 		onCancel={() => (qrConfirmOpen = false)}
 		onConfirm={submitQrPayment}
-	/>
-{/if}
-
-{#if showPosCancelOrder && storeId}
-	<CancelOrderModal
-		show={cancelOrderOpen}
-		{storeId}
-		{orderId}
-		order={$orderData}
-		onClose={() => (cancelOrderOpen = false)}
-		onCancelled={_onOrderCancelled}
 	/>
 {/if}
 

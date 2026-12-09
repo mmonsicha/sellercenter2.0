@@ -27,7 +27,6 @@ import {
 	openDeferredPaymentModal,
 	ensureOrderForPayment,
 	createDeferredOrder,
-	closeAfterOrderCancelled,
 	closePaymentModal
 } from './payment-transaction';
 import { PaymentMethod } from '$lib/entities/payment/payment-method';
@@ -262,19 +261,6 @@ describe('deferred POS checkout (PAT-2858 §4)', () => {
 		expect(await createDeferredOrder({ onCreateError })).toBeUndefined();
 		expect(get(paymentModal)).toMatchObject({ deferred: true, orderId: '' });
 		expect(onCreateError).toHaveBeenCalledOnce();
-	});
-
-	it('cancelling the created order closes the modal and restores the cart draft', async () => {
-		const onOrderCancelled = vi.fn();
-		const createOrder = vi.fn().mockResolvedValue({ orderId: 'o-1', orderSerial: 'POS-1' });
-		openDeferredPaymentModal({ totalAmount: 500, createOrder, onOrderCancelled });
-		await createDeferredOrder();
-		closeAfterOrderCancelled();
-		expect(onOrderCancelled).toHaveBeenCalledOnce();
-		expect(get(paymentModal).show).toBe(false);
-		// a plain close afterwards never restores again
-		closeAfterOrderCancelled();
-		expect(onOrderCancelled).toHaveBeenCalledOnce();
 	});
 
 	it('closing before confirm never calls the creator', async () => {

@@ -52,13 +52,7 @@
 	import type { DiscountCode } from '$lib/entities/discount/discount-code';
 	import CodeScanner from './section/CodeScanner.svelte';
 	import { currentCompany } from '$stores/company/current-company';
-	import {
-		newPartyInfo,
-		OrderFlow,
-		PaymentType,
-		FullfilmentType,
-		type Order
-	} from '$lib/entities/order/order';
+	import { newPartyInfo, OrderFlow, PaymentType, FullfilmentType } from '$lib/entities/order/order';
 	import { currentLanguage } from '$stores/i18n';
 	import { configurationStore } from '$stores/configuration';
 	import { PaymentMode } from '$lib/entities/configuration/configuration';
@@ -868,9 +862,6 @@
 		});
 	}
 
-	// The cart's order draft as it was before the deferred checkout created an order.
-	let draftBeforeCreate: Order | undefined;
-
 	async function _onClickPayment() {
 		const companyId = $currentCompany?.id ?? '';
 		const storeId = $currentStore?.id ?? '';
@@ -929,13 +920,7 @@
 				totalAmount: summary,
 				methods: availableMethods,
 				isHomeService: fullfilmentType === FullfilmentType.OnSite,
-				// Cancelled from the modal: the cart stays, so the draft it was built from comes
-				// back — orderData now holds the cancelled order (getOrder below replaced it).
-				onOrderCancelled: () => {
-					if (draftBeforeCreate) orderData.set(draftBeforeCreate);
-				},
 				createOrder: async () => {
-					draftBeforeCreate = { ...$orderData };
 					prepareCheckout();
 					await makeOrder(
 						$cartListInfo,

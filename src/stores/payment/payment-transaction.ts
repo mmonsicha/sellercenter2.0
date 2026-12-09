@@ -215,8 +215,6 @@ export type DeferredOrderCreator = () => Promise<{ orderId: string; orderSerial:
 
 // Kept outside the store: a function is not state and must not leak into subscribers.
 let deferredCreator: DeferredOrderCreator | null = null;
-// Puts the cart's draft back after the order made from it is cancelled from the modal.
-let deferredRestore: (() => void) | null = null;
 
 /**
  * POS checkout (PAT-2858 §4): open the payment modal without creating the order. The order is
@@ -228,12 +226,9 @@ export function openDeferredPaymentModal(args: {
 	methods?: PaymentMethod[];
 	isHomeService?: boolean;
 	createOrder: DeferredOrderCreator;
-	/** Called after the order created here is cancelled from the modal (cart is kept). */
-	onOrderCancelled?: () => void;
 }) {
 	pollGeneration++;
 	deferredCreator = args.createOrder;
-	deferredRestore = args.onOrderCancelled ?? null;
 	paymentModal.set({
 		...initial,
 		show: true,
@@ -397,19 +392,7 @@ export function continuePayment() {
 export function closePaymentModal() {
 	pollGeneration++;
 	deferredCreator = null;
-	deferredRestore = null;
 	paymentModal.set(initial);
-}
-
-/**
- * The POS order created from this modal was cancelled before it was paid (PAT-2858, PO
- * decision 2026-12): give the cart its draft back so the cashier can edit and check out
- * again, then close. The cancel itself is done by CancelOrderModal.
- */
-export function closeAfterOrderCancelled() {
-	const restore = deferredRestore;
-	closePaymentModal();
-	restore?.();
 }
 
 /**

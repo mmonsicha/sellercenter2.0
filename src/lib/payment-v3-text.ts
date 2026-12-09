@@ -49,7 +49,8 @@ export const PAYMENT_V3_TEXT: Record<string, { th: string; en: string }> = {
 		en: 'The order is created when you confirm the payment or choose Pay later'
 	},
 	'payment.v3.pay_later.button': { th: 'ชำระภายหลัง', en: 'Pay later' },
-	'payment.v3.cancel_order.button': { th: 'ยกเลิกคำสั่งซื้อ', en: 'Cancel order' },
+	'payment.v3.cancel.button': { th: 'ยกเลิก', en: 'Cancel' },
+	'payment.v3.retry.button': { th: 'ลองใหม่', en: 'Try again' },
 	'payment.v3.pay_later.toast': {
 		th: 'บันทึกออเดอร์ {serial} แล้ว (รอชำระ) ชำระต่อได้จากหน้ารายการคำสั่งซื้อ',
 		en: 'Order {serial} saved (awaiting payment). Continue the payment from the order list'
