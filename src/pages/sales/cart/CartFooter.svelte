@@ -840,7 +840,8 @@
 						orderId: $orderData.orderId ?? '',
 						orderSerial: $orderData.orderSerial ?? '',
 						amount: summary,
-						isHomeService: fullfilmentType === FullfilmentType.OnSite
+						isHomeService: fullfilmentType === FullfilmentType.OnSite,
+						isOnline: true
 					});
 				}
 

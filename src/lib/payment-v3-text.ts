@@ -133,6 +133,8 @@ export const PAYMENT_V3_TEXT: Record<string, { th: string; en: string }> = {
 		en: 'Could not print the document'
 	},
 	'payment.v3.cod_saved.next_sale': { th: 'ขายรายการถัดไป', en: 'Next sale' },
+	'payment.v3.cod_saved.copy_serial': { th: 'คัดลอกเลขออเดอร์', en: 'Copy order number' },
+	'payment.v3.cod_saved.copied': { th: 'คัดลอกแล้ว', en: 'Copied' },
 
 	// Customer display (second screen) — cashier side
 	'payment.v3.display.open': { th: 'เปิดจอลูกค้า', en: 'Open customer display' },

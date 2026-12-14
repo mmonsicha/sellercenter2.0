@@ -76,6 +76,8 @@ Existing key reused: `payment.method.*`, `payment.cta.confirm` (unchanged). New 
 | `payment.v3.cod_saved.print_sales_order`     | พิมพ์ใบสั่งขาย                                                                                                     | Print sales order                                                                                                                    |
 | `payment.v3.cod_saved.print_failed`          | พิมพ์เอกสารไม่สำเร็จ                                                                                               | Could not print the document                                                                                                         |
 | `payment.v3.cod_saved.next_sale`             | ขายรายการถัดไป                                                                                                     | Next sale                                                                                                                            |
+| `payment.v3.cod_saved.copy_serial`           | คัดลอกเลขออเดอร์                                                                                                   | Copy order number                                                                                                                    |
+| `payment.v3.cod_saved.copied`                | คัดลอกแล้ว                                                                                                         | Copied                                                                                                                               |
 
 ## Customer display (second screen, L2)
 

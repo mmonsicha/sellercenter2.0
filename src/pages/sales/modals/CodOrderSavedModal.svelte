@@ -19,6 +19,38 @@
 	$: show = $activeModal === 'cod-order-saved';
 	let printing = false;
 
+	// Online only: copy the order number to send to the customer in chat. Basic by design
+	// (PO, PAT-2858 refinement): an icon button whose label turns to "คัดลอกแล้ว" briefly.
+	const COPIED_RESET_MS = 2000;
+	let copied = false;
+	let copiedTimer: ReturnType<typeof setTimeout> | undefined;
+	$: if (!show) copied = false;
+
+	async function copySerial() {
+		const serial = $codSaved.orderSerial;
+		if (!serial) return;
+		try {
+			await navigator.clipboard.writeText(serial);
+		} catch (err) {
+			// Clipboard API can be unavailable (insecure context / permission) — textarea fallback.
+			console.warn('[cod] clipboard write failed, using fallback:', err);
+			const ta = document.createElement('textarea');
+			ta.value = serial;
+			ta.style.position = 'fixed';
+			ta.style.opacity = '0';
+			document.body.appendChild(ta);
+			ta.select();
+			try {
+				document.execCommand('copy');
+			} finally {
+				ta.remove();
+			}
+		}
+		copied = true;
+		clearTimeout(copiedTimer);
+		copiedTimer = setTimeout(() => (copied = false), COPIED_RESET_MS);
+	}
+
 	function orderViewUrl(orderId: string): string {
 		const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 		return `${base}/order/view/${orderId}`;
@@ -73,6 +105,23 @@
 			<ssk-text size="lg" color="gray.800" fontweight="medium" data-testid="cod-saved.serial">
 				{$codSaved.orderSerial || '-'}
 			</ssk-text>
+			{#if $codSaved.isOnline && $codSaved.orderSerial}
+				<button
+					type="button"
+					class="copy"
+					on:click={copySerial}
+					aria-label={t('payment.v3.cod_saved.copy_serial')}
+					title={t('payment.v3.cod_saved.copy_serial')}
+					data-testid="cod-saved.copy-serial"
+				>
+					<ssk-icon
+						name={copied ? 'outline-check' : 'outline-clipboard-document'}
+						themecolor={copied ? 'success' : 'primary'}
+						size="md"
+					></ssk-icon>
+					{#if copied}<span class="copied-text">{t('payment.v3.cod_saved.copied')}</span>{/if}
+				</button>
+			{/if}
 			<span class="badge" data-testid="cod-saved.badge">{t('payment.v3.cod_saved.badge')}</span>
 		</div>
 
@@ -135,6 +184,37 @@
 		justify-content: center;
 		flex-wrap: wrap;
 		gap: 0.5rem;
+	}
+
+	/* 48px touch target (tablet), visually just the icon. */
+	.copy {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 0.25rem;
+		min-width: 48px;
+		min-height: 48px;
+		margin: -0.75rem 0;
+		padding: 0 0.5rem;
+		border: none;
+		border-radius: 8px;
+		background: transparent;
+		cursor: pointer;
+	}
+
+	.copy:hover {
+		background: var(--ssk-colors-gray-50);
+	}
+
+	.copy:focus-visible {
+		outline: 2px solid var(--ssk-colors-primary-500);
+		outline-offset: 2px;
+	}
+
+	.copied-text {
+		color: #059669;
+		font-size: 0.8125rem;
+		white-space: nowrap;
 	}
 
 	.badge {

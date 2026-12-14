@@ -11,13 +11,17 @@ export interface CodSavedState {
 	amount: number;
 	/** On-site / home-service fulfilment: offer a work order (ใบงาน) instead of a shipping label. */
 	isHomeService: boolean;
+	/** Online sale: the seller sends the order number to the customer in chat, so the modal
+	 *  offers a copy button next to it (PAT-2858 refinement 2026-12). */
+	isOnline?: boolean;
 }
 
 export const codSaved = writable<CodSavedState>({
 	orderId: '',
 	orderSerial: '',
 	amount: 0,
-	isHomeService: false
+	isHomeService: false,
+	isOnline: false
 });
 
 export function openCodOrderSaved(state: CodSavedState) {
