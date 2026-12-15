@@ -1238,10 +1238,11 @@
 			<!-- One row, as the central DS modal footer ("Multiple Actions" / "Checkbox"): the way
 			     out on the left, ชำระภายหลัง (secondary) and the one primary
 			     action pushed right at their natural width. Touch-sized — counters run on tablets. -->
-			<div class="footer-split">
+			<div class="footer-split" class:stacked={showSubmitAndApprove}>
 				<div class="footer-left">
 					{#if showCancelAction}
 						<ssk-button
+							width="full"
 							variant="ghost"
 							themeColor="gray"
 							on:click={_onClose}
@@ -1252,6 +1253,7 @@
 						</ssk-button>
 					{:else if !isCheckoutContext || !showPayLater}
 						<ssk-button
+							width="full"
 							variant="ghost"
 							themeColor="gray"
 							on:click={_onClose}
@@ -1269,6 +1271,7 @@
 				<div class="footer-right">
 					{#if showPayLater}
 						<ssk-button
+							width="full"
 							variant="outline"
 							themeColor="gray"
 							on:click={_onPayLater}
@@ -1281,6 +1284,7 @@
 					{#if isFailed}
 						<!-- The order (if one was created) is reused: confirming again pays it. -->
 						<ssk-button
+							width="full"
 							themeColor="primary"
 							on:click={continuePayment}
 							data-testid="order-payment.button.retry"
@@ -1290,6 +1294,7 @@
 					{:else if isOnlineQr}
 						<!-- Customer already paid: confirm right away, still through dialog 2.3 (F3 check). -->
 						<ssk-button
+							width="full"
 							themeColor="primary"
 							on:click={() => (qrConfirmOpen = true)}
 							disabled={!qrDataUrl || status === PaymentModalStatus.Submitting}
@@ -1299,6 +1304,7 @@
 						</ssk-button>
 					{:else}
 						<ssk-button
+							width="full"
 							themeColor="primary"
 							disabled={isConfirmDisabled}
 							on:click={_onConfirm}
@@ -1619,6 +1625,20 @@
 		display: flex;
 		align-items: center;
 		min-height: 48px;
+	}
+	/* With the บันทึกและอนุมัติ row below: the top-row buttons share the row in equal columns
+	   so both rows meet the same left/right edges (the modal's padding). */
+	.footer-split.stacked {
+		display: grid;
+		grid-auto-flow: column;
+		grid-auto-columns: minmax(0, 1fr);
+	}
+	.footer-split.stacked .footer-left,
+	.footer-split.stacked .footer-right {
+		display: contents;
+	}
+	.footer-split.stacked ssk-button {
+		min-width: 0;
 	}
 	/* Second row, full width (as the old modal): บันทึกและอนุมัติ for approvers. */
 	.footer-approve {
