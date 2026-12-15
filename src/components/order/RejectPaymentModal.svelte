@@ -213,6 +213,7 @@
 	<div slot="footer" class="modal-footer">
 		<ssk-button
 			variant="outline"
+			themeColor="gray"
 			disabled={loading}
 			on:click={handleCancel}
 			data-testid="reject-payment.button.cancel"

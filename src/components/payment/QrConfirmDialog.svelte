@@ -75,7 +75,7 @@
 
 	<div slot="footer" class="footer">
 		<ssk-button
-			variant="solid-light"
+			variant="outline"
 			themeColor="gray"
 			width="full"
 			{disabled}

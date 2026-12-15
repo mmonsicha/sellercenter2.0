@@ -1238,12 +1238,12 @@
 			<!-- One row, as the central DS modal footer ("Multiple Actions" / "Checkbox"): the way
 			     out on the left, ชำระภายหลัง (secondary) and the one primary
 			     action pushed right at their natural width. Touch-sized — counters run on tablets. -->
-			<div class="footer-split" class:stacked={showSubmitAndApprove}>
+			<div class="footer-split">
 				<div class="footer-left">
 					{#if showCancelAction}
 						<ssk-button
 							width="full"
-							variant="ghost"
+							variant="outline"
 							themeColor="gray"
 							on:click={_onClose}
 							disabled={hideCloseButton}
@@ -1254,7 +1254,7 @@
 					{:else if !isCheckoutContext || !showPayLater}
 						<ssk-button
 							width="full"
-							variant="ghost"
+							variant="outline"
 							themeColor="gray"
 							on:click={_onClose}
 							disabled={hideCloseButton}
@@ -1355,7 +1355,7 @@
 				{/if}
 				{#if showPayLater}
 					<ssk-button
-						variant="solid-light"
+						variant="outline"
 						themeColor="gray"
 						width="full"
 						on:click={_onPayLater}
@@ -1366,7 +1366,7 @@
 					</ssk-button>
 				{:else}
 					<ssk-button
-						variant="solid-light"
+						variant="outline"
 						themeColor="gray"
 						width="full"
 						on:click={_onClose}
@@ -1407,7 +1407,7 @@
 				{/if}
 				{#if showPayLater}
 					<ssk-button
-						variant="solid-light"
+						variant="outline"
 						themeColor="gray"
 						width="full"
 						on:click={_onPayLater}
@@ -1418,7 +1418,7 @@
 					</ssk-button>
 				{:else}
 					<ssk-button
-						variant="solid-light"
+						variant="outline"
 						themeColor="gray"
 						width="full"
 						on:click={_onClose}
@@ -1594,52 +1594,27 @@
 	.pay-modal-footer.v3 {
 		padding: 8px 0;
 	}
+	/* Every action in one row of equal columns, edge to edge with the body content — the
+	   same in every payment modal: secondary actions outline gray, the primary solid.
+	   Kept ≥48px tall for touch (tablet). */
 	.footer-split {
-		display: flex;
-		flex-wrap: wrap; /* long labels (other languages): the actions drop to a row of their own */
-		align-items: center;
+		display: grid;
+		grid-auto-flow: column;
+		grid-auto-columns: minmax(0, 1fr);
 		gap: 16px;
 		width: 100%;
 	}
-	.footer-left {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		flex: 0 1 auto;
-		min-width: 0;
-	}
+	.footer-left,
 	.footer-right {
-		display: flex;
-		align-items: center;
-		gap: 16px;
-		flex: 1 0 auto;
-		justify-content: flex-end;
-		margin-left: auto;
-	}
-	.footer-right ssk-button {
-		flex: 0 0 auto;
-		min-width: 90px;
+		display: contents;
 	}
 	/* The host gets the whole touch target (≥48px); taps on it outside the inner button
 	   still reach on:click, which sits on the host. */
 	.footer-split ssk-button {
 		display: flex;
 		align-items: center;
-		min-height: 48px;
-	}
-	/* With the บันทึกและอนุมัติ row below: the top-row buttons share the row in equal columns
-	   so both rows meet the same left/right edges (the modal's padding). */
-	.footer-split.stacked {
-		display: grid;
-		grid-auto-flow: column;
-		grid-auto-columns: minmax(0, 1fr);
-	}
-	.footer-split.stacked .footer-left,
-	.footer-split.stacked .footer-right {
-		display: contents;
-	}
-	.footer-split.stacked ssk-button {
 		min-width: 0;
+		min-height: 48px;
 	}
 	/* Second row, full width (as the old modal): บันทึกและอนุมัติ for approvers. */
 	.footer-approve {

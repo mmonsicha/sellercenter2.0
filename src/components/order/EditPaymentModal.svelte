@@ -518,7 +518,7 @@
 
 	<div slot="footer" class="pay-modal-footer">
 		<ssk-button
-			variant="solid-light"
+			variant="outline"
 			themeColor="gray"
 			width="full"
 			disabled={loading}

@@ -122,6 +122,7 @@
 		width="full"
 		slot="footer-left"
 		variant="outline"
+		themeColor="gray"
 		disabled={loading}
 		on:click={handleCancel}
 		data-testid="approve-confirm.button.cancel"

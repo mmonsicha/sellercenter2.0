@@ -273,6 +273,7 @@
 			<div class="footer-right">
 				<ssk-button
 					variant="outline"
+					themeColor="gray"
 					on:click={closeSlipModal}
 					data-testid="slip-review.button.close"
 				>
