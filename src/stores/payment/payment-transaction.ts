@@ -85,6 +85,13 @@ export interface PaymentModalState {
 	 *  when the cashier confirms, via the creator passed to openDeferredPaymentModal. Closing
 	 *  before that leaves no order behind. Flips to false once the order is created. */
 	deferred: boolean;
+	/** The company runs the Legacy payment mode (no SukiPay), PAT-2858 refinement 2026-12: same
+	 *  modal, but cash must cover the whole amount, transfer has no amount field / slip check /
+	 *  approve, there is no PromptPay QR, and the payment is recorded through the legacy order
+	 *  task (the recorder passed to openDeferredPaymentModal), not a SukiPay transaction. */
+	legacy: boolean;
+	/** The sale has items the customer takes now (รับทันที). Legacy: no ชำระภายหลัง then. */
+	hasPickupNow: boolean;
 }
 
 export type PaymentModalChannel = 'pos' | 'online';
@@ -102,7 +109,9 @@ const initial: PaymentModalState = {
 	context: 'checkout',
 	channel: 'pos',
 	isHomeService: false,
-	deferred: false
+	deferred: false,
+	legacy: false,
+	hasPickupNow: false
 };
 
 export const paymentModal = writable<PaymentModalState>(initial);
@@ -213,8 +222,24 @@ export function openPaymentModal(args: {
 /** Creates the order for a deferred POS checkout and returns its id + running number. */
 export type DeferredOrderCreator = () => Promise<{ orderId: string; orderSerial: string }>;
 
+/** One tender in Legacy mode, recorded on the order's payment task (no SukiPay transaction). */
+export interface LegacyPaymentRecord {
+	orderId: string;
+	method: PaymentMethod;
+	/** Amount recorded — always the full amount: Legacy takes no partial payment. */
+	amount: number;
+	/** Cash handed over (cash only). */
+	received?: number;
+	/** Card: credit or debit. */
+	cardType?: 'credit' | 'debit';
+	reference?: string;
+	note?: string;
+}
+export type LegacyPaymentRecorder = (record: LegacyPaymentRecord) => Promise<void>;
+
 // Kept outside the store: a function is not state and must not leak into subscribers.
 let deferredCreator: DeferredOrderCreator | null = null;
+let legacyRecorder: LegacyPaymentRecorder | null = null;
 // Wipes what the cart page holds for this sale once it is over (paid or saved unpaid).
 let deferredSaleDone: (() => void) | null = null;
 
@@ -232,10 +257,14 @@ export function openDeferredPaymentModal(args: {
 	createOrder: DeferredOrderCreator;
 	/** The sale is over (paid, or saved unpaid): clear what the cart page holds for it. */
 	onSaleDone?: () => void;
+	/** Legacy payment mode: records each tender on the order (see PaymentModalState.legacy). */
+	recordLegacyPayment?: LegacyPaymentRecorder;
+	hasPickupNow?: boolean;
 }) {
 	pollGeneration++;
 	deferredCreator = args.createOrder;
 	deferredSaleDone = args.onSaleDone ?? null;
+	legacyRecorder = args.recordLegacyPayment ?? null;
 	paymentModal.set({
 		...initial,
 		show: true,
@@ -243,8 +272,41 @@ export function openDeferredPaymentModal(args: {
 		totalAmount: args.totalAmount,
 		methods: args.methods ?? getOfflinePaymentMethods(),
 		channel: args.channel ?? 'pos',
-		isHomeService: args.isHomeService ?? false
+		isHomeService: args.isHomeService ?? false,
+		legacy: !!args.recordLegacyPayment,
+		hasPickupNow: args.hasPickupNow ?? false
 	});
+}
+
+/**
+ * Legacy mode: record one full-amount tender on an order that already exists, through the
+ * recorder the checkout passed in. Success settles the modal as paid (the usual result
+ * screens follow); a failure shows the Failed state, and ลองใหม่ records on the same order.
+ */
+export async function submitLegacyPayment(record: LegacyPaymentRecord): Promise<void> {
+	if (!legacyRecorder) return;
+	paymentModal.update((s) => ({
+		...s,
+		status: PaymentModalStatus.Submitting,
+		error: undefined,
+		errorKey: undefined
+	}));
+	try {
+		await legacyRecorder(record);
+		paymentModal.update((s) => ({
+			...s,
+			paidAmount: s.totalAmount,
+			usedMethods: [...s.usedMethods, record.method],
+			status: PaymentModalStatus.Success
+		}));
+	} catch (err) {
+		paymentModal.update((s) => ({
+			...s,
+			status: PaymentModalStatus.Failed,
+			error: err instanceof Error ? err.message : String(err),
+			errorKey: classifyPaymentError(err)
+		}));
+	}
 }
 
 /** Run the checkout's onSaleDone once (no-op for a modal not opened by a deferred checkout). */
@@ -406,6 +468,7 @@ export function continuePayment() {
 export function closePaymentModal() {
 	pollGeneration++;
 	deferredCreator = null;
+	legacyRecorder = null;
 	deferredSaleDone = null;
 	paymentModal.set(initial);
 }

@@ -133,6 +133,10 @@ export const PAYMENT_V3_TEXT: Record<string, { th: string; en: string }> = {
 		en: 'Could not print the document'
 	},
 	'payment.v3.cod_saved.next_sale': { th: 'ขายรายการถัดไป', en: 'Next sale' },
+	'payment.v3.legacy.cash_min': {
+		th: 'ต้องรับเงินอย่างน้อย {amount}',
+		en: 'Receive at least {amount}'
+	},
 	'payment.v3.cod_saved.copy_serial': { th: 'คัดลอกเลขออเดอร์', en: 'Copy order number' },
 	'payment.v3.cod_saved.copied': { th: 'คัดลอกแล้ว', en: 'Copied' },
 

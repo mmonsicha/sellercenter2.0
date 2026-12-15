@@ -28,7 +28,8 @@ import {
 	ensureOrderForPayment,
 	createDeferredOrder,
 	finishDeferredSale,
-	closePaymentModal
+	closePaymentModal,
+	submitLegacyPayment
 } from './payment-transaction';
 import { PaymentMethod } from '$lib/entities/payment/payment-method';
 import { PaymentType, type PaymentChannel } from '$lib/entities/payment/payment';
@@ -292,5 +293,55 @@ describe('deferred POS checkout (PAT-2858 §4)', () => {
 		closePaymentModal();
 		expect(await ensureOrderForPayment({ storeId: 's' })).toBeUndefined();
 		expect(createOrder).not.toHaveBeenCalled();
+	});
+});
+
+describe('Legacy payment mode in the v3 modal (PAT-2858 refinement)', () => {
+	const createOrder = () => Promise.resolve({ orderId: 'o-9', orderSerial: 'POS-9' });
+
+	afterEach(() => closePaymentModal());
+
+	it('is Legacy only when a recorder is passed, and carries รับทันที', () => {
+		openDeferredPaymentModal({ totalAmount: 300, createOrder });
+		expect(get(paymentModal).legacy).toBe(false);
+		openDeferredPaymentModal({
+			totalAmount: 300,
+			createOrder,
+			recordLegacyPayment: vi.fn(),
+			hasPickupNow: true
+		});
+		expect(get(paymentModal)).toMatchObject({ legacy: true, hasPickupNow: true });
+	});
+
+	it('records the full amount and settles as paid', async () => {
+		const record = vi.fn().mockResolvedValue(undefined);
+		openDeferredPaymentModal({ totalAmount: 300, createOrder, recordLegacyPayment: record });
+		await createDeferredOrder();
+		await submitLegacyPayment({
+			orderId: 'o-9',
+			method: PaymentMethod.CASH,
+			amount: 300,
+			received: 500
+		});
+		expect(record).toHaveBeenCalledWith(
+			expect.objectContaining({ orderId: 'o-9', amount: 300, received: 500 })
+		);
+		expect(get(paymentModal)).toMatchObject({
+			status: PaymentModalStatus.Success,
+			paidAmount: 300,
+			usedMethods: [PaymentMethod.CASH]
+		});
+	});
+
+	it('shows Failed when recording fails, keeping the created order', async () => {
+		const record = vi.fn().mockRejectedValue(new Error('boom'));
+		openDeferredPaymentModal({ totalAmount: 300, createOrder, recordLegacyPayment: record });
+		await createDeferredOrder();
+		await submitLegacyPayment({ orderId: 'o-9', method: PaymentMethod.CASH, amount: 300 });
+		expect(get(paymentModal)).toMatchObject({
+			status: PaymentModalStatus.Failed,
+			orderId: 'o-9',
+			paidAmount: 0
+		});
 	});
 });

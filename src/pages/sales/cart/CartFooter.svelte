@@ -52,7 +52,13 @@
 	import type { DiscountCode } from '$lib/entities/discount/discount-code';
 	import CodeScanner from './section/CodeScanner.svelte';
 	import { currentCompany } from '$stores/company/current-company';
-	import { newPartyInfo, OrderFlow, PaymentType, FullfilmentType } from '$lib/entities/order/order';
+	import {
+		newPartyInfo,
+		OrderFlow,
+		PaymentType,
+		FullfilmentType,
+		Status
+	} from '$lib/entities/order/order';
 	import { currentLanguage } from '$stores/i18n';
 	import { configurationStore } from '$stores/configuration';
 	import { PaymentMode } from '$lib/entities/configuration/configuration';
@@ -62,7 +68,8 @@
 		openDeferredPaymentModal,
 		initPaymentTransaction,
 		resolveAvailablePaymentMethods,
-		showNoPaymentChannelModal
+		showNoPaymentChannelModal,
+		type LegacyPaymentRecorder
 	} from '$stores/payment/payment-transaction';
 	import {
 		getOnlinePaymentMethods,
@@ -854,16 +861,67 @@
 		});
 	}
 
+	const LEGACY_PAYMENT_TYPE: Partial<Record<PaymentMethod, PaymentType>> = {
+		[PaymentMethod.CASH]: PaymentType.Cash,
+		[PaymentMethod.BANK_TRANSFER]: PaymentType.BankTransfer,
+		[PaymentMethod.BANK_TRANSFER_OFFLINE]: PaymentType.BankTransfer,
+		[PaymentMethod.CREDIT_CARD]: PaymentType.CreditCard,
+		[PaymentMethod.COD]: PaymentType.Cod
+	};
+
+	/** Legacy payment mode in the v3 modal: record the tender on the order's payment task, as the
+	 *  old payment modal did (SelectedPaymentMethodModal). COD records the method only — the
+	 *  order stays unpaid until the money is collected on delivery. */
+	function recordLegacyPayment(storeId: string, flow: OrderFlow): LegacyPaymentRecorder {
+		return async (r) => {
+			const isCod = r.method === PaymentMethod.COD;
+			const type =
+				r.method === PaymentMethod.CREDIT_CARD && r.cardType === 'debit'
+					? PaymentType.DebitCard
+					: LEGACY_PAYMENT_TYPE[r.method] ?? PaymentType.Other;
+			const received = r.received ?? r.amount;
+			const attributes = makeAttributesPayment({
+				type,
+				total: r.amount,
+				received,
+				change: Math.max(0, received - r.amount),
+				ref: r.reference ?? '',
+				note: r.note ?? ''
+			});
+			if (!isCod) {
+				$orderData.buyerStatement = { ...$orderData.buyerStatement, receivedAmount: received };
+			}
+			$orderData.paymentType = type;
+			const deliveryStatus =
+				flow !== OrderFlow.POS_OFFLINE_DELIVERY_LATER ||
+				fullfilmentType === FullfilmentType.PickupImmediate
+					? Status.Completed
+					: Status.Processing;
+			await updateTaskInfoAndPaymentAmount(
+				storeId,
+				r.orderId,
+				attributes,
+				$orderData,
+				isCod ? undefined : Status.Completed,
+				isCod ? undefined : deliveryStatus
+			);
+		};
+	}
+
 	async function _onClickPayment() {
 		const companyId = $currentCompany?.id ?? '';
 		const storeId = $currentStore?.id ?? '';
 		const cfg = $configurationStore.data.companies[companyId];
 		const isSukipay = cfg?.paymentMode === PaymentMode.Sukipay;
+		// PAT-2858 refinement (2026-12): with payment v3, a Legacy-mode POS sale uses the same
+		// payment modal as SukiPay (deferred order, fewer features) instead of the old one.
+		const useV3PosModal = isPaymentV3Enabled() && !isOnline;
+		const isLegacyV3 = useV3PosModal && !isSukipay;
 
 		// Resolved before creating the order so we can bail out early when the store
 		// has no usable payment channel, and drive the modal's tabs from real config.
 		let availableMethods: PaymentMethod[] = [];
-		if (isSukipay && storeId) {
+		if ((isSukipay || isLegacyV3) && storeId) {
 			// COD eligibility is decided here, not in the modal: POS drops COD for a รับทันที, รับภายหลัง or
 			// ดิจิทัล sale (PAT-2858 §1.1). Online picks its method in the cart, which filters COD.
 			const offline = getOfflinePaymentMethods().filter(
@@ -874,7 +932,10 @@
 						$deliveryGroups.map((g) => g.kind)
 					)
 			);
-			const contextMethods = isOnline ? getOnlinePaymentMethods() : offline;
+			// Legacy has no PromptPay QR.
+			const contextMethods = isOnline
+				? getOnlinePaymentMethods()
+				: offline.filter((m) => !isLegacyV3 || m !== PaymentMethod.QR_CODE);
 			availableMethods = await resolveAvailablePaymentMethods(companyId, storeId, contextMethods);
 			if (availableMethods.length === 0) {
 				showNoPaymentChannelModal();
@@ -903,7 +964,7 @@
 			});
 		};
 
-		if (isSukipay && isPaymentV3Enabled() && !isOnline) {
+		if (useV3PosModal) {
 			// PAT-2858 §4: open the payment modal WITHOUT creating the order. The order is created
 			// when the cashier confirms; closing first leaves no order and keeps the cart.
 			// TODO(DES-2230): send the chosen payment method with create-order once PAT-2548
@@ -912,6 +973,10 @@
 				totalAmount: summary,
 				methods: availableMethods,
 				isHomeService: fullfilmentType === FullfilmentType.OnSite,
+				hasPickupNow:
+					fullfilmentType === FullfilmentType.PickupImmediate || !!$deliverySummary.handoverGroup,
+				recordLegacyPayment: isLegacyV3 ? recordLegacyPayment(storeId, flow) : undefined,
+				onSaleDone: isLegacyV3 ? clearPayment : undefined,
 				createOrder: async () => {
 					prepareCheckout();
 					await makeOrder(

@@ -72,6 +72,8 @@
 	export let amountErrorText: string = '';
 	export let onAmountInput: (e: Event) => void;
 	export let amountDisabled: boolean = false;
+	/** Legacy payment mode: a transfer is always the full amount, so there is no amount field. */
+	export let showAmount: boolean = true;
 
 	// --- Quick action "พอดี" (controlled, optional) ---
 	export let showExactButton: boolean = false;
@@ -316,34 +318,36 @@
 	{/if}
 </div>
 
-<ssk-input
-	required
-	size="md"
-	label={amountLabel}
-	placeholder={amountPlaceholder}
-	value={amountValue}
-	helperText={amountErrorText}
-	error={!!amountErrorText}
-	on:input={onAmountInput}
-	disabled={disabled || amountDisabled}
-	data-testid={`${testIdPrefix}.bank-amount-input`}
->
-	<ssk-input-addon slot="prefix">
-		<ssk-text size="md" color="gray.500">฿</ssk-text>
-	</ssk-input-addon>
-</ssk-input>
+{#if showAmount}
+	<ssk-input
+		required
+		size="md"
+		label={amountLabel}
+		placeholder={amountPlaceholder}
+		value={amountValue}
+		helperText={amountErrorText}
+		error={!!amountErrorText}
+		on:input={onAmountInput}
+		disabled={disabled || amountDisabled}
+		data-testid={`${testIdPrefix}.bank-amount-input`}
+	>
+		<ssk-input-addon slot="prefix">
+			<ssk-text size="md" color="gray.500">฿</ssk-text>
+		</ssk-input-addon>
+	</ssk-input>
 
-{#if showExactButton}
-	<div class="quick-actions">
-		<ssk-button
-			variant="outline"
-			themeColor="gray"
-			on:click={onExact}
-			data-testid={`${testIdPrefix}.button.exact`}
-		>
-			{exactButtonLabel}
-		</ssk-button>
-	</div>
+	{#if showExactButton}
+		<div class="quick-actions">
+			<ssk-button
+				variant="outline"
+				themeColor="gray"
+				on:click={onExact}
+				data-testid={`${testIdPrefix}.button.exact`}
+			>
+				{exactButtonLabel}
+			</ssk-button>
+		</div>
+	{/if}
 {/if}
 
 <div class="transfer-datetime-grid">

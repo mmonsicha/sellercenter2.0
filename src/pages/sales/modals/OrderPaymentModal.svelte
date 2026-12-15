@@ -12,6 +12,7 @@
 		PaymentModalStatus,
 		PAYMENT_PROVIDER,
 		ensureOrderForPayment,
+		submitLegacyPayment,
 		createDeferredOrder,
 		finishDeferredSale
 	} from '$stores/payment/payment-transaction';
@@ -22,6 +23,7 @@
 	import PartialPaymentAlertModal from './PartialPaymentAlertModal.svelte';
 	import type { UploadResult } from '$lib/entities/payment/upload';
 	import type { SubmitPaymentRequest } from '../../../service/management-rest';
+	import type { LegacyPaymentRecord } from '$stores/payment/payment-transaction';
 	import { refreshOrders } from '$stores/order/order-refresh';
 	import {
 		getTransferValidationErrors,
@@ -179,8 +181,13 @@
 	// Sukipay rule: cash is first-tender-only — once the order has ANY recorded
 	// payment, drop cash from the available set on subsequent tenders.
 	$: hasPriorPayment = usedMethods.length > 0 || paidAmount > 0;
+	// Legacy payment mode (PAT-2858 refinement): same modal, fewer features — see isLegacy.
+	$: isLegacy = paymentV3 && $paymentModal.legacy;
 	$: effectiveMethods = availableMethods.filter(
-		(m) => !((m === PaymentMethod.CASH || m === PaymentMethod.COD) && hasPriorPayment)
+		(m) =>
+			!((m === PaymentMethod.CASH || m === PaymentMethod.COD) && hasPriorPayment) &&
+			// Legacy has no PromptPay QR tab at all.
+			!(isLegacy && m === PaymentMethod.QR_CODE)
 	);
 	$: paymentMethodTabs = effectiveMethods.map(
 		(m): PaymentMethodTab => ({ key: m, label: methodLabels[m] ?? '' })
@@ -213,7 +220,8 @@
 	// such button — its order already exists — and keeps a plain ปิด.
 	// COD has no such button: confirming already saves the order to be paid on delivery.
 	$: isCheckoutContext = paymentV3 && !isRecordContext;
-	$: showPayLater = isCheckoutContext && !isCodMethod;
+	// Legacy: items taken now (รับทันที) must be paid in full now, so no ชำระภายหลัง (PO 2026-12).
+	$: showPayLater = isCheckoutContext && !isCodMethod && !(isLegacy && $paymentModal.hasPickupNow);
 	// ยกเลิก backs out before any order exists (same as the header X): no order, cart kept,
 	// the cashier edits the cart and checks out again. Once the order exists (a payment failed
 	// after create) it is hidden — cancelling would leave that order behind, not undo it.
@@ -223,7 +231,7 @@
 	// approving at once is a checkbox on the single confirm button, not a second primary button
 	// (PAT-2858 UX). Off by default, so the usual submit → review stays two steps. (POS transfer
 	// is the offline method: no slip, no approval step.)
-	$: showApproveToggle = paymentV3 && canManagePayment && isSlipRequired && !isFailed;
+	$: showApproveToggle = paymentV3 && canManagePayment && isSlipRequired && !isFailed && !isLegacy;
 	let approveNow = false;
 	$: if (!$paymentModal.show) approveNow = false;
 	$: approveSelected = showApproveToggle && approveNow;
@@ -296,8 +304,15 @@
 
 	$: cashNum = parseFloat(cashAmount) || 0;
 	$: changeAmount = Math.max(0, cashNum - payableAmount);
+	// Legacy takes no partial payment: cash below the amount cannot be confirmed.
+	$: legacyCashShort =
+		isLegacy && cashAmount.trim() !== '' && cashNum > 0 && cashNum < payableAmount;
 	$: cashError =
-		cashTouched && (cashAmount.trim() === '' || cashNum <= 0) ? amountRequiredText : '';
+		cashTouched && (cashAmount.trim() === '' || cashNum <= 0)
+			? amountRequiredText
+			: legacyCashShort
+				? t('payment.v3.legacy.cash_min').replace('{amount}', formatPriceWithBath(payableAmount))
+				: '';
 
 	$: bankNum = parseFloat(bankAmount) || 0;
 	// Bank-transfer amount is the slip amount — own message, not the shared cash key.
@@ -322,8 +337,8 @@
 		!!bankSelectedId &&
 		(!isSlipRequired || !!bankSlipFile) &&
 		!bankSlipError &&
-		bankAmount.trim() !== '' &&
-		bankNum > 0 &&
+		// Legacy: no amount field — a transfer is the full amount.
+		(isLegacy || (bankAmount.trim() !== '' && bankNum > 0)) &&
 		!!transferDate &&
 		!!transferTime &&
 		!transferValidationErrors.dateError &&
@@ -333,7 +348,7 @@
 	$: isConfirmDisabled =
 		status !== PaymentModalStatus.Idle ||
 		(isCashMethod
-			? cashAmount.trim() === '' || cashNum <= 0
+			? cashAmount.trim() === '' || cashNum <= 0 || legacyCashShort
 			: isQrMethod || isCodMethod
 				? false
 				: isCardMethod
@@ -516,8 +531,47 @@
 		closePaymentModal();
 	}
 
+	/** Legacy mode: create the order (if not yet), then record the full amount on it. */
+	async function _onConfirmLegacy() {
+		const method = activeMethod;
+		const record: Omit<LegacyPaymentRecord, 'orderId'> = { method, amount: payableAmount };
+		if (isCashMethod) {
+			cashTouched = true;
+			if (cashAmount.trim() === '' || cashNum <= 0 || legacyCashShort) return;
+			record.received = cashNum;
+		} else if (isBankTransferMethod) {
+			bankTouched = { bank: true, slip: true, amount: true, date: true, time: true };
+			if (!isBankTransferValid) return;
+			const bank = bankChannels.find((b) => b.id === bankSelectedId);
+			record.reference = bank ? `${bank.code} ${bank.account}` : undefined;
+			record.note = `${transferDate} ${transferTime}`.trim();
+		} else if (isCardMethod) {
+			cardTab?.touchAll();
+			if (!isCardValid) return;
+			record.cardType = cardType;
+			record.reference = cardReference;
+			record.note = cardNote;
+		} else if (!isCodMethod) {
+			return;
+		}
+		submittedMethod = method;
+		submittedChange = isCashMethod ? changeAmount : undefined;
+		submittedReceived = isCashMethod ? cashNum : undefined;
+		const created = await createDeferredOrder({
+			onCreateError: () =>
+				toastStore.addToast({
+					message: t('payment.v3.deferred.create_failed'),
+					type: 'error',
+					timeout: 5000
+				})
+		});
+		if (!created) return;
+		await submitLegacyPayment({ ...record, orderId: created.orderId });
+	}
+
 	async function _onConfirm() {
 		if (!storeId || (!orderId && !isDeferred)) return;
+		if (isLegacy) return _onConfirmLegacy();
 
 		let slipCleanup: UploadedSlipFiles | undefined;
 		let submitRequest: SubmitPaymentRequest;
@@ -1089,6 +1143,7 @@
 						amountErrorText={bankAmountError}
 						onAmountInput={handleBankAmountInput}
 						amountDisabled={false}
+						showAmount={!isLegacy}
 						showExactButton={true}
 						exactButtonLabel={`${exactLabel} ${formatPriceWithBath(payableAmount)}`}
 						onExact={handleBankExact}

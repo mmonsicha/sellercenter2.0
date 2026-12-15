@@ -179,7 +179,12 @@ const CONFIG_DATA: Record<string, unknown> = {
 		language: 'th',
 		selectedCompanyId: COMPANY_ID
 	},
-	[NameServiceConfig.sellsukiGlobalCompany]: { payment_mode: 'sukipay' },
+	// Review the Legacy payment mode offline: localStorage['mock:payment_mode'] = 'legacy', reload.
+	[NameServiceConfig.sellsukiGlobalCompany]: {
+		payment_mode:
+			(typeof localStorage !== 'undefined' && localStorage.getItem('mock:payment_mode')) ||
+			'sukipay'
+	},
 	[NameServiceConfig.patonaSellerCenterStore]: { timeout_seconds: 60 }
 };
 
