@@ -127,6 +127,21 @@ export const PAYMENT_V3_TEXT: Record<string, { th: string; en: string }> = {
 		en: 'Could not print the receipt. Please try again'
 	},
 	'payment.v3.pos_paid.next_sale': { th: 'ขายรายการถัดไป', en: 'Next sale' },
+
+	// Partial payment result (PAT-2858 §3, refinement 2026-12)
+	'payment.v3.partial.title': { th: 'ชำระเงินบางส่วน', en: 'Partly paid' },
+	'payment.v3.partial.paid_label': { th: 'ชำระแล้ว', en: 'Paid' },
+	'payment.v3.partial.owe_label': { th: 'ค้างชำระ', en: 'Outstanding' },
+	'payment.v3.partial.hint_checkout': {
+		th: 'บันทึกออเดอร์แล้ว ตะกร้าพร้อมขายรายการถัดไป ชำระส่วนที่เหลือได้ตอนนี้ หรือภายหลังจากหน้ารายการคำสั่งซื้อ',
+		en: 'Order saved and the cart is ready for the next sale. Pay the rest now, or later from the order list'
+	},
+	'payment.v3.partial.hint_record': {
+		th: 'ชำระส่วนที่เหลือได้ตอนนี้ หรือภายหลัง',
+		en: 'Pay the rest now, or later'
+	},
+	'payment.v3.partial.close': { th: 'ปิด (ค้างชำระ)', en: 'Close (owe)' },
+	'payment.v3.partial.pay_more': { th: 'ชำระเพิ่ม', en: 'Pay more' },
 	'payment.v3.cod_saved.title': { th: 'บันทึกออเดอร์แล้ว', en: 'Order saved' },
 	'payment.v3.cod_saved.badge': { th: 'รอเก็บเงินปลายทาง', en: 'Awaiting cash on delivery' },
 	'payment.v3.cod_saved.amount_label': { th: 'ยอดที่ต้องเก็บ', en: 'Amount to collect' },

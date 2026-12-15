@@ -819,10 +819,10 @@
 			// record context: re-fetch the mounted order page so the new payment shows in place.
 			void refreshOrders();
 		} else {
-			// POS checkout: clear the cart for the next sale.
+			// Checkout: the cart was cleared when the partial payment landed (no-op if so).
 			endSale();
 		}
-		void showPaymentToast('order.payment.toast.partial_success');
+		// No toast: the partial-payment modal just said it (PAT-2858 §3 — no double notice).
 	}
 
 	// Check if payment has other method that not cash for continue paying
@@ -878,6 +878,16 @@
 					});
 				}
 				void handleSuccessTransition();
+			}
+			// Partial payment at checkout: the order exists, so the cart goes now (PAT-2858 §3),
+			// before the partial-payment modal — paying the rest continues the same order.
+			if (
+				state.status === PaymentModalStatus.Partial &&
+				prevStatus !== PaymentModalStatus.Partial &&
+				paymentV3 &&
+				!isRecordContext
+			) {
+				endSale();
 			}
 			if (
 				state.status === PaymentModalStatus.Pending &&
@@ -961,7 +971,7 @@
 				paidAmount: paid.amount,
 				change: paid.change
 			});
-			void showPaymentToast('order.payment.toast.success');
+			// No toast: the success modal says it (PAT-2858 §3 — no double notice).
 			return;
 		}
 		endSale();
@@ -969,7 +979,7 @@
 		closePaymentModal();
 		await tick();
 		openModal('simplified-payment-success-with-printer-detail');
-		void showPaymentToast('order.payment.toast.success');
+		// No toast: the success modal says it.
 	}
 
 	async function showPaymentToast(key: string, type: 'success' | 'warning' | 'error' = 'success') {
@@ -1519,6 +1529,10 @@
 
 <PartialPaymentAlertModal
 	show={status === PaymentModalStatus.Partial}
+	{orderSerial}
+	{paidAmount}
+	{remainingAmount}
+	atCheckout={!isRecordContext}
 	onClose={handleCloseAndOwe}
 	onConfirm={handlePayRemaining}
 />

@@ -649,11 +649,14 @@
 	async function handleOrder({
 		flow,
 		beforeMakeOrder,
-		onSuccess
+		onSuccess,
+		quiet
 	}: {
 		flow: OrderFlow;
 		beforeMakeOrder?: () => void;
-		onSuccess?: () => void;
+		/** Returns true when it showed a result screen of its own (no "บันทึกสำเร็จ" toast). */
+		onSuccess?: () => void | boolean | Promise<void | boolean>;
+		quiet?: boolean;
 	}) {
 		if (isProcessing) return;
 		isProcessing = true;
@@ -674,17 +677,20 @@
 			);
 
 			await createOrder($orderData, $currentStore.id!);
-			onSuccess?.();
+			const showedResult = await onSuccess?.();
 
 			if (isValidPaymentType($orderData.paymentType)) {
 				typePayment = $orderData.paymentType ?? '';
 			}
 
-			toastStore.addToast({
-				message: 'บันทึกสำเร็จ',
-				type: 'success',
-				timeout: 5000
-			});
+			// A result screen (e.g. COD saved) already says it — no toast on top (PAT-2858 §3).
+			if (!quiet && !showedResult) {
+				toastStore.addToast({
+					message: 'บันทึกสำเร็จ',
+					type: 'success',
+					timeout: 5000
+				});
+			}
 		} catch (error) {
 			toastStore.addToast({
 				message: 'เกิดข้อผิดพลาดกรุณาลองใหม่อีกครั้ง',
@@ -858,6 +864,7 @@
 				clearData();
 				clearPayment();
 				typePayment = '';
+				return isCodOrder;
 			}
 		});
 	}
@@ -993,7 +1000,13 @@
 					pickupNowValue: pickupNowValue()
 				}),
 				recordLegacyPayment: isLegacyV3 ? recordLegacyPayment(storeId, flow) : undefined,
-				onSaleDone: isLegacyV3 ? clearPayment : undefined,
+				// An order exists → the whole cart goes: items, discount, note, customer, delivery,
+				// payment choice (PAT-2858 §3); the tab returns to POS + รับทันที.
+				onSaleDone: () => {
+					clearData();
+					clearPayment();
+					typePayment = '';
+				},
 				createOrder: async () => {
 					prepareCheckout();
 					await makeOrder(
