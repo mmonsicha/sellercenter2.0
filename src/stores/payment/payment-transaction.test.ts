@@ -301,16 +301,16 @@ describe('Legacy payment mode in the v3 modal (PAT-2858 refinement)', () => {
 
 	afterEach(() => closePaymentModal());
 
-	it('is Legacy only when a recorder is passed, and carries รับทันที', () => {
+	it('is Legacy only when a recorder is passed, and carries the รับทันที minimum', () => {
 		openDeferredPaymentModal({ totalAmount: 300, createOrder });
 		expect(get(paymentModal).legacy).toBe(false);
 		openDeferredPaymentModal({
 			totalAmount: 300,
 			createOrder,
 			recordLegacyPayment: vi.fn(),
-			hasPickupNow: true
+			minPayNow: 300
 		});
-		expect(get(paymentModal)).toMatchObject({ legacy: true, hasPickupNow: true });
+		expect(get(paymentModal)).toMatchObject({ legacy: true, minPayNow: 300 });
 	});
 
 	it('records the full amount and settles as paid', async () => {

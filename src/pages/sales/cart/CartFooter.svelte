@@ -63,6 +63,7 @@
 	import { configurationStore } from '$stores/configuration';
 	import { PaymentMode } from '$lib/entities/configuration/configuration';
 	import { resolveOrderFlow } from '$utils/order-flow';
+	import { pickupNowMinimum } from '$utils/pickup-now-minimum';
 	import {
 		openPaymentModal,
 		openDeferredPaymentModal,
@@ -908,6 +909,19 @@
 		};
 	}
 
+	/** price × qty of what the customer takes now: the รับทันที pile of a split sale, or the
+	 *  whole cart when the sale itself is รับทันที with no pile split off. */
+	function pickupNowValue(): number {
+		const lines = $cartListInfo.data ?? [];
+		const handover = $deliverySummary.handoverGroup;
+		const taken = handover
+			? lines.filter((l) => !!l.lineId && handover.itemIds.includes(l.lineId))
+			: fullfilmentType === FullfilmentType.PickupImmediate
+				? lines
+				: [];
+		return taken.reduce((sum, l) => sum + (l.price || 0) * (isNaN(l.qty) ? 0 : l.qty), 0);
+	}
+
 	async function _onClickPayment() {
 		const companyId = $currentCompany?.id ?? '';
 		const storeId = $currentStore?.id ?? '';
@@ -973,8 +987,11 @@
 				totalAmount: summary,
 				methods: availableMethods,
 				isHomeService: fullfilmentType === FullfilmentType.OnSite,
-				hasPickupNow:
-					fullfilmentType === FullfilmentType.PickupImmediate || !!$deliverySummary.handoverGroup,
+				minPayNow: pickupNowMinimum({
+					subtotal: total,
+					netTotal: summary,
+					pickupNowValue: pickupNowValue()
+				}),
 				recordLegacyPayment: isLegacyV3 ? recordLegacyPayment(storeId, flow) : undefined,
 				onSaleDone: isLegacyV3 ? clearPayment : undefined,
 				createOrder: async () => {

@@ -137,6 +137,10 @@ export const PAYMENT_V3_TEXT: Record<string, { th: string; en: string }> = {
 		th: 'ต้องรับเงินอย่างน้อย {amount}',
 		en: 'Receive at least {amount}'
 	},
+	'payment.v3.pickup_now.min': {
+		th: 'ต้องชำระอย่างน้อย {amount} (ค่าสินค้ารับทันที)',
+		en: 'Pay at least {amount} (items taken now)'
+	},
 	'payment.v3.cod_saved.copy_serial': { th: 'คัดลอกเลขออเดอร์', en: 'Copy order number' },
 	'payment.v3.cod_saved.copied': { th: 'คัดลอกแล้ว', en: 'Copied' },
 

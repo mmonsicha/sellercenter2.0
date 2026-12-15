@@ -90,8 +90,10 @@ export interface PaymentModalState {
 	 *  approve, there is no PromptPay QR, and the payment is recorded through the legacy order
 	 *  task (the recorder passed to openDeferredPaymentModal), not a SukiPay transaction. */
 	legacy: boolean;
-	/** The sale has items the customer takes now (รับทันที). Legacy: no ชำระภายหลัง then. */
-	hasPickupNow: boolean;
+	/** Least the customer must pay at checkout: the net value of the items taken now (รับทันที),
+	 *  PO 2026-12. 0 = nothing taken now. While it is not covered there is no ชำระภายหลัง, and a
+	 *  partial tender below it cannot be confirmed (Legacy takes no partial at all). */
+	minPayNow: number;
 }
 
 export type PaymentModalChannel = 'pos' | 'online';
@@ -111,7 +113,7 @@ const initial: PaymentModalState = {
 	isHomeService: false,
 	deferred: false,
 	legacy: false,
-	hasPickupNow: false
+	minPayNow: 0
 };
 
 export const paymentModal = writable<PaymentModalState>(initial);
@@ -259,7 +261,7 @@ export function openDeferredPaymentModal(args: {
 	onSaleDone?: () => void;
 	/** Legacy payment mode: records each tender on the order (see PaymentModalState.legacy). */
 	recordLegacyPayment?: LegacyPaymentRecorder;
-	hasPickupNow?: boolean;
+	minPayNow?: number;
 }) {
 	pollGeneration++;
 	deferredCreator = args.createOrder;
@@ -274,7 +276,7 @@ export function openDeferredPaymentModal(args: {
 		channel: args.channel ?? 'pos',
 		isHomeService: args.isHomeService ?? false,
 		legacy: !!args.recordLegacyPayment,
-		hasPickupNow: args.hasPickupNow ?? false
+		minPayNow: args.minPayNow ?? 0
 	});
 }
 

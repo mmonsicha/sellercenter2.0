@@ -220,8 +220,9 @@
 	// such button — its order already exists — and keeps a plain ปิด.
 	// COD has no such button: confirming already saves the order to be paid on delivery.
 	$: isCheckoutContext = paymentV3 && !isRecordContext;
-	// Legacy: items taken now (รับทันที) must be paid in full now, so no ชำระภายหลัง (PO 2026-12).
-	$: showPayLater = isCheckoutContext && !isCodMethod && !(isLegacy && $paymentModal.hasPickupNow);
+	// Items taken now (รับทันที) must be paid for now (PO 2026-12): until their net value is
+	// covered there is no ชำระภายหลัง. Legacy takes no partial payment, so that means in full.
+	$: showPayLater = isCheckoutContext && !isCodMethod && minDue <= 0;
 	// ยกเลิก backs out before any order exists (same as the header X): no order, cart kept,
 	// the cashier edits the cart and checks out again. Once the order exists (a payment failed
 	// after create) it is hidden — cancelling would leave that order behind, not undo it.
@@ -304,20 +305,34 @@
 
 	$: cashNum = parseFloat(cashAmount) || 0;
 	$: changeAmount = Math.max(0, cashNum - payableAmount);
-	// Legacy takes no partial payment: cash below the amount cannot be confirmed.
-	$: legacyCashShort =
-		isLegacy && cashAmount.trim() !== '' && cashNum > 0 && cashNum < payableAmount;
+	// Least this tender must be: Legacy takes no partial payment (the whole amount); SukiPay
+	// may be partial but must cover what is taken now (minDue). Below it, confirm is disabled.
+	$: minDue = isCheckoutContext
+		? Math.max(0, Math.round((($paymentModal.minPayNow ?? 0) - paidAmount) * 100) / 100)
+		: 0;
+	$: requiredNow = isLegacy ? payableAmount : Math.min(minDue, payableAmount);
+	$: minDueText = t(isLegacy ? 'payment.v3.legacy.cash_min' : 'payment.v3.pickup_now.min').replace(
+		'{amount}',
+		formatPriceWithBath(requiredNow)
+	);
+	$: cashShort =
+		requiredNow > 0 && cashAmount.trim() !== '' && cashNum > 0 && cashNum < requiredNow;
 	$: cashError =
 		cashTouched && (cashAmount.trim() === '' || cashNum <= 0)
 			? amountRequiredText
-			: legacyCashShort
-				? t('payment.v3.legacy.cash_min').replace('{amount}', formatPriceWithBath(payableAmount))
+			: cashShort
+				? minDueText
 				: '';
 
 	$: bankNum = parseFloat(bankAmount) || 0;
 	// Bank-transfer amount is the slip amount — own message, not the shared cash key.
+	$: bankShort = !isLegacy && minDue > 0 && bankNum > 0 && bankNum < requiredNow;
 	$: bankAmountError =
-		bankTouched.amount && (bankAmount.trim() === '' || bankNum <= 0) ? bankAmountRequiredText : '';
+		bankTouched.amount && (bankAmount.trim() === '' || bankNum <= 0)
+			? bankAmountRequiredText
+			: bankShort
+				? minDueText
+				: '';
 
 	$: transferValidationErrors = getTransferValidationErrors(transferDate, transferTime);
 
@@ -338,7 +353,7 @@
 		(!isSlipRequired || !!bankSlipFile) &&
 		!bankSlipError &&
 		// Legacy: no amount field — a transfer is the full amount.
-		(isLegacy || (bankAmount.trim() !== '' && bankNum > 0)) &&
+		(isLegacy || (bankAmount.trim() !== '' && bankNum > 0 && !bankShort)) &&
 		!!transferDate &&
 		!!transferTime &&
 		!transferValidationErrors.dateError &&
@@ -348,7 +363,7 @@
 	$: isConfirmDisabled =
 		status !== PaymentModalStatus.Idle ||
 		(isCashMethod
-			? cashAmount.trim() === '' || cashNum <= 0 || legacyCashShort
+			? cashAmount.trim() === '' || cashNum <= 0 || cashShort
 			: isQrMethod || isCodMethod
 				? false
 				: isCardMethod
@@ -537,7 +552,7 @@
 		const record: Omit<LegacyPaymentRecord, 'orderId'> = { method, amount: payableAmount };
 		if (isCashMethod) {
 			cashTouched = true;
-			if (cashAmount.trim() === '' || cashNum <= 0 || legacyCashShort) return;
+			if (cashAmount.trim() === '' || cashNum <= 0 || cashShort) return;
 			record.received = cashNum;
 		} else if (isBankTransferMethod) {
 			bankTouched = { bank: true, slip: true, amount: true, date: true, time: true };
@@ -989,6 +1004,12 @@
 					>
 						{formatPriceWithBath(payableAmount)}
 					</ssk-text>
+					{#if !isLegacy && minDue > 0 && minDue < payableAmount}
+						<!-- Part of the sale is taken now: say up front what must be paid today. -->
+						<ssk-text size="md" color="gray.600" data-testid="order-payment.min-pay-now">
+							{minDueText}
+						</ssk-text>
+					{/if}
 				</div>
 			{/if}
 
