@@ -208,11 +208,7 @@
 			: slipSubmitError;
 
 	$: hasValidationError =
-		!!bankError ||
-		!!dateError ||
-		!!timeError ||
-		!!slipError ||
-		(canManagePayment && !!amountError);
+		!!bankError || !!dateError || !!timeError || !!slipError || (canManagePayment && !!amountError);
 
 	$: isDirty =
 		selectedBankId !== snapBankId ||
@@ -387,7 +383,11 @@
 				toastStore?.addToast({
 					message:
 						concurrentEditText ||
-						(await i18nStore.get('payment.error.concurrent_edit', $currentLanguage.code, 'default')),
+						(await i18nStore.get(
+							'payment.error.concurrent_edit',
+							$currentLanguage.code,
+							'default'
+						)),
 					type: 'error',
 					timeout: 3000
 				});
@@ -587,7 +587,8 @@
 	.pay-modal-footer {
 		display: flex;
 		gap: 1rem;
-		padding: 16px;
+		/* No side padding: the modal's footer slot already insets it to the body content's edge. */
+		padding: 16px 0;
 		width: 100%;
 		box-sizing: border-box;
 	}

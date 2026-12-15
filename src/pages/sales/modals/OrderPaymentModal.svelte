@@ -1571,7 +1571,9 @@
 		display: flex;
 		flex-direction: column;
 		gap: 0.5rem;
-		padding: 16px;
+		/* No side padding: the modal's footer slot already insets it to the body content's
+		   edge (the tab content's 16px), so buttons line up with the fields above. */
+		padding: 16px 0;
 		width: 100%;
 		box-sizing: border-box;
 	}
@@ -1589,9 +1591,8 @@
 	/* v3 footer — layout of the central DS modal footer (node 18123:6176): one row,
 	   left = the way out, right = secondary + primary at natural width,
 	   16px gaps. Kept ≥48px tall for touch (tablet). */
-	/* The modal's footer slot already pads 16px; 8px more gives the DS 24px edge. */
 	.pay-modal-footer.v3 {
-		padding: 8px;
+		padding: 8px 0;
 	}
 	.footer-split {
 		display: flex;
