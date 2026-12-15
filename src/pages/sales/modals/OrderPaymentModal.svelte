@@ -228,14 +228,13 @@
 	// after create) it is hidden — cancelling would leave that order behind, not undo it.
 	$: showCancelAction = isCheckoutContext && !orderId;
 	$: isFailed = status === PaymentModalStatus.Failed;
-	// Transfer with a slip (online, or paying from the order list) and the approve permission:
-	// approving at once is a checkbox on the single confirm button, not a second primary button
-	// (PAT-2858 UX). Off by default, so the usual submit → review stays two steps. (POS transfer
-	// is the offline method: no slip, no approval step.)
-	$: showApproveToggle = paymentV3 && canManagePayment && isSlipRequired && !isFailed && !isLegacy;
-	let approveNow = false;
-	$: if (!$paymentModal.show) approveNow = false;
-	$: approveSelected = showApproveToggle && approveNow;
+	// บันทึกและอนุมัติ (PAT-2858 refinement 2026-12, as in the old modal): transfer with a slip —
+	// online, or paying from the order list — in SukiPay mode, for those who may approve
+	// payments. Its own full-width row under the footer, outline so the primary (ยืนยันการชำระเงิน
+	// → รอตรวจสอบ) stays the default; it pays the order at once. (POS transfer is the offline
+	// method: no slip, no approval step. Legacy has no approval.)
+	$: showSubmitAndApprove =
+		paymentV3 && canManagePayment && isSlipRequired && !isFailed && !isLegacy;
 
 	// v3 tab state (QR / card). Cash / bank state stays below, unchanged.
 	let qrDataUrl = '';
@@ -1176,18 +1175,6 @@
 						onTimeInput={handleTransferTimeInput}
 						disabled={status === PaymentModalStatus.Submitting}
 					/>
-					{#if showApproveToggle}
-						<!-- Transfer with a slip: approving it at once is a choice under the form, not a
-						     second primary button (PAT-2858 UX). Ticked, the primary reads ยืนยันและอนุมัติ. -->
-						<div class="approve-row">
-							<ssk-checkbox
-								label={t('payment.v3.approve_now.label')}
-								checked={approveNow}
-								on:change={() => (approveNow = !approveNow)}
-								testId="order-payment.approve-now"
-							></ssk-checkbox>
-						</div>
-					{/if}
 				</div>
 			{:else if isOnlineQr}
 				<QrOnlinePanel
@@ -1314,12 +1301,10 @@
 						<ssk-button
 							themeColor="primary"
 							disabled={isConfirmDisabled}
-							on:click={approveSelected ? _onSubmitAndApprove : _onConfirm}
+							on:click={_onConfirm}
 							data-testid="order-payment.button.confirm"
 						>
-							{#if approveSelected}
-								{t('payment.v3.approve_now.cta')}
-							{:else if confirmLabelKey}
+							{#if confirmLabelKey}
 								{t(confirmLabelKey)}
 							{:else}
 								<ssk-i18n-translate
@@ -1332,6 +1317,20 @@
 					{/if}
 				</div>
 			</div>
+			{#if showSubmitAndApprove}
+				<div class="footer-approve">
+					<ssk-button
+						variant="outline"
+						themeColor="primary"
+						width="full"
+						disabled={isConfirmDisabled}
+						on:click={_onSubmitAndApprove}
+						data-testid="order-payment.button.submit-and-approve"
+					>
+						{t('payment.v3.submit_approve.button')}
+					</ssk-button>
+				</div>
+			{/if}
 		{:else if isOnlineQr}
 			<!-- Closing never cancels an order that exists (see _onClose): it stays unpaid and is
 				     confirmed later from the order list (record-payment modal). -->
@@ -1621,11 +1620,15 @@
 		align-items: center;
 		min-height: 48px;
 	}
-	.approve-row {
+	/* Second row, full width (as the old modal): บันทึกและอนุมัติ for approvers. */
+	.footer-approve {
+		width: 100%;
+		margin-top: 12px;
+	}
+	.footer-approve ssk-button {
 		display: flex;
 		align-items: center;
 		min-height: 48px;
-		margin-top: 8px;
 	}
 
 	.status-block {
