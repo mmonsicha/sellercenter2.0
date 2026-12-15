@@ -79,6 +79,7 @@ Existing key reused: `payment.method.*`, `payment.cta.confirm` (unchanged). New 
 | `payment.v3.cod_saved.copy_serial`           | คัดลอกเลขออเดอร์                                                                                                   | Copy order number                                                                                                                    |
 | `payment.v3.cod_saved.copied`                | คัดลอกแล้ว                                                                                                         | Copied                                                                                                                               |
 | `payment.v3.legacy.cash_min`                 | ต้องรับเงินอย่างน้อย {amount}                                                                                      | Receive at least {amount}                                                                                                            |
+| `payment.v3.pickup_now.min`                  | ต้องชำระอย่างน้อย {amount} (ค่าสินค้ารับทันที)                                                                     | Pay at least {amount} (items taken now)                                                                                              |
 
 ## Customer display (second screen, L2)
 
