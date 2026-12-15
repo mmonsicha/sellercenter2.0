@@ -755,7 +755,9 @@ function getOrderResponse(orderId: string) {
 /**
  * POST submit-payment / submit-and-approve. Records the tender and answers in the
  * submitOrderPaymentResponse (+ approved flag for the combined endpoint) shape.
- * Every method settles straight to COMPLETED — including `cod`.
+ * Every method settles straight to COMPLETED — including `cod` — except a slip transfer
+ * (`bankTransfer`) saved without approval: UNDER_REVIEW, as the real backend leaves it until
+ * someone with patona.order.payment.manage approves it (PAT-2858 refinement 2026-12).
  * TODO(DES-2230): the real backend has no COD payment method yet and rejects it; the mock
  * accepts it only so the demo can reach the success screen.
  */
@@ -765,7 +767,8 @@ function recordPayment(orderId: string, body: Record<string, any>, approve: bool
 	const txn = ensureTxn(orderId, known ? orderTotal(known) : body.payment_amount ?? 0);
 	const payment: MockPayment = {
 		payment_id: `mock-pay-${nextPaymentSeq++}`,
-		payment_state: 'COMPLETED',
+		payment_state:
+			!approve && body.payment_method === 'bankTransfer' ? 'UNDER_REVIEW' : 'COMPLETED',
 		amount: Number(body.payment_amount ?? 0),
 		method: body.payment_method ?? '',
 		payment_channel_id: body.payment_channel_id,
@@ -905,6 +908,23 @@ export function getMockAdapter(): AxiosAdapter {
 					created_at: new Date().toISOString()
 				});
 			}
+			// Approve a slip left รอตรวจสอบ (slip review → อนุมัติ): UNDER_REVIEW → COMPLETED.
+			const approveRoute = path.match(/\/payment\/([^/]+)\/approve$/);
+			if (approveRoute) {
+				for (const txn of PAYMENT_TXNS.values()) {
+					const p = txn.payments.find((x) => x.payment_id === approveRoute[1]);
+					if (!p) continue;
+					p.payment_state = 'COMPLETED';
+					return ok(config, {
+						payment_id: p.payment_id,
+						transaction_id: txn.transactionId,
+						payment_state: p.payment_state,
+						transaction_state: paidOf(txn) >= txn.amount ? 'CLOSED' : 'PENDING',
+						paid_amount: paidOf(txn),
+						timestamp: new Date().toISOString()
+					});
+				}
+			}
 			const payRoute = path.match(
 				/\/store\/[^/]+\/order\/([^/]+)\/(submit-payment|submit-and-approve)$/
 			);
@@ -919,7 +939,9 @@ export function getMockAdapter(): AxiosAdapter {
 			if (path.includes('/public/keywords/')) return ok(config, KEYWORDS);
 			if (path.includes('/public/languages')) return ok(config, LANGUAGES);
 			// Permission gate (management + customer-book both expose this path).
-			// Grant every requested permission so gated pages render.
+			// Grant every requested permission so gated pages render — except, to review a role
+			// offline, localStorage['mock:role'] = 'cashier' withholds payment approval
+			// (patona.order.payment.manage), as for a store cashier. Reload after setting it.
 			if (path.includes('/checkpermission/each')) {
 				const raw = (config.params as { permissions?: unknown } | undefined)?.permissions;
 				const perms = Array.isArray(raw)
@@ -928,7 +950,9 @@ export function getMockAdapter(): AxiosAdapter {
 						? raw.split(',')
 						: [];
 				const status: Record<string, boolean> = {};
-				for (const p of perms) if (p) status[p] = true;
+				const cashier =
+					typeof localStorage !== 'undefined' && localStorage.getItem('mock:role') === 'cashier';
+				for (const p of perms) if (p) status[p] = !(cashier && p === 'patona.order.payment.manage');
 				return ok(config, { status });
 			}
 			if (path.endsWith('/user/profile')) return ok(config, PROFILE);

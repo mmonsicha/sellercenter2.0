@@ -45,6 +45,11 @@
 
 	export let canManagePayment = false;
 	export let canUpdateOrder = false; // kept for API parity; no Deliver action in OMS 2.0
+	// รับชำระ is open to a cashier too (saved as รอตรวจสอบ without approval); บันทึกเก็บเงิน COD
+	// marks the order paid outright, so it still needs patona.order.payment.manage.
+	export let canRecordPayment = false;
+	$: actionAllowed = (a: Oms2RowAction) =>
+		a === Oms2RowAction.RecordPayment ? canRecordPayment || canManagePayment : canManagePayment;
 	export let onRetry: () => void = () => {};
 
 	const SKELETON_ROWS = 8;
@@ -536,7 +541,7 @@
 				<!-- Action — money actions only (PO Q13) -->
 				<ssk-table-cell align="left">
 					{#if action}
-						{#if !canManagePayment}
+						{#if !actionAllowed(action)}
 							<ssk-tooltip size="xs" themeColor="black" hideCloseButton={true} areaPosition="130%">
 								<span slot="content" class="tooltip-content">
 									<ssk-text size="xs" color="white">

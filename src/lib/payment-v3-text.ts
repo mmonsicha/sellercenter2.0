@@ -47,6 +47,12 @@ export const PAYMENT_V3_TEXT: Record<string, { th: string; en: string }> = {
 	'payment.v3.cancel.button': { th: 'ยกเลิก', en: 'Cancel' },
 	'payment.v3.retry.button': { th: 'ลองใหม่', en: 'Try again' },
 	'payment.v3.submit_approve.button': { th: 'บันทึกและอนุมัติ', en: 'Save and approve' },
+	// Slip transfer saved without approval → รอตรวจสอบ (PAT-2858 refinement 2026-12)
+	'payment.v3.slip.cta.save_for_review': { th: 'บันทึก (รอตรวจสอบ)', en: 'Save for review' },
+	'payment.v3.slip.pending_review': {
+		th: 'บันทึกการชำระแล้ว รอผู้จัดการตรวจสอบสลิป',
+		en: 'Payment saved. A manager will review the slip'
+	},
 	'payment.v3.pay_later.toast': {
 		th: 'บันทึกออเดอร์ {serial} แล้ว (รอชำระ) ชำระต่อได้จากหน้ารายการคำสั่งซื้อ',
 		en: 'Order {serial} saved (awaiting payment). Continue the payment from the order list'

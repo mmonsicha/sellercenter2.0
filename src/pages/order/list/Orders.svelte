@@ -68,6 +68,9 @@
 	let sortDirection: Sort = 'desc';
 	let canView = false;
 	let canManagePayment = false;
+	// Record a payment from the list: approvers, and anyone who may create or update orders
+	// (a cashier) — without approval it is saved as รอตรวจสอบ (PO, PAT-2858 2026-12).
+	let canRecordPayment = false;
 	let canUpdateOrder = false;
 	let loadPromise: Promise<void> | null = null;
 	let lastInitialKey = '';
@@ -290,7 +293,8 @@
 			const data = await checkPermissionsEach(ScopePermissions.patonaStore, $currentStore.id, [
 				EntityPermission.ORDERVIEW,
 				EntityPermission.ORDERPAYMENTMANAGE,
-				EntityPermission.ORDERUPDATE
+				EntityPermission.ORDERUPDATE,
+				EntityPermission.ORDERCREATE
 			]);
 			// Checked on its own: IAM may not know oms.order.view yet, and an unknown key
 			// failing the batch would wrongly lock users out (helper turns errors into false).
@@ -300,10 +304,12 @@
 			canView = !!oms[EntityPermission.OMSORDERVIEW] || !!data[EntityPermission.ORDERVIEW];
 			canManagePayment = !!data[EntityPermission.ORDERPAYMENTMANAGE];
 			canUpdateOrder = !!data[EntityPermission.ORDERUPDATE];
+			canRecordPayment = canManagePayment || canUpdateOrder || !!data[EntityPermission.ORDERCREATE];
 		} catch (error) {
 			canView = false;
 			canManagePayment = false;
 			canUpdateOrder = false;
+			canRecordPayment = false;
 		}
 	}
 
@@ -422,6 +428,7 @@
 							bind:rowsPerPage
 							{canManagePayment}
 							{canUpdateOrder}
+							{canRecordPayment}
 							onRetry={() => fetchOrders(currentPage, rowsPerPage)}
 						/>
 					{/key}

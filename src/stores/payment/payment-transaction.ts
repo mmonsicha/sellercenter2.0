@@ -603,6 +603,14 @@ async function pollUntilSettled(
 				if (attrs.paymentIds.includes(paymentId)) {
 					await ensureMinPollingTime();
 
+					// A slip saved without approval (a cashier, or ยืนยัน without บันทึกและอนุมัติ):
+					// recorded but not paid — รอตรวจสอบ until someone with
+					// patona.order.payment.manage approves it. Not "partial".
+					if (attrs.underReviewIds.includes(paymentId)) {
+						paymentModal.update((s) => ({ ...s, status: PaymentModalStatus.Pending }));
+						return;
+					}
+
 					const settled =
 						attrs.paid_amount >= attrs.amount && attrs.amount > 0
 							? PaymentModalStatus.Success
@@ -765,6 +773,8 @@ interface PaymentTaskAttrs {
 	/** payment_id values from the task's `payments` array — used to detect when a
 	 *  specific submitted payment's event has landed on the order. */
 	paymentIds: string[];
+	/** payment_id values whose payment_state is UNDER_REVIEW: a slip saved without approval. */
+	underReviewIds: string[];
 }
 
 function readPaymentAttributes(attrs: Attributes | undefined): PaymentTaskAttrs | undefined {
@@ -783,7 +793,17 @@ function readPaymentAttributes(attrs: Attributes | undefined): PaymentTaskAttrs 
 		.map((p) => (p && typeof p === 'object' ? p.payment_id : undefined))
 		.filter((id): id is string => typeof id === 'string' && id.length > 0);
 
-	return { paid_amount: paid, amount, usedMethods, paymentIds };
+	const underReviewIds = payments
+		.filter(
+			(p) =>
+				p &&
+				typeof p === 'object' &&
+				String(p.payment_state ?? '').toUpperCase() === SlipPaymentState.UNDER_REVIEW
+		)
+		.map((p) => p.payment_id)
+		.filter((id): id is string => typeof id === 'string' && id.length > 0);
+
+	return { paid_amount: paid, amount, usedMethods, paymentIds, underReviewIds };
 }
 
 function sleep(ms: number): Promise<void> {

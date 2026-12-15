@@ -81,6 +81,9 @@
 	let canView = false;
 	let permissionPromise: Promise<void> | null = null;
 	let canManagePayment = false;
+	// Record a payment (ชำระเงิน / ชำระเพิ่ม): approvers, and a cashier (create/update orders) —
+	// without approval it is saved as รอตรวจสอบ (PO, PAT-2858 2026-12).
+	let canRecordPayment = false;
 
 	const toastStore = getContext<ToastStore>('toast');
 	const i18nStore = getContext<I18nStore>('i18n');
@@ -156,7 +159,7 @@
 
 	$: headerAction = getOrderRowAction($orderData);
 	$: showHeaderPayButton =
-		canUpdate &&
+		(canUpdate || canRecordPayment) &&
 		(headerAction.kind === OrderRowActionKind.Pay ||
 			headerAction.kind === OrderRowActionKind.PayMore);
 
@@ -265,17 +268,20 @@
 				EntityPermission.ORDERSTATUSUPDATE,
 				EntityPermission.ORDERUPDATE,
 				EntityPermission.ORDERVIEW,
-				EntityPermission.ORDERPAYMENTMANAGE
+				EntityPermission.ORDERPAYMENTMANAGE,
+				EntityPermission.ORDERCREATE
 			]);
 			canCancel = data[EntityPermission.ORDERSTATUSUPDATE];
 			canUpdate = data[EntityPermission.ORDERUPDATE];
 			canView = data[EntityPermission.ORDERVIEW];
 			canManagePayment = !!data[EntityPermission.ORDERPAYMENTMANAGE];
+			canRecordPayment = canManagePayment || !!canUpdate || !!data[EntityPermission.ORDERCREATE];
 		} catch (error) {
 			canCancel = false;
 			canUpdate = false;
 			canView = false;
 			canManagePayment = false;
+			canRecordPayment = false;
 		}
 	}
 
@@ -440,9 +446,7 @@
 
 {#if $currentStore?.id}
 	{#await permissionPromise}
-		<LoadingPage
-			description={$i18nKW['common.loading']}
-		/>
+		<LoadingPage description={$i18nKW['common.loading']} />
 	{:then}
 		{#if !canView}
 			<PermissionDenied />
@@ -475,7 +479,10 @@
 										/>
 										<span> {$orderData.orderSerial}</span>
 									</ssk-text>
-									<ssk-badge variant="subtle" themeColor={getBadgeOrderStatus(orderDisplayStatus($orderData))}>
+									<ssk-badge
+										variant="subtle"
+										themeColor={getBadgeOrderStatus(orderDisplayStatus($orderData))}
+									>
 										<ssk-i18n-translate
 											key={orderStatusI18nKey(orderDisplayStatus($orderData))}
 											lang={$currentLanguage.code}
@@ -500,7 +507,7 @@
 								</ssk-button>
 
 								{#if showHeaderPayButton}
-									{#if canManagePayment}
+									{#if canRecordPayment}
 										<ssk-button
 											data-testid="order-view.header.button.pay"
 											on:click={onClickHeaderPay}
@@ -520,7 +527,7 @@
 											{/if}
 										</ssk-button>
 									{:else}
-										<!-- no patona.order.payment.manage → pay CTA disabled + tooltip -->
+										<!-- may not record payments → pay CTA disabled + tooltip -->
 										<ssk-tooltip
 											size="xs"
 											themeColor="black"

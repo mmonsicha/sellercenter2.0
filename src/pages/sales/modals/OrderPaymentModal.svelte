@@ -257,6 +257,9 @@
 	// Method of the tender being submitted. `activeMethod` can't be trusted once the payment
 	// lands: paid > 0 drops cash/COD from effectiveMethods and the tab silently moves on.
 	let submittedMethod: PaymentMethod | null = null;
+	// Whether the last submit went through บันทึกและอนุมัติ: a Pending outcome then means the
+	// approval failed (warning); otherwise it is the normal รอตรวจสอบ of a slip saved for review.
+	let submittedWithApprove = false;
 	// Change owed on the submitted cash tender — captured at submit, since payableAmount drops
 	// to 0 once the payment lands (changeAmount would then equal the whole cash received).
 	let submittedChange: number | undefined;
@@ -369,13 +372,18 @@
 					? !isCardValid
 					: !isBankTransferValid);
 
-	$: confirmLabelKey = isQrMethod
-		? 'payment.v3.qr.cta.confirm'
-		: isCardMethod
-			? 'payment.v3.card.cta.save'
-			: isCodMethod
-				? 'payment.v3.cod.cta.save'
-				: '';
+	// Slip transfer: the primary saves it for review — say so, next to บันทึกและอนุมัติ for
+	// approvers and as the only path for a cashier (PAT-2858 refinement 2026-12).
+	$: confirmLabelKey =
+		paymentV3 && isSlipRequired && !isLegacy
+			? 'payment.v3.slip.cta.save_for_review'
+			: isQrMethod
+				? 'payment.v3.qr.cta.confirm'
+				: isCardMethod
+					? 'payment.v3.card.cta.save'
+					: isCodMethod
+						? 'payment.v3.cod.cta.save'
+						: '';
 
 	let paymentChannels: PaymentChannel[] = [];
 
@@ -434,6 +442,7 @@
 
 	function resetForm() {
 		submittedMethod = null;
+		submittedWithApprove = false;
 		submittedChange = undefined;
 		submittedReceived = undefined;
 		cashAmount = '';
@@ -670,6 +679,7 @@
 		}
 
 		submittedMethod = activeMethod;
+		submittedWithApprove = false;
 		submittedChange = isCashMethod ? changeAmount : undefined;
 		submittedReceived = isCashMethod ? cashNum : undefined;
 		const payOrderId = await resolveOrderId(slipCleanup);
@@ -743,6 +753,7 @@
 		};
 
 		submittedMethod = activeMethod;
+		submittedWithApprove = true;
 		const payOrderId = await resolveOrderId(slipCleanup);
 		if (!payOrderId) return;
 		await submitAndApprovePayment({ storeId, orderId: payOrderId, submitRequest, slipCleanup });
@@ -893,7 +904,17 @@
 		} else {
 			endSale();
 		}
-		void showPaymentToast('payment.submit_approve.pending_approval', 'warning');
+		// A slip saved for review is the expected outcome (a cashier, or ยืนยัน without
+		// approving): say who acts next. Only a failed บันทึกและอนุมัติ is a warning.
+		if (submittedWithApprove) {
+			void showPaymentToast('payment.submit_approve.pending_approval', 'warning');
+		} else {
+			toastStore.addToast({
+				message: t('payment.v3.slip.pending_review'),
+				type: 'success',
+				timeout: 6000
+			});
+		}
 	}
 
 	async function handleSuccessTransition() {

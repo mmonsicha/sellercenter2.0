@@ -15,7 +15,8 @@ import {
 	submitAndApproveOrderPayment,
 	storeGetOrder,
 	listPaymentChannels,
-	createOrderPaymentTransaction
+	createOrderPaymentTransaction,
+	submitOrderPayment
 } from '../../service/management-rest';
 import { cleanupUploadedSlipFiles } from '$utils/slip-upload';
 import {
@@ -29,8 +30,10 @@ import {
 	createDeferredOrder,
 	finishDeferredSale,
 	closePaymentModal,
-	submitLegacyPayment
+	submitLegacyPayment,
+	submitPayment
 } from './payment-transaction';
+import { OrderTaskName } from '$lib/entities/order/order';
 import { PaymentMethod } from '$lib/entities/payment/payment-method';
 import { PaymentType, type PaymentChannel } from '$lib/entities/payment/payment';
 import {
@@ -343,5 +346,45 @@ describe('Legacy payment mode in the v3 modal (PAT-2858 refinement)', () => {
 			orderId: 'o-9',
 			paidAmount: 0
 		});
+	});
+});
+
+describe('slip saved without approval (PAT-2858 refinement: cashier → รอตรวจสอบ)', () => {
+	const orderWith = (state: string, paid: number) => ({
+		tasks: [
+			{
+				name: OrderTaskName.Payments,
+				attributes: {
+					amount: 500,
+					paid_amount: paid,
+					payments: [{ payment_id: 'p9', method: 'bankTransfer', payment_state: state }]
+				}
+			}
+		]
+	});
+
+	beforeEach(() => {
+		vi.clearAllMocks();
+		vi.useFakeTimers();
+		paymentModal.update((s) => ({ ...s, status: PaymentModalStatus.Idle, show: true }));
+		(submitOrderPayment as any).mockResolvedValue({ payment_id: 'p9' });
+	});
+	afterEach(() => {
+		vi.useRealTimers();
+		vi.restoreAllMocks();
+	});
+
+	it('settles as Pending (รอตรวจสอบ), not Partial, while the slip is UNDER_REVIEW', async () => {
+		(storeGetOrder as any).mockResolvedValue(orderWith('UNDER_REVIEW', 0));
+		await submitPayment({ storeId: 's', orderId: 'o', submitRequest: baseReq });
+		await vi.advanceTimersByTimeAsync(1000);
+		expect(get(paymentModal).status).toBe(PaymentModalStatus.Pending);
+	});
+
+	it('still settles as Success once the slip is COMPLETED (e.g. auto-checked)', async () => {
+		(storeGetOrder as any).mockResolvedValue(orderWith('COMPLETED', 500));
+		await submitPayment({ storeId: 's', orderId: 'o', submitRequest: baseReq });
+		await vi.advanceTimersByTimeAsync(1000);
+		expect(get(paymentModal).status).toBe(PaymentModalStatus.Success);
 	});
 });
