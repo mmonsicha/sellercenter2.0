@@ -1294,7 +1294,7 @@
 						<ssk-button
 							width="full"
 							variant="outline"
-							themeColor="gray"
+							themeColor="primary"
 							on:click={_onPayLater}
 							disabled={hideCloseButton}
 							data-testid="order-payment.button.pay-later"
@@ -1377,7 +1377,7 @@
 				{#if showPayLater}
 					<ssk-button
 						variant="outline"
-						themeColor="gray"
+						themeColor="primary"
 						width="full"
 						on:click={_onPayLater}
 						disabled={hideCloseButton}
@@ -1429,7 +1429,7 @@
 				{#if showPayLater}
 					<ssk-button
 						variant="outline"
-						themeColor="gray"
+						themeColor="primary"
 						width="full"
 						on:click={_onPayLater}
 						disabled={hideCloseButton}
