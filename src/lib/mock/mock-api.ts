@@ -458,9 +458,9 @@ const postalCodeResponse = (code: string) => ({
 // digital line so that path is reviewable without a real backend.
 type MockVariant = { id: string; price: number; options: [string, string][]; image?: string };
 
-// Illustrations drawn for the mock catalogue (public/images/products/mock), so the
-// product grid reads like a shop instead of a wall of placeholders. Local `/images/`
-// paths pass straight through getImageUrl.
+// Product photos for the mock catalogue (public/images/products/mock, from Unsplash —
+// see SOURCES.md there), so the product grid reads like a shop instead of a wall of
+// placeholders. Local `/images/` paths pass straight through getImageUrl.
 const MOCK_IMAGE: Record<string, string> = {
 	p1: 'p1-tshirt-white',
 	p2: 'p2-jeans',
@@ -480,7 +480,7 @@ const MOCK_IMAGE: Record<string, string> = {
 	p16: 'p16-jacket'
 };
 const mockImages = (id: string, file = MOCK_IMAGE[id]) =>
-	file ? [{ id: `image_${id}`, image_url: `/images/products/mock/${file}.svg` }] : [];
+	file ? [{ id: `image_${id}`, image_url: `/images/products/mock/${file}.jpg` }] : [];
 
 const mkProduct = (
 	id: string,

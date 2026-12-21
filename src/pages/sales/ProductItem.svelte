@@ -110,22 +110,22 @@
 >
 	<div class="image-wrap">
 		<img src={getImageUrl(product_info.image)} alt={product_info.label} />
-		{#if hasVariant || stockTag}
-			<div class="badges">
-				{#if hasVariant}
-					<ssk-badge variant="solid" size="md" themeColor="white" color="#000000"
-						>{hasVariantBadgeText}</ssk-badge
-					>
-				{/if}
-				{#if stockTag}
-					<ssk-badge
-						variant="solid"
-						size="md"
-						themeColor={soldOut ? 'gray' : 'violet'}
-						color="#FFFFFF">{stockTag}</ssk-badge
-					>
-				{/if}
-			</div>
+		<!-- Two corners, never stacked: the stock tag top-left (it decides whether the item
+		     can be sold, so it is read first), "มีตัวเลือก" bottom-left where the team's
+		     card puts it. -->
+		{#if stockTag}
+			<ssk-badge
+				class="badge stock"
+				variant="solid"
+				size="md"
+				themeColor={soldOut ? 'gray' : 'violet'}
+				color="#FFFFFF">{stockTag}</ssk-badge
+			>
+		{/if}
+		{#if hasVariant}
+			<ssk-badge class="badge options" variant="solid" size="md" themeColor="white" color="#000000"
+				>{hasVariantBadgeText}</ssk-badge
+			>
 		{/if}
 	</div>
 	<div class="card-content">
@@ -166,14 +166,18 @@
 	}
 
 	/* Only positioning — ssk-badge owns its sizing and typography. */
-	.badges {
+	.badge {
 		position: absolute;
 		left: 8px;
-		right: 8px;
+	}
+	.badge.stock {
+		top: 8px;
+	}
+	.badge.options {
 		bottom: 8px;
-		display: flex;
-		flex-wrap: wrap;
-		gap: 4px;
+		/* a white pill over a white product photo (เสื้อขาว, หมวกขาว) needs an edge */
+		border-radius: 999px;
+		box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
 	}
 
 	.stock-line {

@@ -1,9 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400">
-<rect width="400" height="400" fill="#EFF6FF"/>
-<ellipse cx="200" cy="350" rx="130" ry="14" fill="#000" opacity=".08"/>
-<path d="M140 90 L95 110 L60 170 L105 195 L125 165 L125 330 L275 330 L275 165 L295 195 L340 170 L305 110 L260 90 Q250 125 200 125 Q150 125 140 90 Z" fill="#DCEBFF" stroke="#90AFD6" stroke-width="4" stroke-linejoin="round"/>
-<path d="M160 95 Q200 140 240 95" fill="none" stroke="#90AFD6" stroke-width="4"/>
-<text x="200" y="235" text-anchor="middle" font-family="sans-serif" font-size="40" font-weight="700" fill="#2563EB" font-style="italic">Name</text>
-<path d="M290 260 L340 210" stroke="#9CA3AF" stroke-width="5" stroke-linecap="round"/><circle cx="342" cy="207" r="4" fill="#9CA3AF"/>
-<path d="M290 260 Q300 280 280 290 Q250 300 240 255" fill="none" stroke="#2563EB" stroke-width="3"/>
-</svg>
