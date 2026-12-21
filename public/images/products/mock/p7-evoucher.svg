@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400">
+<rect width="400" height="400" fill="#FFF4E5"/>
+<ellipse cx="200" cy="350" rx="130" ry="14" fill="#000" opacity=".08"/>
+<rect x="70" y="120" width="260" height="160" rx="20" fill="#F08A24"/>
+<circle cx="70" cy="200" r="22" fill="#fff" opacity=".9"/><circle cx="330" cy="200" r="22" fill="#fff" opacity=".9"/>
+<path d="M250 130 V270" stroke="#FFD3A1" stroke-width="4" stroke-dasharray="10 8"/>
+<text x="160" y="215" text-anchor="middle" font-family="sans-serif" font-size="44" font-weight="700" fill="#fff">฿500</text>
+<text x="160" y="250" text-anchor="middle" font-family="sans-serif" font-size="20" fill="#fff" opacity=".85">VOUCHER</text>
+</svg>

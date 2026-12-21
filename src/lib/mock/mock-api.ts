@@ -456,7 +456,31 @@ const postalCodeResponse = (code: string) => ({
 // multi-parcel cart (badges, การจัดส่ง row, the parcel drawer) was unreachable in the
 // offline shell no matter what you put in the basket. The catalogue below carries a
 // digital line so that path is reviewable without a real backend.
-type MockVariant = { id: string; price: number; options: [string, string][] };
+type MockVariant = { id: string; price: number; options: [string, string][]; image?: string };
+
+// Illustrations drawn for the mock catalogue (public/images/products/mock), so the
+// product grid reads like a shop instead of a wall of placeholders. Local `/images/`
+// paths pass straight through getImageUrl.
+const MOCK_IMAGE: Record<string, string> = {
+	p1: 'p1-tshirt-white',
+	p2: 'p2-jeans',
+	p3: 'p3-cap',
+	p4: 'p4-socks',
+	p5: 'p5-sneakers',
+	p6: 'p6-tote',
+	p7: 'p7-evoucher',
+	p8: 'p8-giftcard',
+	p9: 'p9-gamecode',
+	p10: 'p10-photo-course',
+	p11: 'p11-ebook',
+	p12: 'p12-eticket',
+	p13: 'p13-giftwrap',
+	p14: 'p14-embroidery',
+	p15: 'p15-mug',
+	p16: 'p16-jacket'
+};
+const mockImages = (id: string, file = MOCK_IMAGE[id]) =>
+	file ? [{ id: `image_${id}`, image_url: `/images/products/mock/${file}.svg` }] : [];
 
 const mkProduct = (
 	id: string,
@@ -472,7 +496,7 @@ const mkProduct = (
 	type,
 	// A product with options carries its prices on the variants (minMaxPrice).
 	price: variants.length ? 0 : price,
-	images: [],
+	images: mockImages(id),
 	// The variant name is its option values joined with "/" — the same string the variant
 	// modal builds (combinedValues) to find the chosen variant and key the cart line.
 	variant: variants.map((v) => ({
@@ -480,7 +504,10 @@ const mkProduct = (
 		name: v.options.map(([, value]) => value).join('/'),
 		sku: `${code}-${v.id}`,
 		price: v.price,
-		images: [],
+		// A variant without its own picture still carries the product's: pis-adapter turns
+		// an empty list into the placeholder, which would replace the product's picture
+		// in the variant modal.
+		images: v.image ? mockImages(v.id, v.image) : mockImages(id),
 		variant_combination: v.options.map(([key, value]) => ({ key, value }))
 	})),
 	customer_inputs: []
@@ -508,6 +535,7 @@ const PIS_PRODUCTS = [
 		},
 		{
 			id: 'p1v3',
+			image: 'p1-tshirt-black',
 			price: 390,
 			options: [
 				['สี', 'ดำ'],
@@ -516,6 +544,7 @@ const PIS_PRODUCTS = [
 		},
 		{
 			id: 'p1v4',
+			image: 'p1-tshirt-black',
 			price: 420,
 			options: [
 				['สี', 'ดำ'],

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400">
+<rect width="400" height="400" fill="#F2EEFF"/>
+<ellipse cx="200" cy="350" rx="130" ry="14" fill="#000" opacity=".08"/>
+<path d="M80 140 H320 V180 Q300 180 300 200 Q300 220 320 220 V260 H80 V220 Q100 220 100 200 Q100 180 80 180 Z" fill="#7B5CD6"/>
+<path d="M250 145 V255" stroke="#D3C6F5" stroke-width="4" stroke-dasharray="8 7"/>
+<text x="165" y="210" text-anchor="middle" font-family="sans-serif" font-size="34" font-weight="700" fill="#fff">TICKET</text>
+<path d="M285 185 l5 10 11 2 -8 8 2 11 -10 -5 -10 5 2 -11 -8 -8 11 -2 Z" fill="#FFD45C"/>
+</svg>
