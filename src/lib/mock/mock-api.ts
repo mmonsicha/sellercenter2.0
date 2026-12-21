@@ -456,30 +456,90 @@ const postalCodeResponse = (code: string) => ({
 // multi-parcel cart (badges, การจัดส่ง row, the parcel drawer) was unreachable in the
 // offline shell no matter what you put in the basket. The catalogue below carries a
 // digital line so that path is reviewable without a real backend.
+type MockVariant = { id: string; price: number; options: [string, string][] };
+
 const mkProduct = (
 	id: string,
 	code: string,
 	name: string,
 	price: number,
-	type: 'physical' | 'digital' | 'service' = 'physical'
+	type: 'physical' | 'digital' | 'service' = 'physical',
+	variants: MockVariant[] = []
 ) => ({
 	id,
 	code,
 	name,
 	type,
-	price,
+	// A product with options carries its prices on the variants (minMaxPrice).
+	price: variants.length ? 0 : price,
 	images: [],
-	variant: [],
+	// The variant name is its option values joined with "/" — the same string the variant
+	// modal builds (combinedValues) to find the chosen variant and key the cart line.
+	variant: variants.map((v) => ({
+		id: v.id,
+		name: v.options.map(([, value]) => value).join('/'),
+		sku: `${code}-${v.id}`,
+		price: v.price,
+		images: [],
+		variant_combination: v.options.map(([key, value]) => ({ key, value }))
+	})),
 	customer_inputs: []
 });
 
 const PIS_PRODUCTS = [
-	mkProduct('p1', 'SKU-p1', 'เสื้อยืดคอตตอน', 390),
-	mkProduct('p2', 'SKU-p2', 'กางเกงยีนส์', 510),
+	// PAT-2888 stock cases — same products as the PO prototype, with พร้อมขาย and
+	// pre-order in MOCK_STOCK below.
+	mkProduct('p1', 'SKU-p1', 'เสื้อยืดคอตตอน', 390, 'physical', [
+		{
+			id: 'p1v1',
+			price: 390,
+			options: [
+				['สี', 'ขาว'],
+				['ไซซ์', 'M']
+			]
+		},
+		{
+			id: 'p1v2',
+			price: 390,
+			options: [
+				['สี', 'ขาว'],
+				['ไซซ์', 'L']
+			]
+		},
+		{
+			id: 'p1v3',
+			price: 390,
+			options: [
+				['สี', 'ดำ'],
+				['ไซซ์', 'L']
+			]
+		},
+		{
+			id: 'p1v4',
+			price: 420,
+			options: [
+				['สี', 'ดำ'],
+				['ไซซ์', 'XL']
+			]
+		}
+	]),
+	mkProduct('p2', 'SKU-p2', 'กางเกงยีนส์', 890, 'physical', [
+		{ id: 'p2v1', price: 890, options: [['เอว', '32']] },
+		{ id: 'p2v2', price: 890, options: [['เอว', '34']] }
+	]),
 	mkProduct('p3', 'SKU-p3', 'หมวกแก๊ป', 250),
 	mkProduct('p4', 'SKU-p4', 'ถุงเท้า', 50),
-	mkProduct('p5', 'SKU-p5', 'รองเท้าผ้าใบ', 1200),
-	mkProduct('p6', 'SKU-p6', 'กระเป๋าผ้า', 320),
+	mkProduct('p5', 'SKU-p5', 'รองเท้าผ้าใบ', 1200, 'physical', [
+		{ id: 'p5v1', price: 1200, options: [['เบอร์', '42']] },
+		{ id: 'p5v2', price: 1200, options: [['เบอร์', '43']] }
+	]),
+	mkProduct('p6', 'SKU-p6', 'กระเป๋าผ้าลายใหม่', 320),
+	mkProduct('p15', 'SKU-p15', 'แก้วเซรามิก', 180),
+	mkProduct('p16', 'SKU-p16', 'แจ็กเก็ตรุ่นใหม่', 1590, 'physical', [
+		{ id: 'p16v1', price: 1590, options: [['ไซซ์', 'S']] },
+		{ id: 'p16v2', price: 1590, options: [['ไซซ์', 'M']] },
+		{ id: 'p16v3', price: 1590, options: [['ไซซ์', 'L']] }
+	]),
 	// Digital lines — the ones that force a parcel split and need an email destination.
 	// Several of them on purpose: two digital items in one cart must still collapse into
 	// a SINGLE ดิจิทัล parcel, which is the rule most likely to regress unnoticed.
@@ -511,6 +571,63 @@ const pisProducts = (params?: { type?: string; keyword?: string }) => {
 	);
 
 	return { results, total: results.length };
+};
+
+/* ------------------------------------------------------- stock (PAT-2888) */
+// พร้อมขาย at the selling branch + pre-order per variant (a product with no options is
+// keyed by its own id). One row per case the card lists:
+//   p1 เสื้อยืด     several options, one of them 0          → "พร้อมขาย N จาก X ตัวเลือก"
+//   p2 กางเกงยีนส์  every option 0, no pre-order            → สินค้าหมด
+//   p3 หมวกแก๊ป     plenty                                  → พร้อมขาย 8
+//   p4 ถุงเท้า      1 left                                  → ในตะกร้าครบแล้ว after one
+//   p5 รองเท้าผ้าใบ 42 has 3 + pre-order 14 days, 43 is 0   → "มี Pre-order", split at POS
+//   p6 กระเป๋าผ้า   0 + pre-order 30 days                   → "พร้อมขาย 0 สั่งจองได้"
+//   p15 แก้ว        0, no pre-order, no options             → สินค้าหมด
+//   p16 แจ็กเก็ต    every option pre-order (21 days)         → tag "Pre-order"
+// Services and digital products are never asked for.
+const MOCK_STOCK: Record<string, { available: number; preorder?: number }> = {
+	p1v1: { available: 12 },
+	p1v2: { available: 5 },
+	p1v3: { available: 2 },
+	p1v4: { available: 0 },
+	p2v1: { available: 0 },
+	p2v2: { available: 0 },
+	p3: { available: 8 },
+	p4: { available: 1 },
+	p5v1: { available: 3, preorder: 14 },
+	p5v2: { available: 0 },
+	p6: { available: 0, preorder: 30 },
+	p15: { available: 0 },
+	p16v1: { available: 0, preorder: 21 },
+	p16v2: { available: 0, preorder: 21 },
+	p16v3: { available: 2, preorder: 21 }
+};
+
+// Review the stock edge cases offline: localStorage['mock:stock'] =
+//   'sold'   another channel sold one of every variant since the page loaded
+//   'closed' the store switched pre-order off on every variant
+//   'down'   the inventory service does not answer (the call fails with 503)
+// then press รีเฟรช (or add a product). Read on every request, so it can change mid-sale.
+const mockStockMode = (): string =>
+	(typeof localStorage !== 'undefined' && localStorage.getItem('mock:stock')) || '';
+
+const stockAvailability = (variantIds: string[]) => {
+	const mode = mockStockMode();
+	return {
+		as_of: new Date().toISOString(),
+		items: variantIds
+			.filter((id) => id in MOCK_STOCK)
+			.map((id) => {
+				const row = MOCK_STOCK[id];
+				const preorder = mode !== 'closed' && row.preorder !== undefined;
+				return {
+					variant_id: id,
+					available: Math.max(0, row.available - (mode === 'sold' ? 1 : 0)),
+					pre_order_enabled: preorder,
+					pre_order_lead_days: preorder ? row.preorder : 0
+				};
+			})
+	};
 };
 
 /* ------------------------------------------------------- payment channels */
@@ -879,6 +996,19 @@ export function getMockAdapter(): AxiosAdapter {
 		}
 
 		if (method === 'post') {
+			// PAT-2888 พร้อมขาย read (path TBD by BE, see service/stock-rest.ts)
+			if (path === 'inventory/availability' || path.endsWith('/inventory/availability')) {
+				if (mockStockMode() === 'down')
+					return Promise.reject(
+						Object.assign(new Error('inventory unavailable'), {
+							isAxiosError: true,
+							config,
+							response: { status: 503, data: { error_code: 'inventory_unavailable' } }
+						})
+					);
+				const body = (parseBody(config.data) ?? {}) as { variant_ids?: string[] };
+				return ok(config, stockAvailability(body.variant_ids ?? []));
+			}
 			// Checkout: create the order in memory so the id handed back is retrievable.
 			if (/\/store\/[^/]+\/order$/.test(path)) {
 				const id = nextOrderId++;
