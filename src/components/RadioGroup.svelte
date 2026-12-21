@@ -3,6 +3,12 @@
 		id?: string;
 		value: string;
 		label: string;
+		/** small second line under the label, e.g. stock left (PAT-2888) */
+		hint?: string;
+		/** tone of the hint: muted (default), warning (pre-order) or danger (sold out) */
+		hintTone?: 'muted' | 'preorder' | 'danger';
+		/** cannot be picked; tapping the card does nothing */
+		disabled?: boolean;
 	};
 	export var label: string;
 	export var name: string;
@@ -29,7 +35,7 @@
 		const input = (e.currentTarget as HTMLElement).querySelector(
 			`input[name="${name}"]`
 		) as HTMLInputElement;
-		if (input && !input.checked) {
+		if (input && !input.checked && !input.disabled) {
 			input.checked = true;
 			_onValueChange(e);
 		}
@@ -45,16 +51,20 @@
 	</ssk-text>
 	<div class="items" style={`--template: ${template};`}>
 		{#each options as opt}
-			<div on:click={_onDivClick}>
+			<div on:click={_onDivClick} class:disabled={opt.disabled} class:with-hint={!!opt.hint}>
 				<input
 					type="radio"
 					id={opt.id}
 					{name}
 					value={opt.value}
 					checked={defaultValue === opt.value}
+					disabled={opt.disabled}
 					on:change={_onValueChange}
 				/>
 				<label for={name}>{opt.label}</label>
+				{#if opt.hint}
+					<span class="hint {opt.hintTone ?? 'muted'}">{opt.hint}</span>
+				{/if}
 			</div>
 		{/each}
 	</div>
@@ -83,6 +93,50 @@
 		cursor: pointer;
 		width: 100%;
 		white-space: nowrap;
+	}
+
+	/* PAT-2888 — a card with a stock line under its label: two lines, 48px touch target,
+	   and wraps to a new row rather than squeezing when there are many values. */
+	.items:has(.with-hint) {
+		flex-wrap: wrap;
+	}
+	.items > div.with-hint {
+		display: grid;
+		grid-template-columns: auto 1fr;
+		align-items: center;
+		column-gap: 0.25rem;
+		min-height: 48px;
+		min-width: 96px;
+		flex: 1 1 96px;
+		width: auto;
+		box-sizing: border-box;
+	}
+	.items > div.with-hint .hint {
+		grid-column: 2;
+		font-size: 0.8125rem;
+		line-height: 1.2;
+		white-space: normal;
+	}
+	.hint.muted {
+		color: var(--ssk-colors-gray-500);
+	}
+	.hint.preorder {
+		color: var(--ssk-colors-violet-600, #7c3aed);
+	}
+	.hint.danger {
+		color: var(--ssk-colors-red-500, #ef4444);
+	}
+	.items > div.disabled {
+		cursor: not-allowed;
+		background: var(--ssk-colors-gray-50);
+		color: var(--ssk-colors-gray-400);
+	}
+	.items > div.disabled label,
+	.items > div.disabled input {
+		cursor: not-allowed;
+	}
+	.items > div.disabled input {
+		opacity: 0.45;
 	}
 
 	@supports (-webkit-appearance: none) or (-moz-appearance: none) {

@@ -9,6 +9,9 @@
 		toggleAddVariantModal
 	} from '$stores/variant/variant-handler-modal';
 
+	import { i18nKW } from '$stores/i18n';
+	import { stockStore } from '$stores/stock/stock';
+	import { pickVariant, productStock, productStockLine } from '$lib/entities/stock/stock-view';
 	import { formatPriceWithBath } from '$utils/format-number';
 	import { getImageUrl } from '$utils/image-url';
 	import {
@@ -20,6 +23,20 @@
 
 	export let product_info: SaleProduct;
 	export let compact: boolean = false;
+
+	// "มีตัวเลือก" badge — the team's affordance (sellercenter-frontend 4b5e6fd1): same
+	// key, same white pill, so the two branches converge rather than diverge. NOT SEEDED
+	// YET, so the Thai fallback is what renders today.
+	const BADGE_HASVARIANT_KEY = 'patona-sellercenter-sales-badge-hasvariant';
+	$: hasVariantBadgeText = $i18nKW[BADGE_HASVARIANT_KEY] ?? 'มีตัวเลือก';
+	$: hasVariant = !!product_info.variant && product_info.variant.length > 0;
+
+	// PAT-2888 — one stock tag at most next to it, and พร้อมขาย under the price. A sold-out
+	// product (0 everywhere, no pre-order) is dimmed and cannot be added, on every channel.
+	$: stock = productStock(product_info, $stockStore.byKey);
+	$: soldOut = !!stock?.soldOut;
+	$: stockTag = soldOut ? 'สินค้าหมด' : stock?.allPreorder ? 'Pre-order' : '';
+	$: stockLine = productStockLine(stock);
 	var variantPrice: number = 0;
 	var variantImage: string;
 	var variantSku: string;
@@ -27,7 +44,9 @@
 	function getDefaultVariant(pInfo: SaleProduct): TCartOptions[] {
 		var cartOpt: TCartOptions[] = [];
 		if (pInfo.variant && pInfo.variant.length > 0) {
-			const vComb: SaleVariant = pInfo.variant[0];
+			// open on a variant that can be sold, not simply the first one
+			const vComb: SaleVariant =
+				pickVariant(pInfo.product_id, pInfo.variant, $stockStore.byKey) ?? pInfo.variant[0];
 			if (vComb.variant_combination) {
 				vComb.variant_combination.map((cb) => {
 					cartOpt.push({
@@ -41,6 +60,7 @@
 	}
 
 	function _onClickItem() {
+		if (soldOut) return;
 		setCartItemDefault();
 		setDefaultCustomerInput();
 		if (product_info.variant && product_info.variant.length != 0) {
@@ -81,8 +101,33 @@
 	}
 </script>
 
-<div class="card" class:compact on:click={_onClickItem}>
-	<img src={getImageUrl(product_info.image)} alt={product_info.label} />
+<div
+	class="card"
+	class:compact
+	class:sold-out={soldOut}
+	aria-disabled={soldOut}
+	on:click={_onClickItem}
+>
+	<div class="image-wrap">
+		<img src={getImageUrl(product_info.image)} alt={product_info.label} />
+		{#if hasVariant || stockTag}
+			<div class="badges">
+				{#if hasVariant}
+					<ssk-badge variant="solid" size="md" themeColor="white" color="#000000"
+						>{hasVariantBadgeText}</ssk-badge
+					>
+				{/if}
+				{#if stockTag}
+					<ssk-badge
+						variant="solid"
+						size="md"
+						themeColor={soldOut ? 'gray' : 'violet'}
+						color="#FFFFFF">{stockTag}</ssk-badge
+					>
+				{/if}
+			</div>
+		{/if}
+	</div>
 	<div class="card-content">
 		<!-- Same 16px as the product's name in the cart row: the item reads identically in
 		     the place you pick it and the place it lands. Price stays 16px too — the
@@ -91,6 +136,11 @@
 		<ssk-text color="primary" size={compact ? 'sm' : 'md'}
 			>{formatPriceWithBath(product_info.price.min, product_info.price.max)}</ssk-text
 		>
+		{#if stockLine}
+			<div class="stock-line" class:preorder={stock && stock.available === 0}>
+				<ssk-text size="sm">{stockLine}</ssk-text>
+			</div>
+		{/if}
 	</div>
 </div>
 
@@ -102,10 +152,43 @@
 		cursor: pointer;
 	}
 
+	.image-wrap {
+		position: relative;
+	}
+
 	img {
 		width: 100%;
 		aspect-ratio: 1 / 1;
 		object-fit: cover;
+		/* the wrapper makes the img an inline child — without this its baseline gap would
+		   push the badges off the bottom edge of the image */
+		display: block;
+	}
+
+	/* Only positioning — ssk-badge owns its sizing and typography. */
+	.badges {
+		position: absolute;
+		left: 8px;
+		right: 8px;
+		bottom: 8px;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 4px;
+	}
+
+	.stock-line {
+		color: var(--ssk-colors-gray-500);
+	}
+	.stock-line.preorder {
+		color: var(--ssk-colors-violet-600, #7c3aed);
+	}
+
+	.card.sold-out {
+		cursor: not-allowed;
+	}
+	.card.sold-out img,
+	.card.sold-out .card-content {
+		opacity: 0.5;
 	}
 
 	.card-content {

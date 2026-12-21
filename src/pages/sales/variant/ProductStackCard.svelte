@@ -9,6 +9,8 @@
 	export var img: string = '/images/products/default-product-image.png';
 	export var product_name: string;
 	export var qty: number = 1;
+	/** PAT-2888 — "พร้อมขาย N (ในตะกร้า X)" for the chosen variant; empty hides it. */
+	export var note: string = '';
 
 	function _onUpdateItemQty() {
 		if ($showEditVariantModal) setIsUpdate(true);
@@ -23,6 +25,9 @@
 	<div class="detail">
 		<div class="name"><ssk-text>{product_name}</ssk-text></div>
 		<div class="price"><ssk-text color="primary">{price}</ssk-text></div>
+		{#if note}
+			<div class="note"><ssk-text size="sm" color="gray">{note}</ssk-text></div>
+		{/if}
 	</div>
 	<div class="qty">
 		<CustomInputNumber

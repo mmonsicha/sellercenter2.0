@@ -7,7 +7,9 @@
 	import { ErrorCode } from '$lib/entities/error/error';
 	import { FullfilmentType } from '$lib/entities/order/order';
 	import { makeOrderReceiptData } from '$lib/paper-template/template-handler';
-	import { AddCartItem, UpdateCartItem } from '$stores/cart/cart';
+	import { AddCartItem, UpdateCartItem, cartListInfo } from '$stores/cart/cart';
+	import { loadStockFor, resetStock, stockStore } from '$stores/stock/stock';
+	import { isSellableChoice, stockNote } from '$lib/entities/stock/stock-view';
 	import { cartItemInfo, currentCartId } from '$stores/cart/cart-item';
 	import { currentCompany } from '$stores/company/current-company';
 	import { configurationStore } from '$stores/configuration';
@@ -342,10 +344,41 @@
 			lastLoadKey = loadKey;
 			if ($location.pathname === '/sales' && currentCompanyId && currentStoreId) {
 				resetSalesProductList();
+				// พร้อมขาย is per branch: never carry one branch's numbers into another.
+				resetStock();
 				loadPromise = loadInitialSales();
 			}
 		}
 	}
+
+	// PAT-2888 — read พร้อมขาย for whatever the product list now shows (first page, a tab,
+	// a search, the next page). Keyed on the list itself so a re-render doesn't re-ask.
+	let stockLoadedFor: unknown;
+	$: if ($salesProductList.data && $salesProductList.data !== stockLoadedFor && currentStoreId) {
+		stockLoadedFor = $salesProductList.data;
+		void loadStockFor(currentStoreId, $salesProductList.data);
+	}
+
+	// The variant modal's note under the price, and whether its choice can go in the cart.
+	// "ในตะกร้า" counts the other lines of the same variant — while editing a line, not
+	// that line itself, since its qty is the one being changed.
+	$: inCartQty = $cartListInfo.data
+		.filter(
+			(l) =>
+				l.product_id === $cartItemInfo.product_id &&
+				!($showEditVariantModal && l.lineId === $currentCartId)
+		)
+		.reduce((sum, l) => sum + l.qty, 0);
+	$: variantStockNote = stockNote($stockStore.byKey[$cartItemInfo.product_id], inCartQty);
+	$: chosenOptions = Object.fromEntries(($cartItemInfo.options ?? []).map((o) => [o.key, o.value]));
+	$: variantSellable =
+		!$selectedProductInfo.variant?.length ||
+		isSellableChoice(
+			$selectedProductInfo.product_id,
+			$selectedProductInfo.variant,
+			$stockStore.byKey,
+			chosenOptions
+		);
 
 	// Customer display (DES-2230 L2, demo): mirror the cart to the second screen.
 	const customerDisplayEnabled = isPaymentV3Enabled();
@@ -395,6 +428,7 @@
 			img={$cartItemInfo.image}
 			price={formatPriceWithBath($cartItemInfo.price)}
 			qty={$cartItemInfo.qty}
+			note={variantStockNote}
 		/>
 		<Variant
 			bind:price={$cartItemInfo.price}
@@ -413,7 +447,11 @@
 				fallbackLang="default"
 			/>
 		</ssk-button>
-		<ssk-button width="full" on:click={_onOk} disabled={$showAddVariantModal ? false : !$isUpdate}>
+		<ssk-button
+			width="full"
+			on:click={_onOk}
+			disabled={!variantSellable || ($showAddVariantModal ? false : !$isUpdate)}
+		>
 			<ssk-i18n-translate key={_okText} lang={$currentLanguage.code} fallbackLang="default" />
 			{formatPriceWithBath($cartItemInfo.price * qty)}
 		</ssk-button>

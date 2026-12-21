@@ -1,0 +1,139 @@
+import type { SaleProduct, SaleVariant } from '$lib/entities/sale/sale';
+import { lineKey, usesStock, type VariantStock } from './stock';
+
+// PAT-2888 — what the product grid and the variant picker say about พร้อมขาย.
+//
+// Rules agreed for the create-order page:
+// - 0 พร้อมขาย and no pre-order → cannot be picked, on every channel.
+// - Pre-order items can be picked at 0; the wait is shown in days.
+// - A product card carries at most one stock tag: "สินค้าหมด" when no variant can be
+//   sold, "Pre-order" when every variant takes pre-orders. A product where only some
+//   variants take pre-orders gets no tag (wording pending PO), only its line.
+
+type ByKey = Record<string, VariantStock>;
+
+/** Whether a variant can go in the cart. Unknown stock never blocks a sale. */
+export const canSell = (s?: VariantStock) => !s || s.available > 0 || s.preorder;
+
+export type ProductStock = {
+	/** พร้อมขาย summed over the variants */
+	available: number;
+	soldOut: boolean;
+	/** every variant takes pre-orders */
+	allPreorder: boolean;
+	/** shortest wait among pre-order variants that are out of stock, in days */
+	leadDays?: number;
+};
+
+const variantKeys = (p: SaleProduct): string[] =>
+	p.variant?.length ? p.variant.map((v) => lineKey(p.product_id, v.name)) : [lineKey(p.product_id)];
+
+/**
+ * The card summary, or undefined when the product carries no stock (service, digital)
+ * or its numbers have not arrived yet — the card then shows nothing rather than a guess.
+ */
+export function productStock(p: SaleProduct, byKey: ByKey): ProductStock | undefined {
+	if (!usesStock(p.type)) return undefined;
+	const all = variantKeys(p).map((k) => byKey[k]);
+	if (!all.length || all.some((s) => !s)) return undefined;
+	const stocks = all as VariantStock[];
+	const waits = stocks.filter((s) => s.available === 0 && s.preorder).map((s) => s.leadDays);
+	return {
+		available: stocks.reduce((sum, s) => sum + s.available, 0),
+		soldOut: stocks.every((s) => !canSell(s)),
+		allPreorder: stocks.every((s) => s.preorder),
+		leadDays: waits.length ? Math.min(...waits) : undefined
+	};
+}
+
+/** The line under the price on a product card. Empty when there is nothing to say. */
+export function productStockLine(s?: ProductStock): string {
+	if (!s || s.soldOut) return '';
+	if (s.available > 0) return `พร้อมขาย ${s.available}`;
+	return s.leadDays ? `Pre-order · รอประมาณ ${s.leadDays} วัน` : 'Pre-order';
+}
+
+const valueOf = (v: SaleVariant, key: string) =>
+	v.variant_combination?.find((c) => c.key === key)?.value;
+
+const matches = (v: SaleVariant, chosen: Record<string, string>) =>
+	Object.entries(chosen).every(([k, val]) => valueOf(v, k) === val);
+
+export type OptionState = 'in-stock' | 'preorder' | 'sold-out' | 'missing' | 'plain';
+export type OptionHint = { state: OptionState; text: string; disabled: boolean };
+
+const PLAIN: OptionHint = { state: 'plain', text: '', disabled: false };
+
+/**
+ * What a radio card in the variant picker says.
+ *
+ * The last option dimension names one exact variant (given what is chosen in the
+ * dimensions before it), so it shows that variant's count, "Pre-order N วัน" or "หมด",
+ * or "ไม่มี" when the shop does not make that combination. An earlier dimension only says
+ * "หมด" when every variant under that value is sold out.
+ */
+export function optionHint(
+	productId: string,
+	variants: SaleVariant[],
+	keys: string[],
+	selected: Record<string, string>,
+	dimIdx: number,
+	value: string,
+	byKey: ByKey
+): OptionHint {
+	const key = keys[dimIdx];
+	if (dimIdx < keys.length - 1) {
+		const under = variants.filter((v) => valueOf(v, key) === value);
+		const allOut =
+			under.length > 0 && under.every((v) => !canSell(byKey[lineKey(productId, v.name)]));
+		return allOut ? { state: 'sold-out', text: 'หมด', disabled: true } : PLAIN;
+	}
+
+	const chosen: Record<string, string> = {};
+	keys.slice(0, -1).forEach((k) => (chosen[k] = selected[k]));
+	chosen[key] = value;
+	const exact = variants.find((v) => matches(v, chosen));
+	if (!exact) return { state: 'missing', text: 'ไม่มี', disabled: true };
+
+	const s = byKey[lineKey(productId, exact.name)];
+	if (!s) return PLAIN;
+	if (s.available > 0) return { state: 'in-stock', text: `${s.available} ชิ้น`, disabled: false };
+	if (s.preorder)
+		return { state: 'preorder', text: `Pre-order ${s.leadDays} วัน`, disabled: false };
+	return { state: 'sold-out', text: 'หมด', disabled: true };
+}
+
+/**
+ * The variant to land on: the first one that can be sold, holding `keep` fixed when given
+ * (the value the cashier just tapped). Falls back to the first variant matching `keep`,
+ * then the first variant, so the picker never opens on nothing.
+ */
+export function pickVariant(
+	productId: string,
+	variants: SaleVariant[],
+	byKey: ByKey,
+	keep: Record<string, string> = {}
+): SaleVariant | undefined {
+	const pool = variants.filter((v) => matches(v, keep));
+	return pool.find((v) => canSell(byKey[lineKey(productId, v.name)])) ?? pool[0] ?? variants[0];
+}
+
+/** True when the chosen options name a variant that exists and can be sold. */
+export function isSellableChoice(
+	productId: string,
+	variants: SaleVariant[],
+	byKey: ByKey,
+	chosen: Record<string, string>
+): boolean {
+	const v = variants.find((x) => matches(x, chosen));
+	return !!v && canSell(byKey[lineKey(productId, v.name)]);
+}
+
+/** The modal's note under the price: "พร้อมขาย N (ในตะกร้า X)". */
+export function stockNote(s: VariantStock | undefined, inCart: number): string {
+	if (!s) return '';
+	const cart = inCart > 0 ? ` (ในตะกร้า ${inCart})` : '';
+	if (s.available > 0) return `พร้อมขาย ${s.available}${cart}`;
+	if (s.preorder) return `Pre-order · พร้อมรับประมาณ ${s.leadDays} วัน${cart}`;
+	return `สินค้าหมด${cart}`;
+}
