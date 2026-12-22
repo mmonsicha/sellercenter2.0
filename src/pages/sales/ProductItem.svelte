@@ -10,11 +10,8 @@
 	} from '$stores/variant/variant-handler-modal';
 
 	import { i18nKW } from '$stores/i18n';
-	import { cartListInfo } from '$stores/cart/cart';
-	import { stockMarketplace, stockStore } from '$stores/stock/stock';
-	import { lineKey } from '$lib/entities/stock/stock';
-	import { pickVariant, productStock, productStockLine } from '$lib/entities/stock/stock-view';
-	import { maxQtyFor } from '$lib/entities/stock/cart-stock';
+	import { netStock } from '$stores/stock/stock';
+	import { pickVariant, productBadge, productStock } from '$lib/entities/stock/stock-view';
 	import { formatPriceWithBath } from '$utils/format-number';
 	import { getImageUrl } from '$utils/image-url';
 	import {
@@ -34,29 +31,13 @@
 	$: hasVariantBadgeText = $i18nKW[BADGE_HASVARIANT_KEY] ?? 'มีตัวเลือก';
 	$: hasVariant = !!product_info.variant && product_info.variant.length > 0;
 
-	// PAT-2888 — one stock tag at most next to it, and พร้อมขาย under the price. A sold-out
-	// product (0 everywhere, no pre-order) is dimmed and cannot be added, on every channel.
-	$: stock = productStock(product_info, $stockStore.byKey);
+	// PAT-2888 — one stock badge beside it, on พร้อมขาย after the cart: "พร้อมขาย X ชิ้น"
+	// (green), "Pre-order · N วัน" (amber) or "สินค้าหมด" (gray). Sold out — at the
+	// warehouse or picked down to 0 — is dimmed and cannot be added.
+	$: stock = productStock(product_info, $netStock);
 	$: soldOut = !!stock?.soldOut;
-	$: stockTag = soldOut ? 'สินค้าหมด' : stock?.allPreorder ? 'Pre-order' : '';
-	// Pieces of this product in the cart, every variant and pile ("p1" and "p1-ขาว/M").
-	$: inCart = $cartListInfo.data
-		.filter(
-			(l) =>
-				l.product_id === product_info.product_id ||
-				l.product_id.startsWith(`${product_info.product_id}-`)
-		)
-		.reduce((sum, l) => sum + l.qty, 0);
-	// "ในตะกร้าครบแล้ว": every piece of a product without options is already in the cart
-	// (not pre-order, not marketplace). A product with options is capped per variant in
-	// the modal instead.
-	$: full =
-		!soldOut &&
-		!hasVariant &&
-		maxQtyFor($stockStore.byKey[lineKey(product_info.product_id)], inCart, $stockMarketplace) === 0;
-	$: stockLine = full
-		? 'ในตะกร้าครบแล้ว'
-		: productStockLine(stock) + (stock && inCart ? ` (ในตะกร้า ${inCart})` : '');
+	$: badge = productBadge(stock);
+	const BADGE_THEME = { success: 'success', pending: 'amber', gray: 'gray' } as const;
 	var variantPrice: number = 0;
 	var variantImage: string;
 	var variantSku: string;
@@ -66,7 +47,7 @@
 		if (pInfo.variant && pInfo.variant.length > 0) {
 			// open on a variant that can be sold, not simply the first one
 			const vComb: SaleVariant =
-				pickVariant(pInfo.product_id, pInfo.variant, $stockStore.byKey) ?? pInfo.variant[0];
+				pickVariant(pInfo.product_id, pInfo.variant, $netStock) ?? pInfo.variant[0];
 			if (vComb.variant_combination) {
 				vComb.variant_combination.map((cb) => {
 					cartOpt.push({
@@ -80,7 +61,7 @@
 	}
 
 	function _onClickItem() {
-		if (soldOut || full) return;
+		if (soldOut) return;
 		setCartItemDefault();
 		setDefaultCustomerInput();
 		if (product_info.variant && product_info.variant.length != 0) {
@@ -124,8 +105,8 @@
 <div
 	class="card"
 	class:compact
-	class:sold-out={soldOut || full}
-	aria-disabled={soldOut || full}
+	class:sold-out={soldOut}
+	aria-disabled={soldOut}
 	on:click={_onClickItem}
 >
 	<div class="image-wrap">
@@ -133,13 +114,13 @@
 		<!-- Two corners, never stacked: the stock tag top-left (it decides whether the item
 		     can be sold, so it is read first), "มีตัวเลือก" bottom-left where the team's
 		     card puts it. -->
-		{#if stockTag}
+		{#if badge}
 			<ssk-badge
 				class="badge stock"
 				variant="solid"
 				size="md"
-				themeColor={soldOut ? 'gray' : 'violet'}
-				color="#FFFFFF">{stockTag}</ssk-badge
+				themeColor={BADGE_THEME[badge.tone]}
+				color="#FFFFFF">{badge.text}</ssk-badge
 			>
 		{/if}
 		{#if hasVariant}
@@ -156,11 +137,6 @@
 		<ssk-text color="primary" size={compact ? 'sm' : 'md'}
 			>{formatPriceWithBath(product_info.price.min, product_info.price.max)}</ssk-text
 		>
-		{#if stockLine}
-			<div class="stock-line" class:preorder={stock && stock.available === 0}>
-				<ssk-text size="sm">{stockLine}</ssk-text>
-			</div>
-		{/if}
 	</div>
 </div>
 
@@ -198,13 +174,6 @@
 		/* a white pill over a white product photo (เสื้อขาว, หมวกขาว) needs an edge */
 		border-radius: 999px;
 		box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
-	}
-
-	.stock-line {
-		color: var(--ssk-colors-gray-500);
-	}
-	.stock-line.preorder {
-		color: var(--ssk-colors-violet-600, #7c3aed);
 	}
 
 	.card.sold-out {

@@ -7,11 +7,10 @@ import type { VariantStock } from './stock';
 // confirmation; the screen must match what is actually reserved). Within one pile,
 // lines keep their cart order.
 //
-// The five messages (DES-2262):
-//   ok        within พร้อมขาย                                  gray
+// A line within พร้อมขาย says nothing. Otherwise (DES-2262):
 //   short     over, shop channel (POS, LINE OA, Facebook …)    red, "ปรับเป็น N" / "ลบออก"
-//   flag      over, marketplace                                yellow, still creatable
-//   wait      over, pre-order, รับภายหลัง or จัดส่ง              violet, creatable
+//   flag      over, marketplace                                yellow + flag, creatable
+//   wait      over, pre-order, รับภายหลัง or จัดส่ง              amber, creatable
 //   now-wait  over, pre-order, รับทันที                          red, two buttons
 
 export type StockPile = 'now' | 'later' | 'ship';
@@ -26,7 +25,6 @@ export type CartStockLine = {
 };
 
 export type LineStockMessage =
-	| { kind: 'ok'; tone: 'muted'; text: string }
 	| { kind: 'short'; tone: 'danger'; text: string; fixQty: number }
 	| { kind: 'flag'; tone: 'warning'; text: string }
 	| { kind: 'wait'; tone: 'preorder'; text: string }
@@ -52,9 +50,9 @@ function messageFor(
 	ready: number,
 	s: VariantStock,
 	ctx: CartStockCtx
-): LineStockMessage {
+): LineStockMessage | undefined {
 	const short = line.qty - ready;
-	if (short <= 0) return { kind: 'ok', tone: 'muted', text: `จากพร้อมขาย ${s.available} ชิ้น` };
+	if (short <= 0) return undefined;
 
 	if (s.preorder) {
 		if (line.pile === 'now') {
@@ -117,6 +115,7 @@ export function cartStockMessages(
 			const ready = Math.min(line.qty, left);
 			left -= ready;
 			const msg = messageFor(line, ready, s, ctx);
+			if (!msg) continue;
 			if (list.length > 1) msg.text += ` · รวมทุกหมวดสั่ง ${total} ชิ้น`;
 			out[line.lineId] = msg;
 		}

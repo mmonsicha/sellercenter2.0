@@ -9,7 +9,12 @@
 	import { makeOrderReceiptData } from '$lib/paper-template/template-handler';
 	import { AddCartItem, UpdateCartItem, cartListInfo } from '$stores/cart/cart';
 	import { loadStockFor, resetStock, stockMarketplace, stockStore } from '$stores/stock/stock';
-	import { isSellableChoice, stockNote } from '$lib/entities/stock/stock-view';
+	import {
+		cartQtyByKey,
+		isSellableChoice,
+		netOfCart,
+		stockNote
+	} from '$lib/entities/stock/stock-view';
 	import { maxQtyFor } from '$lib/entities/stock/cart-stock';
 	import { cartItemInfo, currentCartId, updateCartQuantityInfo } from '$stores/cart/cart-item';
 	import { currentCompany } from '$stores/company/current-company';
@@ -360,9 +365,13 @@
 		void loadStockFor(currentStoreId, $salesProductList.data);
 	}
 
-	// The variant modal's note under the price, and whether its choice can go in the cart.
-	// "ในตะกร้า" counts the other lines of the same variant — while editing a line, not
-	// that line itself, since its qty is the one being changed.
+	// The variant modal works on พร้อมขาย after the cart — while editing a line, without
+	// that line itself, since its qty is the one being changed. Its options, the note under
+	// the price and whether the choice can go in the cart all read this.
+	$: modalByKey = netOfCart(
+		$stockStore.byKey,
+		cartQtyByKey($cartListInfo.data, $showEditVariantModal ? $currentCartId : undefined)
+	);
 	$: inCartQty = $cartListInfo.data
 		.filter(
 			(l) =>
@@ -370,7 +379,7 @@
 				!($showEditVariantModal && l.lineId === $currentCartId)
 		)
 		.reduce((sum, l) => sum + l.qty, 0);
-	$: variantStockNote = stockNote($stockStore.byKey[$cartItemInfo.product_id], inCartQty);
+	$: variantStockNote = stockNote(modalByKey[$cartItemInfo.product_id]);
 	// The modal's + stops at พร้อมขาย less the other lines; switching to a variant with
 	// fewer left pulls the qty down to fit. 0 left = already all in the cart: OK disabled.
 	$: variantMax = maxQtyFor(
@@ -387,7 +396,7 @@
 		isSellableChoice(
 			$selectedProductInfo.product_id,
 			$selectedProductInfo.variant,
-			$stockStore.byKey,
+			modalByKey,
 			chosenOptions
 		);
 
@@ -439,7 +448,7 @@
 			img={$cartItemInfo.image}
 			price={formatPriceWithBath($cartItemInfo.price)}
 			qty={$cartItemInfo.qty}
-			note={variantMax === 0 ? `ในตะกร้าครบพร้อมขายแล้ว (${inCartQty} ชิ้น)` : variantStockNote}
+			note={variantStockNote}
 			max={variantMax || 999}
 		/>
 		<Variant
@@ -447,6 +456,7 @@
 			variant={$selectedProductInfo.variant ?? []}
 			customerInput={$selectedProductInfo.customerInput}
 			productInfo={$cartItemInfo}
+			byKey={modalByKey}
 		/>
 	</div>
 	<div class="footer" slot="footer">

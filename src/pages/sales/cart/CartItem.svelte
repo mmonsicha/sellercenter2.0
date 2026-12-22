@@ -534,12 +534,14 @@
 			     column ~120px at 1024, which broke the message word by word. -->
 			{#if stockMsg}
 				<div class={`stock-msg ${stockMsg.tone}`} data-testid={`sales.cart.line.stock.${item.lineId}`}>
-					{#if stockMsg.tone !== 'muted'}
-						<ssk-icon
-							name={stockMsg.tone === 'preorder' ? 'outline-clock' : 'outline-exclamation-circle'}
-							size="xs"
-						></ssk-icon>
-					{/if}
+					<ssk-icon
+						name={stockMsg.tone === 'preorder'
+							? 'outline-clock'
+							: stockMsg.tone === 'warning'
+								? 'outline-flag'
+								: 'outline-exclamation-circle'}
+						size="xs"
+					></ssk-icon>
 					<span>{stockMsg.text}</span>
 				</div>
 			{/if}
@@ -683,10 +685,6 @@
 		margin-top: 0.1rem;
 	}
 
-	.stock-msg.muted {
-		color: var(--ssk-colors-gray-500);
-	}
-
 	.stock-msg.danger {
 		color: var(--ssk-colors-red-600, #dc2626);
 	}
@@ -695,8 +693,9 @@
 		color: var(--ssk-colors-amber-700, #b45309);
 	}
 
+	/* pre-order = waiting: amber; the marketplace warning keeps its flag icon apart */
 	.stock-msg.preorder {
-		color: var(--ssk-colors-violet-600, #7c3aed);
+		color: var(--ssk-colors-amber-600, #d97706);
 	}
 
 	/* Fix buttons span the whole row under it, stacked. */

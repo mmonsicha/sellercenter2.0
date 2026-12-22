@@ -7,7 +7,9 @@ import {
 	optionHint,
 	pickVariant,
 	productStock,
-	productStockLine,
+	cartQtyByKey,
+	netOfCart,
+	productBadge,
 	stockNote
 } from './stock-view';
 
@@ -65,7 +67,7 @@ describe('canSell', () => {
 	});
 });
 
-describe('productStock / productStockLine', () => {
+describe('productStock / productBadge', () => {
 	it('sums variants and says nothing until every number has arrived', () => {
 		expect(productStock(shirt, { 'p1-ขาว/M': st(12) })).toBeUndefined();
 		const s = productStock(shirt, {
@@ -75,21 +77,26 @@ describe('productStock / productStockLine', () => {
 			'p1-ดำ/XL': st(0)
 		});
 		expect(s).toMatchObject({ available: 19, soldOut: false, allPreorder: false });
-		expect(productStockLine(s)).toBe('พร้อมขาย 19');
+		expect(productBadge(s)).toEqual({ text: 'พร้อมขาย 19 ชิ้น', tone: 'success' });
 	});
 
-	it('marks a product with nothing to sell as sold out, with no line', () => {
+	it('marks a product with nothing to sell as sold out', () => {
 		const jeans = { ...shirt, product_id: 'p2', variant: undefined };
 		const s = productStock(jeans, { p2: st(0) });
 		expect(s?.soldOut).toBe(true);
-		expect(productStockLine(s)).toBe('');
+		expect(productBadge(s)).toEqual({ text: 'สินค้าหมด', tone: 'gray' });
 	});
 
-	it('tags Pre-order only when every variant takes it, and shows the shortest wait', () => {
+	it('says Pre-order with the shortest wait once only pre-order is left', () => {
 		const tote = { ...shirt, product_id: 'p6', variant: undefined };
 		const s = productStock(tote, { p6: st(0, true, 30) });
 		expect(s).toMatchObject({ allPreorder: true, soldOut: false, leadDays: 30 });
-		expect(productStockLine(s)).toBe('Pre-order · รอประมาณ 30 วัน');
+		expect(productBadge(s)).toEqual({ text: 'Pre-order · 30 วัน', tone: 'pending' });
+	});
+
+	it('keeps พร้อมขาย for a pre-order product that still has stock', () => {
+		const shoe = { ...shirt, product_id: 'p5', variant: undefined };
+		expect(productBadge(productStock(shoe, { p5: st(3, true, 14) }))?.text).toBe('พร้อมขาย 3 ชิ้น');
 	});
 
 	it('ignores products that carry no stock', () => {
@@ -108,16 +115,9 @@ describe('optionHint', () => {
 	const hint = (dim: number, value: string, selected: Record<string, string>) =>
 		optionHint('p1', shirtVariants, keys, selected, dim, value, byKey);
 
-	it('gives the last dimension the exact variant count, pre-order wait or หมด', () => {
-		expect(hint(1, 'M', { สี: 'ขาว' })).toEqual({
-			state: 'in-stock',
-			text: '12 ชิ้น',
-			disabled: false
-		});
-		expect(hint(1, 'L', { สี: 'ดำ' })).toMatchObject({
-			state: 'preorder',
-			text: 'Pre-order 21 วัน'
-		});
+	it('gives the last dimension no count: only Pre-order or หมด', () => {
+		expect(hint(1, 'M', { สี: 'ขาว' })).toEqual({ state: 'in-stock', text: '', disabled: false });
+		expect(hint(1, 'L', { สี: 'ดำ' })).toMatchObject({ state: 'preorder', text: 'Pre-order' });
 		expect(hint(1, 'XL', { สี: 'ดำ' })).toMatchObject({ text: 'หมด', disabled: true });
 	});
 
@@ -147,6 +147,13 @@ describe('pickVariant / isSellableChoice', () => {
 		expect(pickVariant('p1', shirtVariants, byKey)?.id).toBe('p1v2');
 	});
 
+	it('prefers a variant in stock over a pre-order one', () => {
+		const preFirst = { ...byKey, 'p1-ขาว/M': st(0, true, 21) };
+		expect(pickVariant('p1', shirtVariants, preFirst)?.id).toBe('p1v2');
+		const onlyPre = { 'p1-ขาว/M': st(0, true, 21), 'p1-ขาว/L': st(0) };
+		expect(pickVariant('p1', shirtVariants, onlyPre, { สี: 'ขาว' })?.id).toBe('p1v1');
+	});
+
 	it('keeps the tapped value and moves the rest to something sellable', () => {
 		expect(pickVariant('p1', shirtVariants, byKey, { สี: 'ดำ' })?.id).toBe('p1v3');
 	});
@@ -159,10 +166,24 @@ describe('pickVariant / isSellableChoice', () => {
 });
 
 describe('stockNote', () => {
-	it('reads พร้อมขาย with what is already in the cart', () => {
-		expect(stockNote(st(5), 2)).toBe('พร้อมขาย 5 (ในตะกร้า 2)');
-		expect(stockNote(st(5), 0)).toBe('พร้อมขาย 5');
-		expect(stockNote(st(0, true, 14), 1)).toBe('Pre-order · พร้อมรับประมาณ 14 วัน (ในตะกร้า 1)');
-		expect(stockNote(undefined, 3)).toBe('');
+	it('reads พร้อมขาย, and says a pre-order variant can go further', () => {
+		expect(stockNote(st(5))).toBe('พร้อมขาย 5 ชิ้น');
+		expect(stockNote(st(3, true, 14))).toBe('พร้อมขาย 3 ชิ้น · สั่งจองเพิ่มได้ รอประมาณ 14 วัน');
+		expect(stockNote(st(0, true, 14))).toBe('Pre-order · รอประมาณ 14 วัน');
+		expect(stockNote(st(0))).toBe('สินค้าหมด');
+		expect(stockNote(undefined)).toBe('');
+	});
+});
+
+describe('netOfCart', () => {
+	it('takes the cart off พร้อมขาย, leaving out the line being edited', () => {
+		const lines = [
+			{ lineId: 'a', product_id: 'p3', qty: 2 },
+			{ lineId: 'b', product_id: 'p3', qty: 5 },
+			{ lineId: 'c', product_id: 'p4', qty: 1 }
+		];
+		const net = netOfCart({ p3: st(8), p4: st(1), p5: st(3) }, cartQtyByKey(lines, 'b'));
+		expect([net.p3.available, net.p4.available, net.p5.available]).toEqual([6, 0, 3]);
+		expect(netOfCart({ p3: st(2) }, cartQtyByKey(lines)).p3.available).toBe(0);
 	});
 });

@@ -30,13 +30,15 @@
 		setIsUpdate
 	} from '$stores/variant/variant-handler-modal';
 	import { afterUpdate } from 'svelte';
-	import { stockStore } from '$stores/stock/stock';
+	import type { VariantStock } from '$lib/entities/stock/stock';
 	import { isSellableChoice, optionHint, pickVariant } from '$lib/entities/stock/stock-view';
 
 	export let variant: SaleVariant[];
 	export let customerInput: SaleCustomerInput[] = [];
 	export let price: number;
 	export let productInfo: TCartItem;
+	/** PAT-2888 — พร้อมขาย after the cart (the line being edited left out), per line key. */
+	export let byKey: Record<string, VariantStock> = {};
 
 	var showModalCondition: boolean = false;
 	var defaultVariant: TCartOptions[] = [];
@@ -55,10 +57,10 @@
 		dim: tVrtCmb,
 		idx: number,
 		selected: Record<string, string>,
-		byKey: typeof $stockStore.byKey
+		stock: Record<string, VariantStock>
 	) {
 		return generateRadioOptions(dim).map((o) => {
-			const h = optionHint(productId, variant, optionKeys, selected, idx, o.value, byKey);
+			const h = optionHint(productId, variant, optionKeys, selected, idx, o.value, stock);
 			return {
 				...o,
 				hint: h.text || undefined,
@@ -76,8 +78,8 @@
 	 */
 	function _settleOnSellable(target: opts, cartOpt: TCartOptions[]) {
 		const now = Object.fromEntries(cartOpt.map((o) => [o.key, o.value]));
-		if (isSellableChoice(productId, variant, $stockStore.byKey, now)) return;
-		const pick = pickVariant(productId, variant, $stockStore.byKey, {
+		if (isSellableChoice(productId, variant, byKey, now)) return;
+		const pick = pickVariant(productId, variant, byKey, {
 			[target.label]: target.value
 		});
 		cartOpt.forEach((o) => {
@@ -167,7 +169,7 @@
 				label={dim.key}
 				require
 				defaultValue={defaultVariant[idx]?.value || dim.value[0]}
-				options={optionsWithStock(dim, idx, chosen, $stockStore.byKey)}
+				options={optionsWithStock(dim, idx, chosen, byKey)}
 				onChange={(s) => _onChangeVariant(s)}
 			/>
 		{/each}

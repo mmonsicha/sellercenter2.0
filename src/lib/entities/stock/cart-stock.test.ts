@@ -30,9 +30,8 @@ const line = (
 });
 
 describe('cartStockMessages', () => {
-	it('within พร้อมขาย says how many there are', () => {
-		const m = cartStockMessages([line('a', 3)], { p1: st(12) }, shop);
-		expect(m.a).toEqual({ kind: 'ok', tone: 'muted', text: 'จากพร้อมขาย 12 ชิ้น' });
+	it('within พร้อมขาย says nothing', () => {
+		expect(cartStockMessages([line('a', 3)], { p1: st(12) }, shop)).toEqual({});
 	});
 
 	it('over พร้อมขาย on a shop channel offers to cut back, or to remove at 0', () => {
@@ -73,10 +72,10 @@ describe('cartStockMessages', () => {
 	it('shares พร้อมขาย across piles: รับทันที first, then รับภายหลัง, then จัดส่ง', () => {
 		const lines = [line('ship', 2, 'ship'), line('later', 2, 'later'), line('now', 2, 'now')];
 		const m = cartStockMessages(lines, { p1: st(3) }, shop);
-		expect(m.now.kind).toBe('ok');
+		expect(m.now).toBeUndefined();
 		expect(m.later).toMatchObject({ kind: 'short', fixQty: 1 });
 		expect(m.ship).toMatchObject({ kind: 'short', fixQty: 0 });
-		expect(m.now.text).toContain('รวมทุกหมวดสั่ง 6 ชิ้น');
+		expect(m.later.text).toContain('รวมทุกหมวดสั่ง 6 ชิ้น');
 	});
 
 	it('says nothing for lines without stock data or without stock at all', () => {

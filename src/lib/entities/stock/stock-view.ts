@@ -3,14 +3,38 @@ import { lineKey, usesStock, type VariantStock } from './stock';
 
 // PAT-2888 — what the product grid and the variant picker say about พร้อมขาย.
 //
-// Rules agreed for the create-order page:
-// - 0 พร้อมขาย and no pre-order → cannot be picked, on every channel.
+// Rules agreed for the create-order page (DES-2262, PO answer 50626):
+// - Every number is พร้อมขาย less what is already in the cart (netOfCart), so a product
+//   picked down to 0 reads "สินค้าหมด" like one that is out at the warehouse.
+// - 0 พร้อมขาย and no pre-order → cannot be picked (marketplace aside, step 2).
 // - Pre-order items can be picked at 0; the wait is shown in days.
-// - A product card carries at most one stock tag: "สินค้าหมด" when no variant can be
-//   sold, "Pre-order" when every variant takes pre-orders. A product where only some
-//   variants take pre-orders gets no tag (wording pending PO), only its line.
+// - A product card carries one stock badge beside "มีตัวเลือก": "พร้อมขาย X ชิ้น" while
+//   any variant has stock (pre-order ones too: the modal says it can go further),
+//   "Pre-order · N วัน" when only pre-order is left, else "สินค้าหมด".
 
 type ByKey = Record<string, VariantStock>;
+
+/** Pieces per line key in the cart, leaving out one line (the one being edited). */
+export function cartQtyByKey(
+	lines: { product_id: string; qty: number; lineId?: string }[],
+	exceptLineId?: string
+): Record<string, number> {
+	const out: Record<string, number> = {};
+	for (const l of lines) {
+		if (exceptLineId && l.lineId === exceptLineId) continue;
+		out[l.product_id] = (out[l.product_id] ?? 0) + (Number(l.qty) || 0);
+	}
+	return out;
+}
+
+/** พร้อมขาย less what the cart already holds. */
+export function netOfCart(byKey: ByKey, inCart: Record<string, number>): ByKey {
+	const out: ByKey = {};
+	for (const [k, s] of Object.entries(byKey)) {
+		out[k] = inCart[k] ? { ...s, available: Math.max(0, s.available - inCart[k]) } : s;
+	}
+	return out;
+}
 
 /** Whether a variant can go in the cart. Unknown stock never blocks a sale. */
 export const canSell = (s?: VariantStock) => !s || s.available > 0 || s.preorder;
@@ -46,11 +70,14 @@ export function productStock(p: SaleProduct, byKey: ByKey): ProductStock | undef
 	};
 }
 
-/** The line under the price on a product card. Empty when there is nothing to say. */
-export function productStockLine(s?: ProductStock): string {
-	if (!s || s.soldOut) return '';
-	if (s.available > 0) return `พร้อมขาย ${s.available}`;
-	return s.leadDays ? `Pre-order · รอประมาณ ${s.leadDays} วัน` : 'Pre-order';
+export type ProductBadge = { text: string; tone: 'success' | 'pending' | 'gray' };
+
+/** The stock badge on a product card, or undefined when there is nothing to say. */
+export function productBadge(s?: ProductStock): ProductBadge | undefined {
+	if (!s) return undefined;
+	if (s.soldOut) return { text: 'สินค้าหมด', tone: 'gray' };
+	if (s.available > 0) return { text: `พร้อมขาย ${s.available} ชิ้น`, tone: 'success' };
+	return { text: s.leadDays ? `Pre-order · ${s.leadDays} วัน` : 'Pre-order', tone: 'pending' };
 }
 
 const valueOf = (v: SaleVariant, key: string) =>
@@ -65,12 +92,13 @@ export type OptionHint = { state: OptionState; text: string; disabled: boolean }
 const PLAIN: OptionHint = { state: 'plain', text: '', disabled: false };
 
 /**
- * What a radio card in the variant picker says.
+ * What a radio card in the variant picker says — never a count (the note under the price
+ * carries พร้อมขาย for the chosen variant).
  *
  * The last option dimension names one exact variant (given what is chosen in the
- * dimensions before it), so it shows that variant's count, "Pre-order N วัน" or "หมด",
- * or "ไม่มี" when the shop does not make that combination. An earlier dimension only says
- * "หมด" when every variant under that value is sold out.
+ * dimensions before it), so it says "Pre-order" or "หมด", or "ไม่มี" when the shop does
+ * not make that combination. An earlier dimension only says "หมด" when every variant
+ * under that value is sold out.
  */
 export function optionHint(
 	productId: string,
@@ -97,14 +125,14 @@ export function optionHint(
 
 	const s = byKey[lineKey(productId, exact.name)];
 	if (!s) return PLAIN;
-	if (s.available > 0) return { state: 'in-stock', text: `${s.available} ชิ้น`, disabled: false };
-	if (s.preorder)
-		return { state: 'preorder', text: `Pre-order ${s.leadDays} วัน`, disabled: false };
+	if (s.available > 0) return { state: 'in-stock', text: '', disabled: false };
+	if (s.preorder) return { state: 'preorder', text: 'Pre-order', disabled: false };
 	return { state: 'sold-out', text: 'หมด', disabled: true };
 }
 
 /**
- * The variant to land on: the first one that can be sold, holding `keep` fixed when given
+ * The variant to land on: the first one in stock, else the first that can be pre-ordered,
+ * holding `keep` fixed when given
  * (the value the cashier just tapped). Falls back to the first variant matching `keep`,
  * then the first variant, so the picker never opens on nothing.
  */
@@ -115,7 +143,13 @@ export function pickVariant(
 	keep: Record<string, string> = {}
 ): SaleVariant | undefined {
 	const pool = variants.filter((v) => matches(v, keep));
-	return pool.find((v) => canSell(byKey[lineKey(productId, v.name)])) ?? pool[0] ?? variants[0];
+	const stockOf = (v: SaleVariant) => byKey[lineKey(productId, v.name)];
+	return (
+		pool.find((v) => (stockOf(v)?.available ?? 0) > 0) ??
+		pool.find((v) => canSell(stockOf(v))) ??
+		pool[0] ??
+		variants[0]
+	);
 }
 
 /** True when the chosen options name a variant that exists and can be sold. */
@@ -129,11 +163,16 @@ export function isSellableChoice(
 	return !!v && canSell(byKey[lineKey(productId, v.name)]);
 }
 
-/** The modal's note under the price: "พร้อมขาย N (ในตะกร้า X)". */
-export function stockNote(s: VariantStock | undefined, inCart: number): string {
+/**
+ * The modal's note under the price, for the chosen variant after the cart. A pre-order
+ * variant that still has stock says it can go further, so the cashier knows both.
+ */
+export function stockNote(s: VariantStock | undefined): string {
 	if (!s) return '';
-	const cart = inCart > 0 ? ` (ในตะกร้า ${inCart})` : '';
-	if (s.available > 0) return `พร้อมขาย ${s.available}${cart}`;
-	if (s.preorder) return `Pre-order · พร้อมรับประมาณ ${s.leadDays} วัน${cart}`;
-	return `สินค้าหมด${cart}`;
+	if (s.available > 0) {
+		const more = s.preorder ? ` · สั่งจองเพิ่มได้ รอประมาณ ${s.leadDays} วัน` : '';
+		return `พร้อมขาย ${s.available} ชิ้น${more}`;
+	}
+	if (s.preorder) return `Pre-order · รอประมาณ ${s.leadDays} วัน`;
+	return 'สินค้าหมด';
 }

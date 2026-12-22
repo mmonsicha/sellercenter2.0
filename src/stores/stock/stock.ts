@@ -1,7 +1,9 @@
-import { get, writable } from 'svelte/store';
+import { derived, get, writable } from 'svelte/store';
 import type { SaleProduct } from '$lib/entities/sale/sale';
 import { lineKey, usesStock, type StockStatus, type VariantStock } from '$lib/entities/stock/stock';
 import { getAvailability } from '../../service/stock-rest';
+import { cartListInfo } from '$stores/cart/cart';
+import { cartQtyByKey, netOfCart } from '$lib/entities/stock/stock-view';
 
 // PAT-2888 — พร้อมขาย for what the cashier can see or has in the cart.
 //
@@ -22,6 +24,11 @@ export type StockState = {
 const initial = (): StockState => ({ status: 'idle', byKey: {} });
 
 export const stockStore = writable<StockState>(initial());
+
+/** พร้อมขาย less the whole cart: what the product grid shows and lets the cashier pick. */
+export const netStock = derived([stockStore, cartListInfo], ([$s, $cart]) =>
+	netOfCart($s.byKey, cartQtyByKey($cart.data))
+);
 
 /**
  * Whether the sale is on a marketplace sub-channel — the one channel that may go over

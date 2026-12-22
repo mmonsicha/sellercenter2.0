@@ -40,6 +40,7 @@
 			_onValueChange(e);
 		}
 	}
+	$: anyHint = options.some((o) => !!o.hint);
 </script>
 
 <div class="radio-wrapper">
@@ -51,7 +52,9 @@
 	</ssk-text>
 	<div class="items" style={`--template: ${template};`}>
 		{#each options as opt}
-			<div on:click={_onDivClick} class:disabled={opt.disabled} class:with-hint={!!opt.hint}>
+			<!-- One layout for the whole group once any card has a hint: a card with no hint
+			     beside one with "หมด" must not take a row of its own. -->
+			<div on:click={_onDivClick} class:disabled={opt.disabled} class:with-hint={anyHint}>
 				<input
 					type="radio"
 					id={opt.id}
@@ -121,7 +124,7 @@
 		color: var(--ssk-colors-gray-500);
 	}
 	.hint.preorder {
-		color: var(--ssk-colors-violet-600, #7c3aed);
+		color: var(--ssk-colors-amber-600, #d97706);
 	}
 	.hint.danger {
 		color: var(--ssk-colors-red-500, #ef4444);
