@@ -1,0 +1,126 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { TCartItem } from '.';
+
+function memoryStorage(): Storage {
+	const m = new Map<string, string>();
+	return {
+		getItem: (k) => m.get(k) ?? null,
+		setItem: (k, v) => void m.set(k, v),
+		removeItem: (k) => void m.delete(k),
+		clear: () => m.clear(),
+		key: (i) => [...m.keys()][i] ?? null,
+		get length() {
+			return m.size;
+		}
+	};
+}
+
+const line = (lineId: string, qty: number, extra: Partial<TCartItem> = {}): TCartItem => ({
+	lineId,
+	product_id: 'p5-42',
+	product_name: 'รองเท้าผ้าใบ',
+	code: 'SKU-p5',
+	price: 1200,
+	qty,
+	...extra
+});
+
+let cart: typeof import('./cart');
+let key = '';
+
+beforeEach(async () => {
+	vi.stubGlobal('localStorage', memoryStorage());
+	cart = await import('./cart');
+	// no store selected in a test: the cart lives under an empty store id
+	key = 'cart_local_store_';
+});
+
+afterEach(() => {
+	vi.unstubAllGlobals();
+});
+
+const read = (): TCartItem[] => JSON.parse(localStorage.getItem(key) ?? '[]');
+
+// PAT-2888 — the part of a pre-order variant beyond พร้อมขาย waits in the Pre-order section
+describe('MoveToPreorder', () => {
+	it('keeps the ready pieces and moves the rest to a pre-order line right after it', () => {
+		localStorage.setItem(
+			key,
+			JSON.stringify([line('a', 5, { receiveMode: 'now' }), line('z', 1, { product_id: 'p3' })])
+		);
+		cart.MoveToPreorder('a', 3, 'pickupLater');
+		const [a, rest, z] = read();
+		expect(a).toMatchObject({ lineId: 'a', qty: 3 });
+		expect(a.linePreorder).toBeUndefined();
+		expect(rest).toMatchObject({
+			product_id: 'p5-42',
+			qty: 2,
+			lineFulfilment: 'pickupLater',
+			linePreorder: true
+		});
+		expect(rest.receiveMode).toBeUndefined();
+		expect(rest.lineId).not.toBe('a');
+		expect(z.lineId).toBe('z');
+	});
+
+	it('folds the rest into the product line already waiting', () => {
+		localStorage.setItem(
+			key,
+			JSON.stringify([
+				line('a', 5),
+				line('b', 1, { lineFulfilment: 'shipping', linePreorder: true })
+			])
+		);
+		cart.MoveToPreorder('a', 3, 'pickupLater');
+		expect(read().map((c) => [c.lineId, c.qty, c.lineFulfilment])).toEqual([
+			['a', 3, undefined],
+			['b', 3, 'shipping']
+		]);
+	});
+
+	it('moves a line with nothing in stock whole, or into the waiting line', () => {
+		localStorage.setItem(key, JSON.stringify([line('a', 2)]));
+		cart.MoveToPreorder('a', 0, 'shipping');
+		expect(read()).toMatchObject([
+			{ lineId: 'a', qty: 2, linePreorder: true, lineFulfilment: 'shipping' }
+		]);
+
+		localStorage.setItem(key, JSON.stringify([line('a', 2), line('b', 1, { linePreorder: true })]));
+		cart.MoveToPreorder('a', 0, 'shipping');
+		expect(read().map((c) => [c.lineId, c.qty])).toEqual([['b', 3]]);
+	});
+
+	it('does nothing when nothing is over', () => {
+		localStorage.setItem(key, JSON.stringify([line('a', 5)]));
+		cart.MoveToPreorder('a', 5, 'pickupLater');
+		expect(read().map((c) => c.qty)).toEqual([5]);
+	});
+});
+
+describe('SetPreorderFulfilment', () => {
+	it('switches every waiting line, and only those', () => {
+		localStorage.setItem(
+			key,
+			JSON.stringify([
+				line('a', 1, { lineFulfilment: 'pickupLater' }),
+				line('b', 1, { linePreorder: true, lineFulfilment: 'pickupLater', linePickupStoreId: 's2' })
+			])
+		);
+		cart.SetPreorderFulfilment('shipping');
+		const [a, b] = read();
+		expect(a.lineFulfilment).toBe('pickupLater');
+		expect(b).toMatchObject({ lineFulfilment: 'shipping', linePreorder: true });
+		expect(b.linePickupStoreId).toBeUndefined();
+	});
+});
+
+describe('AddCartItem', () => {
+	it('never merges a tapped product into its waiting line', () => {
+		localStorage.setItem(key, JSON.stringify([line('b', 2, { linePreorder: true })]));
+		cart.AddCartItem(line('new', 1));
+		const lines = read();
+		expect(lines).toHaveLength(2);
+		expect(lines[1]).toMatchObject({ qty: 1 });
+		expect(lines[1].linePreorder).toBeUndefined();
+	});
+});

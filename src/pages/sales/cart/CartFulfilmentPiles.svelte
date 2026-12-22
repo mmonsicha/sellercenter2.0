@@ -4,7 +4,8 @@
 		MergeCartLines,
 		RemoveCartItem,
 		SetCartItemFulfilment,
-		SplitCartLine,
+		MoveToPreorder,
+		SetPreorderFulfilment,
 		UpdateCartItemQty,
 		SetCartItemPickupStore,
 		SetCartItemAddressId,
@@ -33,7 +34,10 @@
 	import { stockStore } from '$stores/stock/stock';
 	import {
 		cartStockMessages,
+		etaText,
 		maxQtyFor,
+		preorderOverflow,
+		type PreorderMove,
 		type LineStockMessage,
 		type StockPile
 	} from '$lib/entities/stock/cart-stock';
@@ -260,6 +264,8 @@
 		addressId?: string
 	): void {
 		if (!item.lineId) return;
+		// A waiting line only ever moves with its whole section (SetPreorderFulfilment).
+		if (item.linePreorder) return;
 		const previousKind = item.lineFulfilment;
 		const previousStore = item.linePickupStoreId;
 		const previousAddressId = item.lineAddressId;
@@ -318,16 +324,17 @@
 		}
 	}
 
-	$: stockMessages = cartStockMessages(
-		items.map((i) => ({
-			lineId: i.lineId ?? '',
-			key: i.product_id,
-			qty: i.qty,
-			pile: stockPileOf(kindOf(i))
-		})),
-		$stockStore.byKey,
-		{ marketplace, today: new Date() }
-	);
+	$: stockLines = items.map((i) => ({
+		lineId: i.lineId ?? '',
+		key: i.product_id,
+		qty: i.qty,
+		pile: stockPileOf(kindOf(i)),
+		preorder: !!i.linePreorder
+	}));
+	$: stockMessages = cartStockMessages(stockLines, $stockStore.byKey, {
+		marketplace,
+		today: new Date()
+	});
 	// Reactive, not const: CartItem only re-renders when this function changes identity,
 	// and พร้อมขาย usually arrives after the cart has already rendered.
 	$: stockMsgOf = (item: TCartItem): LineStockMessage | undefined =>
@@ -350,33 +357,86 @@
 		else UpdateCartItemQty(item.lineId, qty);
 	}
 
-	// "รอรับทีเดียวเมื่อของครบ" — the whole line waits in รับภายหลัง, merged into a
-	// same-product line already waiting there.
-	function waitAllForStock(item: TCartItem): void {
-		const existing = items.find(
-			(i) =>
-				i.lineId !== item.lineId &&
-				i.product_id === item.product_id &&
-				kindOf(i) === DeliveryGroupKind.PickupLater &&
-				!i.linePickupStoreId
+	// --- PAT-2888 Pre-order section ---
+	// Lines waiting for pre-order stock, collected one way for the whole section:
+	// รับภายหลัง (sale's branch) or จัดส่ง (customer's address). They share that pile's
+	// delivery group and settings for now — a separate shipment per section is a BE
+	// question (DES-2262).
+	$: preorderItems = items.filter((i) => i.linePreorder);
+	$: normalItems = items.filter((i) => !i.linePreorder);
+
+	function preorderKindsOf(item: TCartItem): DeliveryGroupKind[] {
+		return lineFulfilmentOptions(item, lineCtx).filter(
+			(k) => k === DeliveryGroupKind.PickupLater || k === DeliveryGroupKind.Shipping
 		);
-		if (existing?.lineId && item.lineId) {
-			MergeCartLines(existing.lineId, item.lineId);
-			return;
-		}
-		onChangeFulfilment(item, DeliveryGroupKind.PickupLater);
 	}
 
-	// "แยกรับทันที N ชิ้น"
-	function splitReadyNow(item: TCartItem, readyQty: number): void {
-		if (!item.lineId) return;
-		SplitCartLine(item.lineId, readyQty, DeliveryGroupKind.PickupLater);
-		toastStore.addToast({
-			message: `รับทันที ${readyQty} ชิ้น ส่วนที่เหลือย้ายไปรับภายหลังรอของ`,
-			type: 'success',
-			timeout: 5000
-		});
+	// Where a newly waiting piece goes: the way the section is already collected, else the
+	// sale's own way when it is one of the two, else รับภายหลัง.
+	function preorderKindFor(item: TCartItem): DeliveryGroupKind {
+		const options = preorderKindsOf(item);
+		const current = preorderItems[0] ? kindOf(preorderItems[0]) : undefined;
+		if (current && options.includes(current)) return current;
+		if (options.includes(saleDefaultKind)) return saleDefaultKind;
+		return options.includes(DeliveryGroupKind.PickupLater)
+			? DeliveryGroupKind.PickupLater
+			: (options[0] ?? DeliveryGroupKind.Shipping);
 	}
+
+	// Words the cashier can read out to the customer as they are.
+	function overflowToast(item: TCartItem, m: PreorderMove): string {
+		const eta = etaText(new Date(), m.leadDays);
+		const have = stockPileOf(kindOf(item)) === 'now' ? 'รับได้ตอนนี้' : 'มีของ';
+		const said =
+			m.keepQty > 0
+				? `${have} ${m.keepQty} ชิ้น อีก ${m.waitQty} ชิ้นรอของประมาณ ${eta}`
+				: `ยังไม่มีของ ${m.waitQty} ชิ้นรอของประมาณ ${eta}`;
+		return `${item.product_name}: ${said} · แยกไว้ในหมวด Pre-order`;
+	}
+
+	// Whatever a line of a pre-order variant holds beyond พร้อมขาย moves to the section on
+	// its own — no choice to make first. After the move nothing is over any more, so this
+	// settles in one round; run after the update so the cart is not written mid-render.
+	$: overflow = preorderOverflow(stockLines, $stockStore.byKey);
+	$: if (overflow.length) queueMicrotask(() => applyOverflow(overflow));
+
+	function applyOverflow(moves: PreorderMove[]): void {
+		for (const m of moves) {
+			const item = items.find((i) => i.lineId === m.lineId);
+			if (!item || item.linePreorder || item.qty <= m.keepQty) continue;
+			MoveToPreorder(m.lineId, m.keepQty, preorderKindFor(item));
+			toastStore.addToast({
+				message: overflowToast(item, m),
+				type: 'success',
+				timeout: 8000,
+				testId: 'sales.cart.preorder.moved.toast'
+			});
+		}
+	}
+
+	$: preorderLead = Math.max(
+		0,
+		...preorderItems.map((i) => $stockStore.byKey[i.product_id]?.leadDays ?? 0)
+	);
+	$: preorderKind = preorderItems[0] ? kindOf(preorderItems[0]) : DeliveryGroupKind.PickupLater;
+	$: preorderOptions = preorderItems[0] ? preorderKindsOf(preorderItems[0]) : [];
+	$: preorderIncomplete = bucketIncomplete(
+		preorderKind === DeliveryGroupKind.Shipping
+			? shippingGroupOf(undefined)
+			: pickupLaterGroupOf(undefined),
+		preorderItems.length > 0
+	);
+	// Each waiting line names its own day only when the section holds different waits.
+	$: preorderMsgOf = (item: TCartItem): LineStockMessage | undefined => {
+		const lead = $stockStore.byKey[item.product_id]?.leadDays;
+		if (lead === undefined || lead === preorderLead) return undefined;
+		return { kind: 'wait', tone: 'preorder', text: `รอของประมาณ ${etaText(new Date(), lead)}` };
+	};
+
+	const PREORDER_KIND_LABEL: Partial<Record<DeliveryGroupKind, string>> = {
+		[DeliveryGroupKind.PickupLater]: 'รับที่ร้านภายหลัง',
+		[DeliveryGroupKind.Shipping]: 'จัดส่ง'
+	};
 
 	interface Bucket {
 		kind: DeliveryGroupKind;
@@ -427,7 +487,7 @@
 	$: buckets = BASIC_CATEGORY_ORDER.flatMap((kind): Bucket[] => {
 		if (kind === DeliveryGroupKind.PickupLater) {
 			const keys = new Set<string>([
-				...items.filter((i) => displayKindOf(kindOf(i)) === kind).map((i) => i.linePickupStoreId ?? ''),
+				...normalItems.filter((i) => displayKindOf(kindOf(i)) === kind).map((i) => i.linePickupStoreId ?? ''),
 				...openPiles.filter((p) => p.kind === kind).map((p) => p.pickupStoreId ?? '')
 			]);
 			// Every bucket gets its own detail line now (branch+date), not just a second
@@ -435,7 +495,7 @@
 			// once a second bucket exists ANYWHERE (plainList above), so by the time any of
 			// these render, the extra detail is exactly what tells piles apart at a glance.
 			return Array.from(keys).map((key) => {
-				const bucketItems = items.filter(
+				const bucketItems = normalItems.filter(
 					(i) => displayKindOf(kindOf(i)) === kind && (i.linePickupStoreId ?? '') === key
 				);
 				return {
@@ -455,11 +515,11 @@
 		}
 		if (kind === DeliveryGroupKind.Shipping) {
 			const keys = new Set<string>([
-				...items.filter((i) => displayKindOf(kindOf(i)) === kind).map((i) => i.lineAddressId ?? ''),
+				...normalItems.filter((i) => displayKindOf(kindOf(i)) === kind).map((i) => i.lineAddressId ?? ''),
 				...openPiles.filter((p) => p.kind === kind).map((p) => p.addressId ?? '')
 			]);
 			return Array.from(keys).map((key) => {
-				const bucketItems = items.filter(
+				const bucketItems = normalItems.filter(
 					(i) => displayKindOf(kindOf(i)) === kind && (i.lineAddressId ?? '') === key
 				);
 				return {
@@ -472,7 +532,7 @@
 				};
 			});
 		}
-		const bucketItems = items.filter((i) => displayKindOf(kindOf(i)) === kind);
+		const bucketItems = normalItems.filter((i) => displayKindOf(kindOf(i)) === kind);
 		const isOpen = openPiles.some((p) => p.kind === kind);
 		if (bucketItems.length === 0 && !isOpen) return [];
 		const detail: BucketDetail =
@@ -553,15 +613,13 @@
 
 {#if plainList}
 	<CartItem
-		{items}
+		items={normalItems}
 		{fulfilmentOptionsOf}
 		{fulfilmentOf}
 		{onChangeFulfilment}
 		{stockMsgOf}
 		{maxQtyOf}
 		onFixStockQty={fixStockQty}
-		onWaitAll={waitAllForStock}
-		onSplitNow={splitReadyNow}
 	/>
 {:else}
 	{#each buckets as bucket (bucket.key)}
@@ -643,8 +701,6 @@
 						{stockMsgOf}
 						{maxQtyOf}
 						onFixStockQty={fixStockQty}
-						onWaitAll={waitAllForStock}
-						onSplitNow={splitReadyNow}
 					/>
 				{/if}
 			</div>
@@ -652,7 +708,118 @@
 	{/each}
 {/if}
 
+{#if preorderItems.length > 0}
+	<section class="preorder" aria-label="Pre-order" data-testid="sales.cart.preorder">
+		<div class="pile-badge preorder-badge" class:incomplete={preorderIncomplete}>
+			<ssk-icon name="outline-clock" size="xs"></ssk-icon>
+			<!-- Two lines: the cart column is too narrow for the day beside the title. -->
+			<span class="preorder-title">
+				<span class="preorder-name">
+					Pre-order
+					{#if preorderIncomplete}<span class="pile-incomplete-tag">ข้อมูลไม่ครบ</span>{/if}
+				</span>
+				<span class="preorder-eta"
+					>ได้ของประมาณ {etaText(new Date(), preorderLead)} (รอ {preorderLead} วัน)</span
+				>
+			</span>
+			<span class="pile-badge-count">{preorderItems.length} รายการ</span>
+			{#if onEditPile && preorderItems.length > 0}
+				<button
+					type="button"
+					class="pile-settings"
+					aria-label={settingsLabel(preorderKind)}
+					title={settingsLabel(preorderKind)}
+					on:click|stopPropagation={() => onEditPile?.(preorderKind)}
+					data-testid="sales.cart.preorder.settings"
+				>
+					<ssk-icon name="outline-pencil" size="xs"></ssk-icon>
+				</button>
+			{/if}
+		</div>
+		{#if preorderOptions.length > 1}
+			<div class="preorder-kinds" role="radiogroup" aria-label="รับสินค้า Pre-order แบบ">
+				{#each preorderOptions as kind}
+					<button
+						type="button"
+						role="radio"
+						aria-checked={kind === preorderKind}
+						class:selected={kind === preorderKind}
+						on:click={() => kind !== preorderKind && SetPreorderFulfilment(kind)}
+						data-testid={`sales.cart.preorder.kind.${kind}`}
+					>
+						{PREORDER_KIND_LABEL[kind] ?? basicCategoryLabel(kind)}
+					</button>
+				{/each}
+			</div>
+		{/if}
+		<div class="pile-section">
+			<CartItem
+				items={preorderItems}
+				instanceId="preorder"
+				{fulfilmentOf}
+				stockMsgOf={preorderMsgOf}
+			/>
+		</div>
+	</section>
+{/if}
+
 <style>
+	/* PAT-2888 — amber, the waiting colour used for every pre-order mark */
+	.preorder {
+		margin-top: 0.75rem;
+	}
+	.pile-badge.preorder-badge {
+		margin-top: 0;
+		background: var(--ssk-colors-amber-50, #fffbeb);
+		color: var(--ssk-colors-amber-700, #b45309);
+	}
+	.pile-badge.preorder-badge.incomplete {
+		background: var(--ssk-colors-error-50, #fef2f2);
+		color: var(--ssk-colors-error-700, #b91c1c);
+	}
+	.preorder-title {
+		display: flex;
+		flex-direction: column;
+		flex: 1 1 auto;
+		min-width: 0;
+		padding: 0.25rem 0;
+	}
+	.preorder-name {
+		display: flex;
+		gap: 0.375rem;
+		font-size: var(--ssk-font-size-xs);
+		font-weight: 700;
+	}
+	.preorder-eta {
+		font-size: var(--ssk-font-size-xs);
+	}
+	.preorder-badge .pile-badge-count {
+		font-size: var(--ssk-font-size-xs);
+		white-space: nowrap;
+	}
+	.preorder-kinds {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 0.5rem;
+		margin-bottom: 0.5rem;
+	}
+	.preorder-kinds button {
+		min-height: 48px;
+		border: 1px solid var(--ssk-colors-gray-200, #e5e7eb);
+		border-radius: 8px;
+		background: #fff;
+		font: inherit;
+		font-size: var(--ssk-font-size-sm);
+		color: var(--ssk-colors-gray-700, #374151);
+		cursor: pointer;
+	}
+	.preorder-kinds button.selected {
+		border-color: var(--ssk-colors-primary-500, #f26522);
+		background: var(--ssk-colors-primary-50, #fff4ef);
+		color: var(--ssk-colors-primary-700, #c2410c);
+		font-weight: 600;
+	}
+
 	.pile-badge {
 		box-sizing: border-box;
 		display: flex;

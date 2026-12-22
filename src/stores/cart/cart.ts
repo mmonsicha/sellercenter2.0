@@ -129,7 +129,7 @@ export function GetExistingCart(): TCartItem[] {
 function findMergeTarget(productId: string, localCart: TCartItem[]): TCartItem | undefined {
 	const pile = get(activeFulfilmentPile);
 	return localCart.find((c) => {
-		if (c.product_id !== productId) return false;
+		if (c.product_id !== productId || c.linePreorder) return false;
 		if (!pile) return !c.lineFulfilment;
 		if (c.lineFulfilment !== pile.kind) return false;
 		if (pile.kind === DeliveryGroupKind.PickupLater) return c.linePickupStoreId === pile.pickupStoreId;
@@ -389,41 +389,49 @@ export function ResetPhysicalLineFulfilment() {
 	activeFulfilmentPile.set(undefined);
 }
 
-// PAT-2888 "แยกรับทันที N ชิ้น" — a pre-order line in รับทันที keeps the `keepQty` that is
-// in stock; the rest goes to the sale's own รับภายหลัง pile to wait for stock. Folds into
-// an existing รับภายหลัง line of the same product (sale's own branch) instead of opening a
-// second identical row, same rule as MergeCartLines.
-export function SplitCartLine(id: string, keepQty: number, kind: string) {
+// PAT-2888 — a line of a pre-order variant keeps the `keepQty` that is in stock; the rest
+// waits for stock in the Pre-order section, collected as `kind` (รับภายหลัง or จัดส่ง).
+// Folds into the product's pre-order line when it already has one, so one product never
+// waits on two rows. keepQty 0 moves the whole line.
+export function MoveToPreorder(id: string, keepQty: number, kind: string) {
 	const localCart = GetExistingCart();
 	const source = localCart.find((c) => c.lineId === id);
-	if (!source || keepQty <= 0 || keepQty >= source.qty) return;
+	if (!source || source.linePreorder || keepQty < 0 || keepQty >= source.qty) return;
 	const rest = source.qty - keepQty;
 	const target = localCart.find(
-		(c) =>
-			c.lineId !== id &&
-			c.product_id === source.product_id &&
-			c.lineFulfilment === kind &&
-			!c.linePickupStoreId &&
-			!c.lineAddressId
+		(c) => c.lineId !== id && c.product_id === source.product_id && c.linePreorder
 	);
-	const result = localCart.map((c) => {
-		if (c.lineId === id) return { ...c, qty: keepQty };
+	const waiting = {
+		linePreorder: true,
+		lineFulfilment: kind,
+		receiveMode: undefined,
+		linePickupStoreId: undefined,
+		lineAddressId: undefined
+	};
+	let result = localCart.map((c) => {
 		if (target && c.lineId === target.lineId) return { ...c, qty: Math.min(999, c.qty + rest) };
-		return c;
+		if (c.lineId !== id) return c;
+		if (keepQty > 0) return { ...c, qty: keepQty };
+		return target ? c : { ...c, ...waiting };
 	});
-	if (!target) {
+	if (keepQty === 0 && target) result = result.filter((c) => c.lineId !== id);
+	if (keepQty > 0 && !target) {
 		const at = result.findIndex((c) => c.lineId === id);
-		result.splice(at + 1, 0, {
-			...source,
-			lineId: newLineId(),
-			qty: rest,
-			lineFulfilment: kind,
-			receiveMode: undefined,
-			linePickupStoreId: undefined,
-			lineAddressId: undefined
-		});
+		result.splice(at + 1, 0, { ...source, ...waiting, lineId: newLineId(), qty: rest });
 	}
 	setCartLocalAndCartStore(result);
+}
+
+// PAT-2888 — the Pre-order section is collected one way: รับภายหลัง or จัดส่ง.
+export function SetPreorderFulfilment(kind: string) {
+	const localCart = GetExistingCart();
+	setCartLocalAndCartStore(
+		localCart.map((c) =>
+			c.linePreorder
+				? { ...c, lineFulfilment: kind, linePickupStoreId: undefined, lineAddressId: undefined }
+				: c
+		)
+	);
 }
 
 export function RemoveCartItem(id: string) {

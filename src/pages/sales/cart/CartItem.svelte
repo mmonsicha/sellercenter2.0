@@ -107,8 +107,6 @@
 	export let stockMsgOf: ((item: TCartItem) => LineStockMessage | undefined) | undefined =
 		undefined;
 	export let onFixStockQty: ((item: TCartItem, qty: number) => void) | undefined = undefined;
-	export let onWaitAll: ((item: TCartItem) => void) | undefined = undefined;
-	export let onSplitNow: ((item: TCartItem, readyQty: number) => void) | undefined = undefined;
 	export let maxQtyOf: ((item: TCartItem) => number | undefined) | undefined = undefined;
 	// Modal.svelte looks this up as a CSS id selector (document.querySelector('#'+id)) —
 	// anything outside [a-zA-Z0-9_-] (a branch/store id with punctuation, say) would be
@@ -561,31 +559,6 @@
 					>
 						{stockMsg.fixQty > 0 ? `ปรับเป็น ${stockMsg.fixQty}` : 'ลบออก'}
 					</ssk-button>
-				</div>
-			{:else if stockMsg?.kind === 'now-wait' && onWaitAll}
-				<div class="stock-actions">
-					<ssk-button
-						size="lg"
-						width="full"
-						variant="outline"
-						themeColor="primary"
-						data-testid={`sales.cart.line.stock.wait.${item.lineId}`}
-						on:click|stopPropagation={() => onWaitAll?.(item)}
-					>
-						รอรับทีเดียวเมื่อของครบ
-					</ssk-button>
-					{#if stockMsg.readyQty > 0 && onSplitNow}
-						<ssk-button
-							size="lg"
-							width="full"
-							variant="outline"
-							themeColor="primary"
-							data-testid={`sales.cart.line.stock.split.${item.lineId}`}
-							on:click|stopPropagation={() => onSplitNow?.(item, stockMsg.readyQty)}
-						>
-							แยกรับทันที {stockMsg.readyQty} ชิ้น
-						</ssk-button>
-					{/if}
 				</div>
 			{/if}
 		</div>

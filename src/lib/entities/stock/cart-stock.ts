@@ -10,8 +10,8 @@ import type { VariantStock } from './stock';
 // A line within พร้อมขาย says nothing. Otherwise (DES-2262):
 //   short     over, shop channel (POS, LINE OA, Facebook …)    red, "ปรับเป็น N" / "ลบออก"
 //   flag      over, marketplace                                yellow + flag, creatable
-//   wait      over, pre-order, รับภายหลัง or จัดส่ง              amber, creatable
-//   now-wait  over, pre-order, รับทันที                          red, two buttons
+// A pre-order variant never gets a message: what is over moves to the cart's Pre-order
+// section (preorderOverflow → MoveToPreorder), whose lines wait and take no พร้อมขาย.
 
 export type StockPile = 'now' | 'later' | 'ship';
 
@@ -22,13 +22,15 @@ export type CartStockLine = {
 	qty: number;
 	/** undefined for lines that never use stock (digital, service) */
 	pile?: StockPile;
+	/** waits in the Pre-order section: takes no พร้อมขาย */
+	preorder?: boolean;
 };
 
 export type LineStockMessage =
 	| { kind: 'short'; tone: 'danger'; text: string; fixQty: number }
 	| { kind: 'flag'; tone: 'warning'; text: string }
-	| { kind: 'wait'; tone: 'preorder'; text: string }
-	| { kind: 'now-wait'; tone: 'danger'; text: string; readyQty: number };
+	/** a line waiting in the Pre-order section (said by the section, not computed here) */
+	| { kind: 'wait'; tone: 'preorder'; text: string };
 
 export type CartStockCtx = {
 	/** marketplace sub-channel: over-selling is recorded and flagged instead of blocked */
@@ -52,24 +54,7 @@ function messageFor(
 	ctx: CartStockCtx
 ): LineStockMessage | undefined {
 	const short = line.qty - ready;
-	if (short <= 0) return undefined;
-
-	if (s.preorder) {
-		if (line.pile === 'now') {
-			return {
-				kind: 'now-wait',
-				tone: 'danger',
-				text: 'รับทันทีรอของ pre-order ไม่ได้',
-				readyQty: ready
-			};
-		}
-		const when = `ได้รับภายใน ${s.leadDays} วัน (ประมาณ ${etaText(ctx.today, s.leadDays)})`;
-		const text =
-			ready > 0
-				? `พร้อม ${ready} ชิ้น อีก ${short} ชิ้นรอของ pre-order ${when}`
-				: `รอของ pre-order ทั้ง ${short} ชิ้น ${when}`;
-		return { kind: 'wait', tone: 'preorder', text };
-	}
+	if (short <= 0 || s.preorder) return undefined;
 
 	if (ctx.marketplace) {
 		return {
@@ -86,24 +71,28 @@ function messageFor(
 	};
 }
 
+type Allotted = {
+	line: CartStockLine;
+	ready: number;
+	s: VariantStock;
+	lines: number;
+	total: number;
+};
+
 /**
- * One message per line that uses stock and whose numbers are known. Lines without stock
- * data say nothing — unknown stock never blocks a sale.
+ * Hands พร้อมขาย out per variant: รับทันที → รับภายหลัง → จัดส่ง, then cart order. Lines
+ * without stock data, without a pile (digital, service) or waiting in Pre-order are left
+ * out — unknown stock never blocks a sale.
  */
-export function cartStockMessages(
-	lines: CartStockLine[],
-	byKey: Record<string, VariantStock>,
-	ctx: CartStockCtx
-): Record<string, LineStockMessage> {
-	const out: Record<string, LineStockMessage> = {};
+function allot(lines: CartStockLine[], byKey: Record<string, VariantStock>): Allotted[] {
+	const out: Allotted[] = [];
 	const byVariant = new Map<string, { line: CartStockLine; at: number }[]>();
 	lines.forEach((line, at) => {
-		if (!line.pile || !byKey[line.key]) return;
+		if (!line.pile || line.preorder || !byKey[line.key]) return;
 		const list = byVariant.get(line.key) ?? [];
 		list.push({ line, at });
 		byVariant.set(line.key, list);
 	});
-
 	for (const [key, list] of byVariant) {
 		const s = byKey[key];
 		const ordered = [...list].sort(
@@ -114,17 +103,50 @@ export function cartStockMessages(
 		for (const { line } of ordered) {
 			const ready = Math.min(line.qty, left);
 			left -= ready;
-			const msg = messageFor(line, ready, s, ctx);
-			if (!msg) continue;
-			if (list.length > 1) msg.text += ` · รวมทุกหมวดสั่ง ${total} ชิ้น`;
-			out[line.lineId] = msg;
+			out.push({ line, ready, s, lines: list.length, total });
 		}
 	}
 	return out;
 }
 
+/** One message per line over พร้อมขาย that the cashier has to know about. */
+export function cartStockMessages(
+	lines: CartStockLine[],
+	byKey: Record<string, VariantStock>,
+	ctx: CartStockCtx
+): Record<string, LineStockMessage> {
+	const out: Record<string, LineStockMessage> = {};
+	for (const { line, ready, s, lines: n, total } of allot(lines, byKey)) {
+		const msg = messageFor(line, ready, s, ctx);
+		if (!msg) continue;
+		if (n > 1) msg.text += ` · รวมทุกหมวดสั่ง ${total} ชิ้น`;
+		out[line.lineId] = msg;
+	}
+	return out;
+}
+
+export type PreorderMove = { lineId: string; keepQty: number; waitQty: number; leadDays: number };
+
+/**
+ * Lines of a pre-order variant holding more than พร้อมขาย: `keepQty` stays where it is,
+ * `waitQty` goes to the Pre-order section to wait `leadDays`.
+ */
+export function preorderOverflow(
+	lines: CartStockLine[],
+	byKey: Record<string, VariantStock>
+): PreorderMove[] {
+	return allot(lines, byKey)
+		.filter(({ line, ready, s }) => s.preorder && line.qty > ready)
+		.map(({ line, ready, s }) => ({
+			lineId: line.lineId,
+			keepQty: ready,
+			waitQty: line.qty - ready,
+			leadDays: s.leadDays ?? 0
+		}));
+}
+
 /** Lines the order cannot be created with until the cashier fixes them. */
-export const blocksCreate = (m?: LineStockMessage) => m?.kind === 'short' || m?.kind === 'now-wait';
+export const blocksCreate = (m?: LineStockMessage) => m?.kind === 'short';
 
 /**
  * The most pieces of a variant one more line (or the line being edited) may hold, given

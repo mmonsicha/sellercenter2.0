@@ -410,7 +410,12 @@
 	// go stale: pick "จัดส่งเข้าระบบ (ดิจิทัล)" on an empty cart, then add only plain physical
 	// pickup-now items (no split, so nothing ever resets fullfilmentType itself) — the sale
 	// kept demanding a customer forever after, for what had become an ordinary walk-in sale.
+	// PAT-2888 — pieces waiting for pre-order stock need someone to tell when it arrives:
+	// a customer with a phone number (PO, DES-2262 comment 50626).
+	$: hasPreorder = (cartList ?? []).some((i) => i.linePreorder);
+	$: preorderPhoneMissing = hasPreorder && !buyer?.phone;
 	$: customerRequired =
+		hasPreorder ||
 		!isPos ||
 		(isMultiParcelEnabled() && (hasShip || hasOnSite || hasPickupLater || hasDigital)) ||
 		displayFullfilmentType !== FullfilmentType.PickupImmediate;
@@ -935,13 +940,14 @@
 	// (shippingGroup?.method still undefined) counts as missing — matches
 	// isGroupFulfilmentComplete's own rule for the multi-bucket case.
 	$: footerIsBuyerValid =
-		hasShip || hasOnSite
+		!preorderPhoneMissing &&
+		(hasShip || hasOnSite
 			? !!buyer?.name &&
 				(!hasShip || (!!buyer?.address && !!shippingGroup?.method)) &&
 				(!hasOnSite || onSiteReady)
 			: customerRequired
 				? !!buyer?.name
-				: true;
+				: true);
 	$: footerIsDeliveryLater = hasShip || hasOnSite || hasPickupLater;
 	// Single-bucket required-field flags — drive the red asterisk + error-styled trigger on
 	// ข้อมูลการจัดส่ง/ข้อมูลการจัดส่ง(OnSite) below, the visual half of the same gate
@@ -2330,6 +2336,20 @@
 						<ssk-icon name="solid-chevron-right" size="xs" themeColor="stroke"></ssk-icon>
 					</button>
 				{/if}
+				{#if preorderPhoneMissing}
+					<button
+						type="button"
+						class="preorder-phone"
+						on:click={() => openCustomerDrawer('customer')}
+						data-testid="sales.customer.preorder-phone"
+					>
+						<ssk-icon name="outline-clock" size="xs"></ssk-icon>
+						<span
+							>{buyer?.name ? 'เพิ่มเบอร์โทรลูกค้า' : 'เลือกลูกค้าที่มีเบอร์โทร'} ไว้แจ้งเมื่อของ Pre-order
+							มาถึง</span
+						>
+					</button>
+				{/if}
 			</div>
 
 			{#if isOnline}
@@ -3517,5 +3537,23 @@
 			padding-left: 0.5rem;
 			padding-right: 0.5rem;
 		}
+	}
+	/* PAT-2888 — what a pre-order sale still needs from the customer */
+	.preorder-phone {
+		display: flex;
+		align-items: center;
+		gap: 0.375rem;
+		width: 100%;
+		min-height: 48px;
+		margin-top: 0.375rem;
+		padding: 0 0.75rem;
+		border: 1px solid var(--ssk-colors-amber-200, #fde68a);
+		border-radius: 8px;
+		background: var(--ssk-colors-amber-50, #fffbeb);
+		color: var(--ssk-colors-amber-700, #b45309);
+		font: inherit;
+		font-size: var(--ssk-font-size-sm);
+		text-align: left;
+		cursor: pointer;
 	}
 </style>

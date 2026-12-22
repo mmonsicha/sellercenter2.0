@@ -78,4 +78,10 @@ export type TCartItem = {
 	// address, same as every line added before multiple Shipping piles existed. Meaningless
 	// on a line that doesn't resolve to Shipping.
 	lineAddressId?: string;
+	// PAT-2888 — the pieces of a pre-order variant that wait for stock. They sit in the
+	// cart's own "Pre-order" section (CartFulfilmentPiles), resolve to รับภายหลัง or จัดส่ง
+	// through lineFulfilment like any line, and never take พร้อมขาย. A tapped product never
+	// merges into one (see findMergeTarget): it lands on the ordinary line, and whatever
+	// that line holds beyond พร้อมขาย moves here (MoveToPreorder).
+	linePreorder?: boolean;
 };

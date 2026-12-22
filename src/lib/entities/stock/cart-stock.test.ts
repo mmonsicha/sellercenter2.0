@@ -5,6 +5,7 @@ import {
 	cartStockMessages,
 	etaText,
 	maxQtyFor,
+	preorderOverflow,
 	type CartStockLine
 } from './cart-stock';
 
@@ -53,20 +54,9 @@ describe('cartStockMessages', () => {
 		expect(blocksCreate(m.a)).toBe(false);
 	});
 
-	it('pre-order beyond พร้อมขาย in รับภายหลัง/จัดส่ง names the wait and the day', () => {
-		const m = cartStockMessages([line('a', 5, 'later')], { p1: st(3, true, 14) }, shop);
-		expect(m.a.kind).toBe('wait');
-		expect(m.a.text).toBe(
-			`พร้อม 3 ชิ้น อีก 2 ชิ้นรอของ pre-order ได้รับภายใน 14 วัน (ประมาณ ${etaText(today, 14)})`
-		);
-		const none = cartStockMessages([line('a', 2, 'ship')], { p1: st(0, true, 21) }, shop);
-		expect(none.a.text).toContain('รอของ pre-order ทั้ง 2 ชิ้น');
-	});
-
-	it('pre-order beyond พร้อมขาย in รับทันที must be resolved first', () => {
+	it('never says anything about a pre-order variant: the overflow moves instead', () => {
 		const m = cartStockMessages([line('a', 5, 'now')], { p1: st(3, true, 14) }, shop);
-		expect(m.a).toMatchObject({ kind: 'now-wait', readyQty: 3 });
-		expect(blocksCreate(m.a)).toBe(true);
+		expect(m).toEqual({});
 	});
 
 	it('shares พร้อมขาย across piles: รับทันที first, then รับภายหลัง, then จัดส่ง', () => {
@@ -91,6 +81,34 @@ describe('cartStockMessages', () => {
 		expect(etaText(today, 14)).toBe(
 			new Date(2027, 0, 5).toLocaleDateString('th-TH', { day: 'numeric', month: 'short' })
 		);
+	});
+});
+
+describe('preorderOverflow', () => {
+	it('keeps what is in stock and moves the rest, from any pile', () => {
+		expect(preorderOverflow([line('a', 5, 'now')], { p1: st(3, true, 14) })).toEqual([
+			{ lineId: 'a', keepQty: 3, waitQty: 2, leadDays: 14 }
+		]);
+		expect(preorderOverflow([line('a', 2, 'ship')], { p1: st(0, true, 21) })).toEqual([
+			{ lineId: 'a', keepQty: 0, waitQty: 2, leadDays: 21 }
+		]);
+	});
+
+	it('leaves lines within stock, non pre-order variants and waiting lines alone', () => {
+		const waiting = { ...line('w', 4, 'later'), preorder: true };
+		expect(
+			preorderOverflow([line('a', 3), waiting, line('b', 9, 'now', 'p2')], {
+				p1: st(3, true, 14),
+				p2: st(1)
+			})
+		).toEqual([]);
+	});
+
+	it('shares stock like the messages do: รับทันที first', () => {
+		const lines = [line('ship', 2, 'ship'), line('now', 2, 'now')];
+		expect(preorderOverflow(lines, { p1: st(3, true, 7) })).toEqual([
+			{ lineId: 'ship', keepQty: 1, waitQty: 1, leadDays: 7 }
+		]);
 	});
 });
 
