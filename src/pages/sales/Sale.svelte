@@ -8,11 +8,18 @@
 	import { FullfilmentType } from '$lib/entities/order/order';
 	import { makeOrderReceiptData } from '$lib/paper-template/template-handler';
 	import { AddCartItem, UpdateCartItem, cartListInfo } from '$stores/cart/cart';
-	import { loadStockFor, resetStock, stockMarketplace, stockStore } from '$stores/stock/stock';
+	import {
+		loadStockFor,
+		resetStock,
+		stockFilter,
+		stockMarketplace,
+		stockStore
+	} from '$stores/stock/stock';
 	import {
 		cartQtyByKey,
 		isSellableChoice,
 		netOfCart,
+		STOCK_FILTERS,
 		stockNote
 	} from '$lib/entities/stock/stock-view';
 	import { maxQtyFor } from '$lib/entities/stock/cart-stock';
@@ -512,6 +519,32 @@
 									<ssk-icon name="outline-magnifying-glass" size="md"></ssk-icon>
 								</ssk-input-addon>
 							</ssk-input>
+							<!-- PAT-2888 — product status filter, default ทั้งหมด (PO, DES-2262) -->
+							<ssk-dropdown
+								class="stock-filter"
+								size="md"
+								optionswidth="180px"
+								value={$stockFilter}
+								aria-label="สถานะสินค้า"
+								data-testid="sales.stock-filter.select"
+							>
+								<ssk-dropdown-button slot="selected" value={$stockFilter}>
+									<span class="stock-filter-label">
+										<ssk-icon name="outline-funnel" size="sm"></ssk-icon>
+										{STOCK_FILTERS.find((f) => f.value === $stockFilter)?.label}
+									</span>
+								</ssk-dropdown-button>
+								{#each STOCK_FILTERS as f}
+									<ssk-dropdown-option
+										value={f.value}
+										aria-selected={f.value === $stockFilter}
+										on:click={() => stockFilter.set(f.value)}
+										data-testid={`sales.stock-filter.option.${f.value}`}
+									>
+										{f.label}
+									</ssk-dropdown-option>
+								{/each}
+							</ssk-dropdown>
 							{#if customerDisplayEnabled}
 								<button
 									type="button"
@@ -671,6 +704,19 @@
 
 	.search-row ssk-input {
 		flex: 1;
+	}
+
+	.stock-filter {
+		flex-shrink: 0;
+		width: 150px;
+		margin-top: 4px;
+	}
+
+	.stock-filter-label {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.375rem;
+		white-space: nowrap;
 	}
 
 	.open-display {

@@ -3,7 +3,7 @@ import type { SaleProduct } from '$lib/entities/sale/sale';
 import { lineKey, usesStock, type StockStatus, type VariantStock } from '$lib/entities/stock/stock';
 import { getAvailability } from '../../service/stock-rest';
 import { cartListInfo } from '$stores/cart/cart';
-import { cartQtyByKey, netOfCart } from '$lib/entities/stock/stock-view';
+import { cartQtyByKey, netOfCart, type StockFilter } from '$lib/entities/stock/stock-view';
 
 // PAT-2888 — พร้อมขาย for what the cashier can see or has in the cart.
 //
@@ -36,6 +36,9 @@ export const netStock = derived([stockStore, cartListInfo], ([$s, $cart]) =>
  * the product grid and the variant modal cap quantities the same way the cart does.
  */
 export const stockMarketplace = writable(false);
+
+/** The product grid's status filter (ทั้งหมด / พร้อมขาย / Pre-order / สินค้าหมด). */
+export const stockFilter = writable<StockFilter>('all');
 
 // line key → variant id, kept across loads (see above)
 let variantIdByKey: Record<string, string> = {};

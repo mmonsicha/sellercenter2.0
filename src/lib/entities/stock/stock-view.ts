@@ -73,6 +73,50 @@ export function productStock(p: SaleProduct, byKey: ByKey): ProductStock | undef
 	};
 }
 
+/**
+ * A product's status for the grid's filter (PO, DES-2262 comment 50626), over all its
+ * variants: พร้อมขาย when any has stock, Pre-order when none has but some take
+ * pre-orders, สินค้าหมด otherwise. Products that never use stock (service, digital) are
+ * always พร้อมขาย; undefined = numbers not arrived yet.
+ */
+export type ProductStatus = 'ready' | 'preorder' | 'soldout';
+export type StockFilter = 'all' | ProductStatus;
+
+export const STOCK_FILTERS: { value: StockFilter; label: string }[] = [
+	{ value: 'all', label: 'ทั้งหมด' },
+	{ value: 'ready', label: 'พร้อมขาย' },
+	{ value: 'preorder', label: 'Pre-order' },
+	{ value: 'soldout', label: 'สินค้าหมด' }
+];
+
+export function productStatus(p: SaleProduct, byKey: ByKey): ProductStatus | undefined {
+	if (!usesStock(p.type)) return 'ready';
+	const s = productStock(p, byKey);
+	if (!s) return undefined;
+	if (s.soldOut) return 'soldout';
+	return s.available > 0 ? 'ready' : 'preorder';
+}
+
+/**
+ * The grid for one filter. "ทั้งหมด" keeps every product, sold-out ones moved to the end
+ * (`soldOut`, shown under their own divider); a status keeps only its products. Unknown
+ * status counts as sellable until the numbers arrive.
+ */
+export function filterByStatus<T extends SaleProduct>(
+	products: T[],
+	byKey: ByKey,
+	filter: StockFilter
+): { items: T[]; soldOut: T[] } {
+	const status = (p: T) => productStatus(p, byKey);
+	if (filter === 'all') {
+		return {
+			items: products.filter((p) => status(p) !== 'soldout'),
+			soldOut: products.filter((p) => status(p) === 'soldout')
+		};
+	}
+	return { items: products.filter((p) => status(p) === filter), soldOut: [] };
+}
+
 export type ProductBadge = { text: string; tone: 'success' | 'pending' | 'gray' };
 
 /** The stock badge on a product card, or undefined when there is nothing to say. */

@@ -7,6 +7,8 @@ import {
 	optionHint,
 	pickVariant,
 	productStock,
+	productStatus,
+	filterByStatus,
 	cartQtyByKey,
 	netOfCart,
 	productBadge,
@@ -199,5 +201,43 @@ describe('netOfCart', () => {
 		const net = netOfCart({ p3: st(8), p4: st(1), p5: st(3) }, cartQtyByKey(lines, 'b'));
 		expect([net.p3.available, net.p4.available, net.p5.available]).toEqual([6, 0, 3]);
 		expect(netOfCart({ p3: st(2) }, cartQtyByKey(lines)).p3.available).toBe(0);
+	});
+});
+
+describe('productStatus / filterByStatus', () => {
+	const tee = {
+		product_id: 'p1',
+		type: 'physical',
+		variant: shirtVariants
+	} as unknown as SaleProduct;
+	const cap = { product_id: 'p3', type: 'physical' } as unknown as SaleProduct;
+	const bag = { product_id: 'p6', type: 'physical' } as unknown as SaleProduct;
+	const voucher = { product_id: 'p9', type: 'digital' } as unknown as SaleProduct;
+	const byKey = {
+		'p1-ขาว/M': st(0),
+		'p1-ขาว/L': st(0, true, 7),
+		'p1-ดำ/L': st(1),
+		'p1-ดำ/XL': st(0),
+		p3: st(0),
+		p6: st(0, true, 30)
+	};
+
+	it('reads the whole product: any stock, else pre-order, else sold out', () => {
+		expect(productStatus(tee, byKey)).toBe('ready');
+		expect(productStatus(bag, byKey)).toBe('preorder');
+		expect(productStatus(cap, byKey)).toBe('soldout');
+		expect(productStatus(voucher, byKey)).toBe('ready');
+		expect(productStatus(cap, {})).toBeUndefined();
+	});
+
+	it('ทั้งหมด moves sold-out products to the end; a status keeps only its own', () => {
+		const all = filterByStatus([cap, tee, bag, voucher], byKey, 'all');
+		expect(all.items).toEqual([tee, bag, voucher]);
+		expect(all.soldOut).toEqual([cap]);
+		expect(filterByStatus([cap, tee, bag], byKey, 'preorder')).toEqual({
+			items: [bag],
+			soldOut: []
+		});
+		expect(filterByStatus([cap, tee, bag], byKey, 'soldout').items).toEqual([cap]);
 	});
 });
