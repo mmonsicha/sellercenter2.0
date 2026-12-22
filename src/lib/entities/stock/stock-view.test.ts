@@ -185,7 +185,7 @@ describe('stockNote', () => {
 		expect(stockNote(st(0, true, 14))).toBe('Pre-order · รอประมาณ 14 วัน');
 		expect(stockNote(st(0))).toBe('สินค้าหมด');
 		expect(stockNote(undefined)).toBe('');
-		expect(stockNote(st(0), true)).toBe('สินค้าหมด · สั่งได้ แต่ออเดอร์จะติดธงสต็อกไม่พอ');
+		expect(stockNote(st(0), true)).toBe('สินค้าหมด · เพิ่มได้ แต่ออเดอร์จะติดธง "สต็อกไม่พอ"');
 	});
 });
 

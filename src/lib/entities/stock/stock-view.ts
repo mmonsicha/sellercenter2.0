@@ -179,5 +179,5 @@ export function stockNote(s: VariantStock | undefined, oversell = false): string
 		return `พร้อมขาย ${s.available}${more}`;
 	}
 	if (s.preorder) return `Pre-order · รอประมาณ ${s.leadDays} วัน`;
-	return oversell ? 'สินค้าหมด · สั่งได้ แต่ออเดอร์จะติดธงสต็อกไม่พอ' : 'สินค้าหมด';
+	return oversell ? 'สินค้าหมด · เพิ่มได้ แต่ออเดอร์จะติดธง "สต็อกไม่พอ"' : 'สินค้าหมด';
 }

@@ -75,7 +75,7 @@ function messageFor(
 		return {
 			kind: 'flag',
 			tone: 'warning',
-			text: `เกินพร้อมขาย ${short} ชิ้น สร้างได้ แต่ออเดอร์จะติดธงสต็อกไม่พอ`
+			text: `เกินพร้อมขาย ${short} ชิ้น · ออเดอร์จะติดธง "สต็อกไม่พอ"`
 		};
 	}
 	return {
