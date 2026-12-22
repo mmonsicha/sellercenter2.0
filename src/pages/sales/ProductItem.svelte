@@ -10,7 +10,7 @@
 	} from '$stores/variant/variant-handler-modal';
 
 	import { i18nKW } from '$stores/i18n';
-	import { netStock } from '$stores/stock/stock';
+	import { netStock, stockMarketplace } from '$stores/stock/stock';
 	import { pickVariant, productBadge, productStock } from '$lib/entities/stock/stock-view';
 	import { formatPriceWithBath } from '$utils/format-number';
 	import { getImageUrl } from '$utils/image-url';
@@ -34,9 +34,12 @@
 
 	// PAT-2888 — one stock badge, on พร้อมขาย after the cart: "พร้อมขาย X"
 	// (green), "Pre-order · N วัน" (amber) or "สินค้าหมด" (gray). Sold out — at the
-	// warehouse or picked down to 0 — is dimmed and cannot be added.
+	// warehouse or picked down to 0 — is dimmed and cannot be added on a shop channel.
+	// On a marketplace it keeps "สินค้าหมด" but stays tappable: the platform already sold
+	// it, and the order is flagged "สต็อกไม่พอ" (PO, DES-2262 comment 50626).
 	$: stock = productStock(product_info, $netStock);
 	$: soldOut = !!stock?.soldOut;
+	$: blocked = soldOut && !$stockMarketplace;
 	$: badge = productBadge(stock);
 	const BADGE_THEME = { success: 'success', pending: 'amber', gray: 'gray' } as const;
 	var variantPrice: number = 0;
@@ -62,7 +65,7 @@
 	}
 
 	function _onClickItem() {
-		if (soldOut) return;
+		if (blocked) return;
 		setCartItemDefault();
 		setDefaultCustomerInput();
 		if (product_info.variant && product_info.variant.length != 0) {
@@ -106,8 +109,8 @@
 <div
 	class="card"
 	class:compact
-	class:sold-out={soldOut}
-	aria-disabled={soldOut}
+	class:sold-out={blocked}
+	aria-disabled={blocked}
 	on:click={_onClickItem}
 >
 	<div class="image-wrap">

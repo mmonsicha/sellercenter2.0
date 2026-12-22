@@ -6,7 +6,10 @@ import { lineKey, usesStock, type VariantStock } from './stock';
 // Rules agreed for the create-order page (DES-2262, PO answer 50626):
 // - Every number is พร้อมขาย less what is already in the cart (netOfCart), so a product
 //   picked down to 0 reads "สินค้าหมด" like one that is out at the warehouse.
-// - 0 พร้อมขาย and no pre-order → cannot be picked (marketplace aside, step 2).
+// - 0 พร้อมขาย and no pre-order → cannot be picked on a shop channel (POS, LINE OA,
+//   Facebook …). On a marketplace (`oversell`) the sale already happened on the
+//   platform, so it still reads "หมด" / "สินค้าหมด" but can be picked; the order is
+//   flagged "สต็อกไม่พอ" instead (see cart-stock).
 // - Pre-order items can be picked at 0; the wait is shown in days.
 // - A product card carries one stock badge beside the options icon: "พร้อมขาย X" while
 //   any variant has stock (pre-order ones too: the modal says it can go further),
@@ -107,14 +110,15 @@ export function optionHint(
 	selected: Record<string, string>,
 	dimIdx: number,
 	value: string,
-	byKey: ByKey
+	byKey: ByKey,
+	oversell = false
 ): OptionHint {
 	const key = keys[dimIdx];
 	if (dimIdx < keys.length - 1) {
 		const under = variants.filter((v) => valueOf(v, key) === value);
 		const allOut =
 			under.length > 0 && under.every((v) => !canSell(byKey[lineKey(productId, v.name)]));
-		return allOut ? { state: 'sold-out', text: 'หมด', disabled: true } : PLAIN;
+		return allOut ? { state: 'sold-out', text: 'หมด', disabled: !oversell } : PLAIN;
 	}
 
 	const chosen: Record<string, string> = {};
@@ -127,7 +131,7 @@ export function optionHint(
 	if (!s) return PLAIN;
 	if (s.available > 0) return { state: 'in-stock', text: '', disabled: false };
 	if (s.preorder) return { state: 'preorder', text: 'Pre-order', disabled: false };
-	return { state: 'sold-out', text: 'หมด', disabled: true };
+	return { state: 'sold-out', text: 'หมด', disabled: !oversell };
 }
 
 /**
@@ -157,22 +161,23 @@ export function isSellableChoice(
 	productId: string,
 	variants: SaleVariant[],
 	byKey: ByKey,
-	chosen: Record<string, string>
+	chosen: Record<string, string>,
+	oversell = false
 ): boolean {
 	const v = variants.find((x) => matches(x, chosen));
-	return !!v && canSell(byKey[lineKey(productId, v.name)]);
+	return !!v && (oversell || canSell(byKey[lineKey(productId, v.name)]));
 }
 
 /**
  * The modal's note under the price, for the chosen variant after the cart. A pre-order
  * variant that still has stock says it can go further, so the cashier knows both.
  */
-export function stockNote(s: VariantStock | undefined): string {
+export function stockNote(s: VariantStock | undefined, oversell = false): string {
 	if (!s) return '';
 	if (s.available > 0) {
 		const more = s.preorder ? ` · สั่งจองเพิ่มได้ รอประมาณ ${s.leadDays} วัน` : '';
 		return `พร้อมขาย ${s.available}${more}`;
 	}
 	if (s.preorder) return `Pre-order · รอประมาณ ${s.leadDays} วัน`;
-	return 'สินค้าหมด';
+	return oversell ? 'สินค้าหมด · สั่งได้ แต่ออเดอร์จะติดธงสต็อกไม่พอ' : 'สินค้าหมด';
 }

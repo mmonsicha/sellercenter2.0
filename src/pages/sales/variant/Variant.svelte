@@ -39,6 +39,8 @@
 	export let productInfo: TCartItem;
 	/** PAT-2888 — พร้อมขาย after the cart (the line being edited left out), per line key. */
 	export let byKey: Record<string, VariantStock> = {};
+	/** Marketplace: a sold-out option still reads "หมด" but can be picked. */
+	export let oversell = false;
 
 	var showModalCondition: boolean = false;
 	var defaultVariant: TCartOptions[] = [];
@@ -57,10 +59,11 @@
 		dim: tVrtCmb,
 		idx: number,
 		selected: Record<string, string>,
-		stock: Record<string, VariantStock>
+		stock: Record<string, VariantStock>,
+		oversell: boolean
 	) {
 		return generateRadioOptions(dim).map((o) => {
-			const h = optionHint(productId, variant, optionKeys, selected, idx, o.value, stock);
+			const h = optionHint(productId, variant, optionKeys, selected, idx, o.value, stock, oversell);
 			return {
 				...o,
 				hint: h.text || undefined,
@@ -78,7 +81,7 @@
 	 */
 	function _settleOnSellable(target: opts, cartOpt: TCartOptions[]) {
 		const now = Object.fromEntries(cartOpt.map((o) => [o.key, o.value]));
-		if (isSellableChoice(productId, variant, byKey, now)) return;
+		if (isSellableChoice(productId, variant, byKey, now, oversell)) return;
 		const pick = pickVariant(productId, variant, byKey, {
 			[target.label]: target.value
 		});
@@ -169,7 +172,7 @@
 				label={dim.key}
 				require
 				defaultValue={defaultVariant[idx]?.value || dim.value[0]}
-				options={optionsWithStock(dim, idx, chosen, byKey)}
+				options={optionsWithStock(dim, idx, chosen, byKey, oversell)}
 				onChange={(s) => _onChangeVariant(s)}
 			/>
 		{/each}

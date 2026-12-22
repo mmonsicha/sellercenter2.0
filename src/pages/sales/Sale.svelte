@@ -379,7 +379,7 @@
 				!($showEditVariantModal && l.lineId === $currentCartId)
 		)
 		.reduce((sum, l) => sum + l.qty, 0);
-	$: variantStockNote = stockNote(modalByKey[$cartItemInfo.product_id]);
+	$: variantStockNote = stockNote(modalByKey[$cartItemInfo.product_id], $stockMarketplace);
 	// The modal's + stops at พร้อมขาย less the other lines; switching to a variant with
 	// fewer left pulls the qty down to fit. 0 left = already all in the cart: OK disabled.
 	$: variantMax = maxQtyFor(
@@ -397,7 +397,8 @@
 			$selectedProductInfo.product_id,
 			$selectedProductInfo.variant,
 			modalByKey,
-			chosenOptions
+			chosenOptions,
+			$stockMarketplace
 		);
 
 	// Customer display (DES-2230 L2, demo): mirror the cart to the second screen.
@@ -457,6 +458,7 @@
 			customerInput={$selectedProductInfo.customerInput}
 			productInfo={$cartItemInfo}
 			byKey={modalByKey}
+			oversell={$stockMarketplace}
 		/>
 	</div>
 	<div class="footer" slot="footer">

@@ -121,6 +121,13 @@ describe('optionHint', () => {
 		expect(hint(1, 'XL', { สี: 'ดำ' })).toMatchObject({ text: 'หมด', disabled: true });
 	});
 
+	it('on a marketplace keeps หมด but lets it be picked; ไม่มี stays disabled', () => {
+		const mk = (dim: number, value: string, selected: Record<string, string>) =>
+			optionHint('p1', shirtVariants, keys, selected, dim, value, byKey, true);
+		expect(mk(1, 'XL', { สี: 'ดำ' })).toEqual({ state: 'sold-out', text: 'หมด', disabled: false });
+		expect(mk(1, 'M', { สี: 'ดำ' })).toMatchObject({ state: 'missing', disabled: true });
+	});
+
 	it('disables a combination the shop does not make', () => {
 		expect(hint(1, 'M', { สี: 'ดำ' })).toMatchObject({ state: 'missing', disabled: true });
 	});
@@ -163,6 +170,12 @@ describe('pickVariant / isSellableChoice', () => {
 		expect(isSellableChoice('p1', shirtVariants, byKey, { สี: 'ดำ', ไซซ์: 'M' })).toBe(false);
 		expect(isSellableChoice('p1', shirtVariants, byKey, { สี: 'ดำ', ไซซ์: 'XL' })).toBe(false);
 	});
+
+	it('on a marketplace any variant that exists can go in the cart', () => {
+		const chosen = { สี: 'ดำ', ไซซ์: 'XL' };
+		expect(isSellableChoice('p1', shirtVariants, byKey, chosen, true)).toBe(true);
+		expect(isSellableChoice('p1', shirtVariants, byKey, { สี: 'ดำ', ไซซ์: 'M' }, true)).toBe(false);
+	});
 });
 
 describe('stockNote', () => {
@@ -172,6 +185,7 @@ describe('stockNote', () => {
 		expect(stockNote(st(0, true, 14))).toBe('Pre-order · รอประมาณ 14 วัน');
 		expect(stockNote(st(0))).toBe('สินค้าหมด');
 		expect(stockNote(undefined)).toBe('');
+		expect(stockNote(st(0), true)).toBe('สินค้าหมด · สั่งได้ แต่ออเดอร์จะติดธงสต็อกไม่พอ');
 	});
 });
 
