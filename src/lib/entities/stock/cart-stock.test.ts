@@ -1,6 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import type { VariantStock } from './stock';
-import { blocksCreate, cartStockMessages, etaText, type CartStockLine } from './cart-stock';
+import {
+	blocksCreate,
+	cartStockMessages,
+	etaText,
+	maxQtyFor,
+	type CartStockLine
+} from './cart-stock';
 
 const st = (available: number, preorder = false, leadDays = 0): VariantStock => ({
 	variantId: '',
@@ -86,5 +92,18 @@ describe('cartStockMessages', () => {
 		expect(etaText(today, 14)).toBe(
 			new Date(2027, 0, 5).toLocaleDateString('th-TH', { day: 'numeric', month: 'short' })
 		);
+	});
+});
+
+describe('maxQtyFor', () => {
+	it('caps at what is left after the other lines', () => {
+		expect(maxQtyFor(st(5), 2, false)).toBe(3);
+		expect(maxQtyFor(st(5), 7, false)).toBe(0);
+	});
+
+	it('does not cap pre-order, marketplace or unknown stock', () => {
+		expect(maxQtyFor(st(0, true, 14), 3, false)).toBeUndefined();
+		expect(maxQtyFor(st(5), 2, true)).toBeUndefined();
+		expect(maxQtyFor(undefined, 2, false)).toBeUndefined();
 	});
 });

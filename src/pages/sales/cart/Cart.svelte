@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { stockMarketplace } from '$stores/stock/stock';
 	import {
 		calculateSummary,
 		calculateTotalPrice,
@@ -422,6 +423,8 @@
 	// Computed standalone (not read off deliveryCtx.marketplace below) so isDelivery can use
 	// it without a circular dependency — deliveryCtx itself depends on isDelivery.
 	$: isMarketplaceOnline = isOnline && isMarketplaceChannel(subChannel);
+	// PAT-2888 — the product grid and the variant modal cap quantities by this too.
+	$: stockMarketplace.set(isMarketplaceOnline);
 	// Delivery groups mirror the cart + fulfilment + buyer on every change, so the S2
 	// row and the drawer always reflect the current split (see delivery-group.ts). A
 	// shop sale that never becomes a delivery (pickup, POS pickup-later) keeps isDelivery

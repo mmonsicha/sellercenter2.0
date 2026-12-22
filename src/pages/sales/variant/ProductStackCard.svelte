@@ -11,6 +11,8 @@
 	export var qty: number = 1;
 	/** PAT-2888 — "พร้อมขาย N (ในตะกร้า X)" for the chosen variant; empty hides it. */
 	export var note: string = '';
+	/** PAT-2888 — the + stops here: พร้อมขาย less what is already in the cart. */
+	export var max: number = 999;
 
 	function _onUpdateItemQty() {
 		if ($showEditVariantModal) setIsUpdate(true);
@@ -34,6 +36,7 @@
 			bind:value={qty}
 			onChange={() => _onUpdateItemQty()}
 			min={1}
+			{max}
 			disabledMinus={qty <= 1}
 		/>
 	</div>

@@ -126,3 +126,17 @@ export function cartStockMessages(
 
 /** Lines the order cannot be created with until the cashier fixes them. */
 export const blocksCreate = (m?: LineStockMessage) => m?.kind === 'short' || m?.kind === 'now-wait';
+
+/**
+ * The most pieces of a variant one more line (or the line being edited) may hold, given
+ * `otherInCart` already sits in the cart's other lines. undefined = no cap: unknown stock,
+ * a pre-order variant, or a marketplace sale (flagged instead, pending PO).
+ */
+export function maxQtyFor(
+	s: VariantStock | undefined,
+	otherInCart: number,
+	marketplace: boolean
+): number | undefined {
+	if (!s || s.preorder || marketplace) return undefined;
+	return Math.max(0, s.available - otherInCart);
+}

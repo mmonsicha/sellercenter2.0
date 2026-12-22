@@ -109,6 +109,7 @@
 	export let onFixStockQty: ((item: TCartItem, qty: number) => void) | undefined = undefined;
 	export let onWaitAll: ((item: TCartItem) => void) | undefined = undefined;
 	export let onSplitNow: ((item: TCartItem, readyQty: number) => void) | undefined = undefined;
+	export let maxQtyOf: ((item: TCartItem) => number | undefined) | undefined = undefined;
 	// Modal.svelte looks this up as a CSS id selector (document.querySelector('#'+id)) —
 	// anything outside [a-zA-Z0-9_-] (a branch/store id with punctuation, say) would be
 	// parsed as CSS syntax (a stray `:` reads as a pseudo-class) and throw, silently
@@ -522,6 +523,7 @@
 			<div class="qty">
 				<CustomInputNumber
 					bind:value={item.qty}
+					max={maxQtyOf?.(item) ?? 999}
 					layout="horizontal"
 					removeAtMin
 					onRemove={() => handleTrashButton(item)}

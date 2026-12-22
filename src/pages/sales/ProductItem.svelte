@@ -10,8 +10,11 @@
 	} from '$stores/variant/variant-handler-modal';
 
 	import { i18nKW } from '$stores/i18n';
-	import { stockStore } from '$stores/stock/stock';
+	import { cartListInfo } from '$stores/cart/cart';
+	import { stockMarketplace, stockStore } from '$stores/stock/stock';
+	import { lineKey } from '$lib/entities/stock/stock';
 	import { pickVariant, productStock, productStockLine } from '$lib/entities/stock/stock-view';
+	import { maxQtyFor } from '$lib/entities/stock/cart-stock';
 	import { formatPriceWithBath } from '$utils/format-number';
 	import { getImageUrl } from '$utils/image-url';
 	import {
@@ -36,7 +39,24 @@
 	$: stock = productStock(product_info, $stockStore.byKey);
 	$: soldOut = !!stock?.soldOut;
 	$: stockTag = soldOut ? 'สินค้าหมด' : stock?.allPreorder ? 'Pre-order' : '';
-	$: stockLine = productStockLine(stock);
+	// Pieces of this product in the cart, every variant and pile ("p1" and "p1-ขาว/M").
+	$: inCart = $cartListInfo.data
+		.filter(
+			(l) =>
+				l.product_id === product_info.product_id ||
+				l.product_id.startsWith(`${product_info.product_id}-`)
+		)
+		.reduce((sum, l) => sum + l.qty, 0);
+	// "ในตะกร้าครบแล้ว": every piece of a product without options is already in the cart
+	// (not pre-order, not marketplace). A product with options is capped per variant in
+	// the modal instead.
+	$: full =
+		!soldOut &&
+		!hasVariant &&
+		maxQtyFor($stockStore.byKey[lineKey(product_info.product_id)], inCart, $stockMarketplace) === 0;
+	$: stockLine = full
+		? 'ในตะกร้าครบแล้ว'
+		: productStockLine(stock) + (stock && inCart ? ` (ในตะกร้า ${inCart})` : '');
 	var variantPrice: number = 0;
 	var variantImage: string;
 	var variantSku: string;
@@ -60,7 +80,7 @@
 	}
 
 	function _onClickItem() {
-		if (soldOut) return;
+		if (soldOut || full) return;
 		setCartItemDefault();
 		setDefaultCustomerInput();
 		if (product_info.variant && product_info.variant.length != 0) {
@@ -104,8 +124,8 @@
 <div
 	class="card"
 	class:compact
-	class:sold-out={soldOut}
-	aria-disabled={soldOut}
+	class:sold-out={soldOut || full}
+	aria-disabled={soldOut || full}
 	on:click={_onClickItem}
 >
 	<div class="image-wrap">

@@ -8,9 +8,10 @@
 	import { FullfilmentType } from '$lib/entities/order/order';
 	import { makeOrderReceiptData } from '$lib/paper-template/template-handler';
 	import { AddCartItem, UpdateCartItem, cartListInfo } from '$stores/cart/cart';
-	import { loadStockFor, resetStock, stockStore } from '$stores/stock/stock';
+	import { loadStockFor, resetStock, stockMarketplace, stockStore } from '$stores/stock/stock';
 	import { isSellableChoice, stockNote } from '$lib/entities/stock/stock-view';
-	import { cartItemInfo, currentCartId } from '$stores/cart/cart-item';
+	import { maxQtyFor } from '$lib/entities/stock/cart-stock';
+	import { cartItemInfo, currentCartId, updateCartQuantityInfo } from '$stores/cart/cart-item';
 	import { currentCompany } from '$stores/company/current-company';
 	import { configurationStore } from '$stores/configuration';
 	import { currentLanguage } from '$stores/i18n';
@@ -370,6 +371,16 @@
 		)
 		.reduce((sum, l) => sum + l.qty, 0);
 	$: variantStockNote = stockNote($stockStore.byKey[$cartItemInfo.product_id], inCartQty);
+	// The modal's + stops at พร้อมขาย less the other lines; switching to a variant with
+	// fewer left pulls the qty down to fit. 0 left = already all in the cart: OK disabled.
+	$: variantMax = maxQtyFor(
+		$stockStore.byKey[$cartItemInfo.product_id],
+		inCartQty,
+		$stockMarketplace
+	);
+	$: if (variantMax !== undefined && variantMax >= 1 && $cartItemInfo.qty > variantMax) {
+		updateCartQuantityInfo(variantMax);
+	}
 	$: chosenOptions = Object.fromEntries(($cartItemInfo.options ?? []).map((o) => [o.key, o.value]));
 	$: variantSellable =
 		!$selectedProductInfo.variant?.length ||
@@ -428,7 +439,8 @@
 			img={$cartItemInfo.image}
 			price={formatPriceWithBath($cartItemInfo.price)}
 			qty={$cartItemInfo.qty}
-			note={variantStockNote}
+			note={variantMax === 0 ? `ในตะกร้าครบพร้อมขายแล้ว (${inCartQty} ชิ้น)` : variantStockNote}
+			max={variantMax || 999}
 		/>
 		<Variant
 			bind:price={$cartItemInfo.price}
@@ -450,7 +462,7 @@
 		<ssk-button
 			width="full"
 			on:click={_onOk}
-			disabled={!variantSellable || ($showAddVariantModal ? false : !$isUpdate)}
+			disabled={!variantSellable || variantMax === 0 || ($showAddVariantModal ? false : !$isUpdate)}
 		>
 			<ssk-i18n-translate key={_okText} lang={$currentLanguage.code} fallbackLang="default" />
 			{formatPriceWithBath($cartItemInfo.price * qty)}

@@ -23,6 +23,13 @@ const initial = (): StockState => ({ status: 'idle', byKey: {} });
 
 export const stockStore = writable<StockState>(initial());
 
+/**
+ * Whether the sale is on a marketplace sub-channel — the one channel that may go over
+ * พร้อมขาย (flagged, pending PO). Set by Cart.svelte, which owns the channel picker, so
+ * the product grid and the variant modal cap quantities the same way the cart does.
+ */
+export const stockMarketplace = writable(false);
+
 // line key → variant id, kept across loads (see above)
 let variantIdByKey: Record<string, string> = {};
 

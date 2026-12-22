@@ -33,6 +33,7 @@
 	import { stockStore } from '$stores/stock/stock';
 	import {
 		cartStockMessages,
+		maxQtyFor,
 		type LineStockMessage,
 		type StockPile
 	} from '$lib/entities/stock/cart-stock';
@@ -332,6 +333,16 @@
 	$: stockMsgOf = (item: TCartItem): LineStockMessage | undefined =>
 		stockMessages[item.lineId ?? ''];
 
+	// The + on a line stops at พร้อมขาย less the variant's other lines (any pile).
+	$: maxQtyOf = (item: TCartItem): number | undefined =>
+		maxQtyFor(
+			$stockStore.byKey[item.product_id],
+			items
+				.filter((i) => i.lineId !== item.lineId && i.product_id === item.product_id)
+				.reduce((sum, i) => sum + i.qty, 0),
+			marketplace
+		);
+
 	// "ปรับเป็น N" / "ลบออก"
 	function fixStockQty(item: TCartItem, qty: number): void {
 		if (!item.lineId) return;
@@ -547,6 +558,7 @@
 		{fulfilmentOf}
 		{onChangeFulfilment}
 		{stockMsgOf}
+		{maxQtyOf}
 		onFixStockQty={fixStockQty}
 		onWaitAll={waitAllForStock}
 		onSplitNow={splitReadyNow}
@@ -629,6 +641,7 @@
 						{fulfilmentOf}
 						{onChangeFulfilment}
 						{stockMsgOf}
+						{maxQtyOf}
 						onFixStockQty={fixStockQty}
 						onWaitAll={waitAllForStock}
 						onSplitNow={splitReadyNow}

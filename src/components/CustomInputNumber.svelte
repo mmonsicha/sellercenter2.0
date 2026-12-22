@@ -63,7 +63,7 @@
 	class:horizontal={layout === 'horizontal'}
 	on:click|stopPropagation={() => {}}
 >
-	<div class="quantity-arrow-plus" on:click={_onPlus}>
+	<div class="quantity-arrow-plus" class:disabled={value >= max} on:click={_onPlus}>
 		<ssk-icon name="outline-plus" size="xs" />
 	</div>
 	<input
@@ -158,11 +158,13 @@
 		font-size: 16px;
 	}
 
-	.quantity-arrow-minus.disabled {
+	.quantity-arrow-minus.disabled,
+	.quantity-arrow-plus.disabled {
 		cursor: not-allowed;
 	}
 
-	.quantity-arrow-minus.disabled > ssk-icon {
+	.quantity-arrow-minus.disabled > ssk-icon,
+	.quantity-arrow-plus.disabled > ssk-icon {
 		color: var(--ssk-colors-gray-400);
 	}
 </style>
