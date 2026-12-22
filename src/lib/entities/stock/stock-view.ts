@@ -8,7 +8,7 @@ import { lineKey, usesStock, type VariantStock } from './stock';
 //   picked down to 0 reads "สินค้าหมด" like one that is out at the warehouse.
 // - 0 พร้อมขาย and no pre-order → cannot be picked (marketplace aside, step 2).
 // - Pre-order items can be picked at 0; the wait is shown in days.
-// - A product card carries one stock badge beside "มีตัวเลือก": "พร้อมขาย X ชิ้น" while
+// - A product card carries one stock badge beside the options icon: "พร้อมขาย X" while
 //   any variant has stock (pre-order ones too: the modal says it can go further),
 //   "Pre-order · N วัน" when only pre-order is left, else "สินค้าหมด".
 
@@ -76,7 +76,7 @@ export type ProductBadge = { text: string; tone: 'success' | 'pending' | 'gray' 
 export function productBadge(s?: ProductStock): ProductBadge | undefined {
 	if (!s) return undefined;
 	if (s.soldOut) return { text: 'สินค้าหมด', tone: 'gray' };
-	if (s.available > 0) return { text: `พร้อมขาย ${s.available} ชิ้น`, tone: 'success' };
+	if (s.available > 0) return { text: `พร้อมขาย ${s.available}`, tone: 'success' };
 	return { text: s.leadDays ? `Pre-order · ${s.leadDays} วัน` : 'Pre-order', tone: 'pending' };
 }
 
@@ -171,7 +171,7 @@ export function stockNote(s: VariantStock | undefined): string {
 	if (!s) return '';
 	if (s.available > 0) {
 		const more = s.preorder ? ` · สั่งจองเพิ่มได้ รอประมาณ ${s.leadDays} วัน` : '';
-		return `พร้อมขาย ${s.available} ชิ้น${more}`;
+		return `พร้อมขาย ${s.available}${more}`;
 	}
 	if (s.preorder) return `Pre-order · รอประมาณ ${s.leadDays} วัน`;
 	return 'สินค้าหมด';

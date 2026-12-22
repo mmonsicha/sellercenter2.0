@@ -36,7 +36,7 @@ describe('cartStockMessages', () => {
 
 	it('over พร้อมขาย on a shop channel offers to cut back, or to remove at 0', () => {
 		const m = cartStockMessages([line('a', 7)], { p1: st(5) }, shop);
-		expect(m.a).toMatchObject({ kind: 'short', text: 'สต็อกไม่พอ พร้อมขาย 5 ชิ้น', fixQty: 5 });
+		expect(m.a).toMatchObject({ kind: 'short', text: 'สต็อกไม่พอ พร้อมขาย 5', fixQty: 5 });
 		expect(blocksCreate(m.a)).toBe(true);
 		const zero = cartStockMessages([line('a', 2)], { p1: st(0) }, shop);
 		expect(zero.a).toMatchObject({ kind: 'short', fixQty: 0 });
@@ -49,7 +49,7 @@ describe('cartStockMessages', () => {
 			{ ...shop, marketplace: true }
 		);
 		expect(m.a).toMatchObject({ kind: 'flag', tone: 'warning' });
-		expect(m.a.text).toContain('เกินพร้อมขาย 2 ชิ้น');
+		expect(m.a.text).toContain('เกินพร้อมขาย 2');
 		expect(blocksCreate(m.a)).toBe(false);
 	});
 

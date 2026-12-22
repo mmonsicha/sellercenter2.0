@@ -77,7 +77,7 @@ describe('productStock / productBadge', () => {
 			'p1-ดำ/XL': st(0)
 		});
 		expect(s).toMatchObject({ available: 19, soldOut: false, allPreorder: false });
-		expect(productBadge(s)).toEqual({ text: 'พร้อมขาย 19 ชิ้น', tone: 'success' });
+		expect(productBadge(s)).toEqual({ text: 'พร้อมขาย 19', tone: 'success' });
 	});
 
 	it('marks a product with nothing to sell as sold out', () => {
@@ -96,7 +96,7 @@ describe('productStock / productBadge', () => {
 
 	it('keeps พร้อมขาย for a pre-order product that still has stock', () => {
 		const shoe = { ...shirt, product_id: 'p5', variant: undefined };
-		expect(productBadge(productStock(shoe, { p5: st(3, true, 14) }))?.text).toBe('พร้อมขาย 3 ชิ้น');
+		expect(productBadge(productStock(shoe, { p5: st(3, true, 14) }))?.text).toBe('พร้อมขาย 3');
 	});
 
 	it('ignores products that carry no stock', () => {
@@ -167,8 +167,8 @@ describe('pickVariant / isSellableChoice', () => {
 
 describe('stockNote', () => {
 	it('reads พร้อมขาย, and says a pre-order variant can go further', () => {
-		expect(stockNote(st(5))).toBe('พร้อมขาย 5 ชิ้น');
-		expect(stockNote(st(3, true, 14))).toBe('พร้อมขาย 3 ชิ้น · สั่งจองเพิ่มได้ รอประมาณ 14 วัน');
+		expect(stockNote(st(5))).toBe('พร้อมขาย 5');
+		expect(stockNote(st(3, true, 14))).toBe('พร้อมขาย 3 · สั่งจองเพิ่มได้ รอประมาณ 14 วัน');
 		expect(stockNote(st(0, true, 14))).toBe('Pre-order · รอประมาณ 14 วัน');
 		expect(stockNote(st(0))).toBe('สินค้าหมด');
 		expect(stockNote(undefined)).toBe('');

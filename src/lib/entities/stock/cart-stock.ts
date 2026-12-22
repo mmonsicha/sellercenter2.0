@@ -81,7 +81,7 @@ function messageFor(
 	return {
 		kind: 'short',
 		tone: 'danger',
-		text: `สต็อกไม่พอ พร้อมขาย ${s.available} ชิ้น`,
+		text: `สต็อกไม่พอ พร้อมขาย ${s.available}`,
 		fixQty: ready
 	};
 }

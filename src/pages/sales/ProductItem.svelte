@@ -24,14 +24,15 @@
 	export let product_info: SaleProduct;
 	export let compact: boolean = false;
 
-	// "มีตัวเลือก" badge — the team's affordance (sellercenter-frontend 4b5e6fd1): same
-	// key, same white pill, so the two branches converge rather than diverge. NOT SEEDED
-	// YET, so the Thai fallback is what renders today.
+	// "มีตัวเลือก" — the team's affordance (sellercenter-frontend 4b5e6fd1), shown as an
+	// icon here so the card carries one text badge only (design review); the team's key
+	// still names it for screen readers and the hover title. NOT SEEDED YET, so the Thai
+	// fallback is what renders today.
 	const BADGE_HASVARIANT_KEY = 'patona-sellercenter-sales-badge-hasvariant';
 	$: hasVariantBadgeText = $i18nKW[BADGE_HASVARIANT_KEY] ?? 'มีตัวเลือก';
 	$: hasVariant = !!product_info.variant && product_info.variant.length > 0;
 
-	// PAT-2888 — one stock badge beside it, on พร้อมขาย after the cart: "พร้อมขาย X ชิ้น"
+	// PAT-2888 — one stock badge, on พร้อมขาย after the cart: "พร้อมขาย X"
 	// (green), "Pre-order · N วัน" (amber) or "สินค้าหมด" (gray). Sold out — at the
 	// warehouse or picked down to 0 — is dimmed and cannot be added.
 	$: stock = productStock(product_info, $netStock);
@@ -111,9 +112,9 @@
 >
 	<div class="image-wrap">
 		<img src={getImageUrl(product_info.image)} alt={product_info.label} />
-		<!-- Two corners, never stacked: the stock tag top-left (it decides whether the item
-		     can be sold, so it is read first), "มีตัวเลือก" bottom-left where the team's
-		     card puts it. -->
+		<!-- Two corners, never stacked: the stock badge top-left (it decides whether the
+		     item can be sold, so it is read first), the options icon bottom-left where the
+		     team's card puts "มีตัวเลือก". -->
 		{#if badge}
 			<ssk-badge
 				class="badge stock"
@@ -124,9 +125,9 @@
 			>
 		{/if}
 		{#if hasVariant}
-			<ssk-badge class="badge options" variant="solid" size="md" themeColor="white" color="#000000"
-				>{hasVariantBadgeText}</ssk-badge
-			>
+			<span class="options" role="img" aria-label={hasVariantBadgeText} title={hasVariantBadgeText}>
+				<ssk-icon name="outline-swatch" size="sm"></ssk-icon>
+			</span>
 		{/if}
 	</div>
 	<div class="card-content">
@@ -169,10 +170,19 @@
 	.badge.stock {
 		top: 8px;
 	}
-	.badge.options {
+	/* "มีตัวเลือก" as a small round chip with the swatch icon */
+	.options {
+		position: absolute;
+		left: 8px;
 		bottom: 8px;
-		/* a white pill over a white product photo (เสื้อขาว, หมวกขาว) needs an edge */
+		display: grid;
+		place-items: center;
+		width: 28px;
+		height: 28px;
 		border-radius: 999px;
+		background: #ffffff;
+		color: var(--ssk-colors-gray-700, #374151);
+		/* a white chip over a white product photo (เสื้อขาว, หมวกขาว) needs an edge */
 		box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
 	}
 
