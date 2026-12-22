@@ -46,6 +46,7 @@
 	import { getContext } from 'svelte';
 	import { toSaleProduct } from './util.cart';
 	import { currentLanguage } from '$stores/i18n';
+	import type { LineStockMessage } from '$lib/entities/stock/cart-stock';
 
 	// S1 badges (multi-destination foundation) only ever appear once the delivery detail
 	// is worth showing — a real split, OR a lone digital parcel (see showDeliveryDetail)
@@ -101,6 +102,13 @@
 	// opened — the wrong row would appear to not delete, and the modal it was really
 	// shown in would never see its own ShowModal flip back to false.
 	export let instanceId: string | undefined = undefined;
+	// PAT-2888 — the stock message under a line and its fix buttons. All undefined (the
+	// read-only order row) renders no message.
+	export let stockMsgOf: ((item: TCartItem) => LineStockMessage | undefined) | undefined =
+		undefined;
+	export let onFixStockQty: ((item: TCartItem, qty: number) => void) | undefined = undefined;
+	export let onWaitAll: ((item: TCartItem) => void) | undefined = undefined;
+	export let onSplitNow: ((item: TCartItem, readyQty: number) => void) | undefined = undefined;
 	// Modal.svelte looks this up as a CSS id selector (document.querySelector('#'+id)) —
 	// anything outside [a-zA-Z0-9_-] (a branch/store id with punctuation, say) would be
 	// parsed as CSS syntax (a stray `:` reads as a pseudo-class) and throw, silently
@@ -353,6 +361,7 @@
 		     always CAN move down — see 1c/1e) — computed once here so both the button's
 		     disabled/label logic and the reason line below read the same value. -->
 		{@const blockReason = pile === 'ship' ? receiveNowBlockReason(item, { sellingOriginId }) : undefined}
+		{@const stockMsg = stockMsgOf?.(item)}
 		<div
 			class="grid-container"
 			class:dragging={$draggingLineId === item.lineId}
@@ -519,6 +528,62 @@
 					onChange={() => _onUpdateItemQty(item)}
 				/>
 			</div>
+			<!-- Under the whole row, not in the text column: the qty stepper leaves that
+			     column ~120px at 1024, which broke the message word by word. -->
+			{#if stockMsg}
+				<div class={`stock-msg ${stockMsg.tone}`} data-testid={`sales.cart.line.stock.${item.lineId}`}>
+					{#if stockMsg.tone !== 'muted'}
+						<ssk-icon
+							name={stockMsg.tone === 'preorder' ? 'outline-clock' : 'outline-exclamation-circle'}
+							size="xs"
+						></ssk-icon>
+					{/if}
+					<span>{stockMsg.text}</span>
+				</div>
+			{/if}
+			{#if stockMsg?.kind === 'short' && onFixStockQty}
+				<!-- Full width, 48px: the tablet touch target. stopPropagation sits on each
+				     button, not on this wrapper: the fix re-renders the cart between listeners,
+				     which removes this wrapper's listener before the click reaches it, and the
+				     row's own click would then open the edit-options modal. -->
+				<div class="stock-actions">
+					<ssk-button
+						size="lg"
+						width="full"
+						variant="outline"
+						themeColor="danger"
+						data-testid={`sales.cart.line.stock.fix.${item.lineId}`}
+						on:click|stopPropagation={() => onFixStockQty?.(item, stockMsg.fixQty)}
+					>
+						{stockMsg.fixQty > 0 ? `ปรับเป็น ${stockMsg.fixQty}` : 'ลบออก'}
+					</ssk-button>
+				</div>
+			{:else if stockMsg?.kind === 'now-wait' && onWaitAll}
+				<div class="stock-actions">
+					<ssk-button
+						size="lg"
+						width="full"
+						variant="outline"
+						themeColor="primary"
+						data-testid={`sales.cart.line.stock.wait.${item.lineId}`}
+						on:click|stopPropagation={() => onWaitAll?.(item)}
+					>
+						รอรับทีเดียวเมื่อของครบ
+					</ssk-button>
+					{#if stockMsg.readyQty > 0 && onSplitNow}
+						<ssk-button
+							size="lg"
+							width="full"
+							variant="outline"
+							themeColor="primary"
+							data-testid={`sales.cart.line.stock.split.${item.lineId}`}
+							on:click|stopPropagation={() => onSplitNow?.(item, stockMsg.readyQty)}
+						>
+							แยกรับทันที {stockMsg.readyQty} ชิ้น
+						</ssk-button>
+					{/if}
+				</div>
+			{/if}
 		</div>
 	{/if}
 {/each}
@@ -597,6 +662,48 @@
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
+	}
+
+	/* PAT-2888 — one short line under the price; the tone says how serious it is. */
+	.stock-msg {
+		/* lines up with the name and price, then runs under the stepper */
+		grid-column: 2 / -1;
+		margin-top: -0.25rem;
+		display: flex;
+		align-items: flex-start;
+		gap: 0.25rem;
+		font-size: var(--ssk-font-size-xs);
+		line-height: 1.4;
+	}
+
+	.stock-msg ssk-icon {
+		flex: none;
+		margin-top: 0.1rem;
+	}
+
+	.stock-msg.muted {
+		color: var(--ssk-colors-gray-500);
+	}
+
+	.stock-msg.danger {
+		color: var(--ssk-colors-red-600, #dc2626);
+	}
+
+	.stock-msg.warning {
+		color: var(--ssk-colors-amber-700, #b45309);
+	}
+
+	.stock-msg.preorder {
+		color: var(--ssk-colors-violet-600, #7c3aed);
+	}
+
+	/* Fix buttons span the whole row under it, stacked. */
+	.stock-actions {
+		grid-column: 1 / -1;
+		display: flex;
+		flex-direction: column;
+		gap: 0.5rem;
+		cursor: default;
 	}
 
 	.line-fulfilment-badge {

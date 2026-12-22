@@ -389,6 +389,43 @@ export function ResetPhysicalLineFulfilment() {
 	activeFulfilmentPile.set(undefined);
 }
 
+// PAT-2888 "แยกรับทันที N ชิ้น" — a pre-order line in รับทันที keeps the `keepQty` that is
+// in stock; the rest goes to the sale's own รับภายหลัง pile to wait for stock. Folds into
+// an existing รับภายหลัง line of the same product (sale's own branch) instead of opening a
+// second identical row, same rule as MergeCartLines.
+export function SplitCartLine(id: string, keepQty: number, kind: string) {
+	const localCart = GetExistingCart();
+	const source = localCart.find((c) => c.lineId === id);
+	if (!source || keepQty <= 0 || keepQty >= source.qty) return;
+	const rest = source.qty - keepQty;
+	const target = localCart.find(
+		(c) =>
+			c.lineId !== id &&
+			c.product_id === source.product_id &&
+			c.lineFulfilment === kind &&
+			!c.linePickupStoreId &&
+			!c.lineAddressId
+	);
+	const result = localCart.map((c) => {
+		if (c.lineId === id) return { ...c, qty: keepQty };
+		if (target && c.lineId === target.lineId) return { ...c, qty: Math.min(999, c.qty + rest) };
+		return c;
+	});
+	if (!target) {
+		const at = result.findIndex((c) => c.lineId === id);
+		result.splice(at + 1, 0, {
+			...source,
+			lineId: newLineId(),
+			qty: rest,
+			lineFulfilment: kind,
+			receiveMode: undefined,
+			linePickupStoreId: undefined,
+			lineAddressId: undefined
+		});
+	}
+	setCartLocalAndCartStore(result);
+}
+
 export function RemoveCartItem(id: string) {
 	const localCart = GetExistingCart();
 	const newCartList = localCart.filter((c) => c.lineId != id);

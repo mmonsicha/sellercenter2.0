@@ -2,7 +2,10 @@
 	import type { TCartItem } from '$stores/cart';
 	import {
 		MergeCartLines,
+		RemoveCartItem,
 		SetCartItemFulfilment,
+		SplitCartLine,
+		UpdateCartItemQty,
 		SetCartItemPickupStore,
 		SetCartItemAddressId,
 		type OpenFulfilmentPile
@@ -27,6 +30,12 @@
 	import type { ToastStore } from '@sellsuki-org/sellsuki-components';
 	import { getContext } from 'svelte';
 	import CartItem from './CartItem.svelte';
+	import { stockStore } from '$stores/stock/stock';
+	import {
+		cartStockMessages,
+		type LineStockMessage,
+		type StockPile
+	} from '$lib/entities/stock/cart-stock';
 
 	/**
 	 * Basic mode's own list renderer — replaces the old CartReceivePiles entirely. Splits
@@ -67,6 +76,9 @@
 	export let onEditPile:
 		| ((kind: DeliveryGroupKind, pickupStoreId?: string, addressId?: string) => void)
 		| undefined = undefined;
+	// PAT-2888 — a marketplace sale may go over พร้อมขาย (flagged); every other channel
+	// may not, unless the variant takes pre-orders.
+	export let marketplace: boolean = false;
 
 	// PickupInStore is the only hard, system-decided kind with nothing of its own to set.
 	// Digital has one thing to manage — where it's sent — same as every other kind here.
@@ -291,6 +303,70 @@
 		});
 	}
 
+	// --- PAT-2888 stock message under each line ---
+	function stockPileOf(kind: DeliveryGroupKind): StockPile | undefined {
+		switch (kind) {
+			case DeliveryGroupKind.PickupInStore:
+				return 'now';
+			case DeliveryGroupKind.PickupLater:
+				return 'later';
+			case DeliveryGroupKind.Shipping:
+				return 'ship';
+			default:
+				return undefined; // digital, service: no stock
+		}
+	}
+
+	$: stockMessages = cartStockMessages(
+		items.map((i) => ({
+			lineId: i.lineId ?? '',
+			key: i.product_id,
+			qty: i.qty,
+			pile: stockPileOf(kindOf(i))
+		})),
+		$stockStore.byKey,
+		{ marketplace, today: new Date() }
+	);
+	// Reactive, not const: CartItem only re-renders when this function changes identity,
+	// and พร้อมขาย usually arrives after the cart has already rendered.
+	$: stockMsgOf = (item: TCartItem): LineStockMessage | undefined =>
+		stockMessages[item.lineId ?? ''];
+
+	// "ปรับเป็น N" / "ลบออก"
+	function fixStockQty(item: TCartItem, qty: number): void {
+		if (!item.lineId) return;
+		if (qty <= 0) RemoveCartItem(item.lineId);
+		else UpdateCartItemQty(item.lineId, qty);
+	}
+
+	// "รอรับทีเดียวเมื่อของครบ" — the whole line waits in รับภายหลัง, merged into a
+	// same-product line already waiting there.
+	function waitAllForStock(item: TCartItem): void {
+		const existing = items.find(
+			(i) =>
+				i.lineId !== item.lineId &&
+				i.product_id === item.product_id &&
+				kindOf(i) === DeliveryGroupKind.PickupLater &&
+				!i.linePickupStoreId
+		);
+		if (existing?.lineId && item.lineId) {
+			MergeCartLines(existing.lineId, item.lineId);
+			return;
+		}
+		onChangeFulfilment(item, DeliveryGroupKind.PickupLater);
+	}
+
+	// "แยกรับทันที N ชิ้น"
+	function splitReadyNow(item: TCartItem, readyQty: number): void {
+		if (!item.lineId) return;
+		SplitCartLine(item.lineId, readyQty, DeliveryGroupKind.PickupLater);
+		toastStore.addToast({
+			message: `รับทันที ${readyQty} ชิ้น ส่วนที่เหลือย้ายไปรับภายหลังรอของ`,
+			type: 'success',
+			timeout: 5000
+		});
+	}
+
 	interface Bucket {
 		kind: DeliveryGroupKind;
 		/** Unique across the whole list — plain kind, or kind+branch/address for รับภายหลัง/
@@ -465,7 +541,16 @@
 </script>
 
 {#if plainList}
-	<CartItem {items} {fulfilmentOptionsOf} {fulfilmentOf} {onChangeFulfilment} />
+	<CartItem
+		{items}
+		{fulfilmentOptionsOf}
+		{fulfilmentOf}
+		{onChangeFulfilment}
+		{stockMsgOf}
+		onFixStockQty={fixStockQty}
+		onWaitAll={waitAllForStock}
+		onSplitNow={splitReadyNow}
+	/>
 {:else}
 	{#each buckets as bucket (bucket.key)}
 		<div
@@ -543,6 +628,10 @@
 						{fulfilmentOptionsOf}
 						{fulfilmentOf}
 						{onChangeFulfilment}
+						{stockMsgOf}
+						onFixStockQty={fixStockQty}
+						onWaitAll={waitAllForStock}
+						onSplitNow={splitReadyNow}
 					/>
 				{/if}
 			</div>

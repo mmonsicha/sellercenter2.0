@@ -2618,6 +2618,7 @@
 			items={cartList}
 			saleDefaultKind={physicalKindFor(fullfilmentType, isDelivery)}
 			lineCtx={{ channel: deliveryCtx.channel, marketplace: false }}
+			marketplace={isMarketplaceOnline}
 			honourReceiveMode={allowPartialReceive && isDelivery}
 			openPiles={isPos ? $openFulfilmentPiles : isOnline ? onlineOpenPiles : []}
 			{branches}
