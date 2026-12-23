@@ -1,3 +1,4 @@
+import { parseSlipVerification } from '$lib/entities/payment/slip-verification';
 import { OrderTaskName, type Order } from '$lib/entities/order/order';
 import {
 	PaymentTxnState,
@@ -164,7 +165,8 @@ const toPaymentItem = (raw: Record<string, any>): PaymentItem => {
 			: undefined,
 		rejectReason: parseRejectReason(raw.reject_reason),
 		rejectNote: raw.reject_note ?? undefined,
-		version: raw.version ?? undefined
+		version: raw.version ?? undefined,
+		slipVerification: parseSlipVerification(raw.slip_verification)
 	};
 };
 

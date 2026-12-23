@@ -740,6 +740,10 @@ type MockPayment = {
 	method: string;
 	payment_channel_id?: number;
 	created_at: string;
+	full_image_url?: string;
+	thumbnail_url?: string;
+	transfer_at?: string;
+	slip_verification?: Record<string, unknown>;
 };
 type MockPaymentTxn = { transactionId: string; amount: number; payments: MockPayment[] };
 
@@ -902,23 +906,72 @@ function getOrderResponse(orderId: string) {
  * POST submit-payment / submit-and-approve. Records the tender and answers in the
  * submitOrderPaymentResponse (+ approved flag for the combined endpoint) shape.
  * Every method settles straight to COMPLETED — including `cod` — except a slip transfer
- * (`bankTransfer`) saved without approval: UNDER_REVIEW, as the real backend leaves it until
+ * (`bankTransfer`, or an online PromptPay QR with its slip) saved without approval: UNDER_REVIEW, as the real backend leaves it until
  * someone with patona.order.payment.manage approves it (PAT-2858 refinement 2026-12).
  * TODO(DES-2230): the real backend has no COD payment method yet and rejects it; the mock
  * accepts it only so the demo can reach the success screen.
  */
+let nextFileSeq = 1;
+
+/* Slip2go (DES-2230): on unless localStorage['mock:slip2go'] = 'off'. The result of every
+ * check is localStorage['mock:slip2go-result'] (default VERIFIED): DUPLICATE, NOT_FOUND,
+ * RECEIVER_MISMATCH, AMOUNT_MISMATCH or UNAVAILABLE to review the other outcomes. */
+const mockFlag = (key: string): string | null => {
+	try {
+		return globalThis.localStorage?.getItem(key) ?? null;
+	} catch {
+		return null;
+	}
+};
+const slip2goOn = () => mockFlag('mock:slip2go') !== 'off';
+
+function mockSlipVerification(amount: number): Record<string, unknown> {
+	const status = (mockFlag('mock:slip2go-result') ?? 'VERIFIED').toUpperCase();
+	const base = { status, checked_at: new Date().toISOString(), expected_amount: amount };
+	// Slip2go could not read the bank: only what the slip itself says is known.
+	if (status === 'UNAVAILABLE') return { ...base, amount };
+	return {
+		...base,
+		amount: status === 'AMOUNT_MISMATCH' ? Math.max(1, amount - 200) : amount,
+		sender: {
+			name: 'นางสาว สุภัทร ดอกแย้ม',
+			bank_name: 'กสิกรไทย',
+			account_number: 'xxx-x-x2342-x'
+		},
+		receiver:
+			status === 'RECEIVER_MISMATCH'
+				? { name: 'นาย ธนากร ขวัญพูล', bank_name: 'กสิกรไทย', account_number: 'xxx-x-x1312-x' }
+				: { name: 'บริษัท ม็อค จำกัด', bank_name: 'พร้อมเพย์', account_number: '081-234-5678' }
+	};
+}
+
 function recordPayment(orderId: string, body: Record<string, any>, approve: boolean) {
 	const known =
 		CREATED_ORDERS.get(orderId) ?? ORDERS_RESPONSE.data.find((o) => String(o.order_id) === orderId);
 	const txn = ensureTxn(orderId, known ? orderTotal(known) : body.payment_amount ?? 0);
+	const hasSlip = !!body.full_image_url;
+	const amount = Number(body.payment_amount ?? 0);
+	// Slip2go checks a slip saved without approval; it completes the payment only when it passes.
+	const verification =
+		hasSlip && !approve && slip2goOn() ? mockSlipVerification(amount) : undefined;
 	const payment: MockPayment = {
 		payment_id: `mock-pay-${nextPaymentSeq++}`,
-		payment_state:
-			!approve && body.payment_method === 'bankTransfer' ? 'UNDER_REVIEW' : 'COMPLETED',
-		amount: Number(body.payment_amount ?? 0),
+		payment_state: verification
+			? verification.status === 'VERIFIED'
+				? 'COMPLETED'
+				: 'UNDER_REVIEW'
+			: !approve &&
+				  (body.payment_method === 'bankTransfer' || (body.payment_method === 'qrCode' && hasSlip))
+				? 'UNDER_REVIEW'
+				: 'COMPLETED',
+		amount,
 		method: body.payment_method ?? '',
 		payment_channel_id: body.payment_channel_id,
-		created_at: new Date().toISOString()
+		created_at: new Date().toISOString(),
+		full_image_url: body.full_image_url,
+		thumbnail_url: body.thumbnail_url,
+		transfer_at: body.transfer_at,
+		slip_verification: verification
 	};
 	txn.payments.push(payment);
 	const base = {
@@ -940,7 +993,8 @@ function recordPayment(orderId: string, body: Record<string, any>, approve: bool
 		order_id: Number(orderId),
 		payment_amount: payment.amount,
 		payment_method: payment.method,
-		currency: body.currency ?? 'THB'
+		currency: body.currency ?? 'THB',
+		...(verification ? { slip_verification: verification } : {})
 	};
 }
 
@@ -1047,6 +1101,13 @@ export function getMockAdapter(): AxiosAdapter {
 				);
 				return ok(config, String(id));
 			}
+			// Slip upload (POST /file/private): no file storage offline — hand back a record id
+			// and a placeholder access URL so a slip payment can be saved and reviewed.
+			if (path.endsWith('/file/private')) {
+				const id = `mock-file-${nextFileSeq++}`;
+				// Nothing is stored: every slip shows the sample K+ slip (public/images/mock).
+				return ok(config, { fileRecordID: id, fileAccessURL: '/images/mock/sample-slip.png' });
+			}
 			const cancelRoute = path.match(/\/store\/[^/]+\/order\/([^/]+)\/cancel$/);
 			if (cancelRoute) {
 				const order = CREATED_ORDERS.get(cancelRoute[1]);
@@ -1084,16 +1145,55 @@ export function getMockAdapter(): AxiosAdapter {
 					});
 				}
 			}
+			// Reject a slip (slip review → ปฏิเสธ) / edit it (แก้ไข: a new slip is checked again).
+			const slipActionRoute = path.match(/\/payment\/([^/]+)\/(reject|edit)$/);
+			if (slipActionRoute) {
+				const body = (parseBody(config.data) ?? {}) as Record<string, any>;
+				for (const txn of PAYMENT_TXNS.values()) {
+					const p = txn.payments.find((x) => x.payment_id === slipActionRoute[1]);
+					if (!p) continue;
+					if (slipActionRoute[2] === 'reject') {
+						p.payment_state = 'REJECTED';
+					} else {
+						if (body.amount !== undefined) p.amount = Number(body.amount);
+						if (body.transfer_at) p.transfer_at = body.transfer_at;
+						if (body.full_image_url) {
+							p.full_image_url = body.full_image_url;
+							p.thumbnail_url = body.thumbnail_url ?? p.thumbnail_url;
+							if (slip2goOn()) {
+								await new Promise((res) => setTimeout(res, 1500));
+								p.slip_verification = mockSlipVerification(p.amount);
+								if (p.slip_verification.status === 'VERIFIED') p.payment_state = 'COMPLETED';
+							}
+						}
+					}
+					return ok(config, {
+						payment_id: p.payment_id,
+						transaction_id: txn.transactionId,
+						payment_state: p.payment_state,
+						transaction_state: paidOf(txn) >= txn.amount ? 'CLOSED' : 'PENDING',
+						paid_amount: paidOf(txn),
+						timestamp: new Date().toISOString()
+					});
+				}
+			}
 			const payRoute = path.match(
 				/\/store\/[^/]+\/order\/([^/]+)\/(submit-payment|submit-and-approve)$/
 			);
 			if (payRoute) {
 				const body = (parseBody(config.data) ?? {}) as Record<string, any>;
+				// Slip2go takes a moment: lets the กำลังตรวจสอบ state show.
+				if (body.full_image_url && slip2goOn() && payRoute[2] === 'submit-payment') {
+					await new Promise((res) => setTimeout(res, 1500));
+				}
 				return ok(config, recordPayment(payRoute[1], body, payRoute[2] === 'submit-and-approve'));
 			}
 		}
 
 		if (method === 'get') {
+			if (path.endsWith('/slip-verification/setting')) {
+				return ok(config, { connected: slip2goOn(), enabled: slip2goOn() });
+			}
 			// i18n (legacy client): real Thai labels so menus/tables are reviewable.
 			if (path.includes('/public/keywords/')) return ok(config, KEYWORDS);
 			if (path.includes('/public/languages')) return ok(config, LANGUAGES);

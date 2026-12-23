@@ -52,6 +52,7 @@
 	import { waitForDialogPermissionReady } from '$stores/permission/store-dialog';
 	import MenuDropdown from '$components/dropdown/MenuDropdown.svelte';
 	import SlipReviewModal from '$components/order/SlipReviewModal.svelte';
+	import SlipNoticeStack from '$components/payment/SlipNoticeStack.svelte';
 	import EditPaymentModal from '$components/order/EditPaymentModal.svelte';
 	import RejectPaymentModal from '$components/order/RejectPaymentModal.svelte';
 	import CancelOrderModal from '$components/order/CancelOrderModal.svelte';
@@ -437,6 +438,7 @@
 
 <!-- deliver modal: shared store-driven component (same flow as the order list page) -->
 <DeliverConfirmModal />
+<SlipNoticeStack />
 <SlipReviewModal {canManagePayment} />
 <EditPaymentModal {canManagePayment} />
 <RejectPaymentModal />

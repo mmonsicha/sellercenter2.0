@@ -53,7 +53,8 @@
 	import PaymentMethodTabs from '$components/payment/PaymentMethodTabs.svelte';
 	import QrPaymentTab from '$components/payment/QrPaymentTab.svelte';
 	import QrOnlinePanel from '$components/payment/QrOnlinePanel.svelte';
-	import QrConfirmDialog from '$components/payment/QrConfirmDialog.svelte';
+	import ReceivePaymentModal from '$components/payment/ReceivePaymentModal.svelte';
+	import { slip2goEnabled, loadSlip2goSetting, pushSlipNotice } from '$stores/payment/slip2go';
 	import CardManualTab from '$components/payment/CardManualTab.svelte';
 	import type { CardType } from '$components/payment/CardManualTab.svelte';
 	import CodTab from '$components/payment/CodTab.svelte';
@@ -234,7 +235,7 @@
 	// → รอตรวจสอบ) stays the default; it pays the order at once. (POS transfer is the offline
 	// method: no slip, no approval step. Legacy has no approval.)
 	$: showSubmitAndApprove =
-		paymentV3 && canManagePayment && isSlipRequired && !isFailed && !isLegacy;
+		paymentV3 && canManagePayment && isSlipRequired && !isFailed && !isLegacy && !slip2go;
 
 	// v3 tab state (QR / card). Cash / bank state stays below, unchanged.
 	let qrDataUrl = '';
@@ -248,6 +249,16 @@
 	let qrConfirmOpen = false;
 	// TODO(DES-2230): the QR reference (last 4 from the bank app) is not sent — no backend field.
 	let qrReference = '';
+	// Online / order-list QR: the slip the customer sent is required (POS has none) and the
+	// payment then waits for review like a slip transfer, unless an approver approves it.
+	let qrSlipFile: File | null = null;
+	let qrSlipPreview: string | null = null;
+	let qrSlipError: string | null = null;
+	// The QR tab only shows / shares the QR; checking the money is its own modal
+	// (ReceivePaymentModal): a slip online, a plain confirm at the POS counter.
+	$: qrNeedsSlip = isOnlineQr;
+	// บันทึกและอนุมัติ in that modal: same rule as the transfer one (SukiPay, approver).
+	$: showQrApprove = paymentV3 && canManagePayment && qrNeedsSlip && !isLegacy && !slip2go;
 	let cardTab: CardManualTab | undefined;
 	let cardType: CardType = 'credit';
 	let cardReference = '';
@@ -279,6 +290,22 @@
 	let bankTouched: Record<string, boolean> = {};
 
 	$: status = $paymentModal.status;
+
+	// Slip2go (DES-2230): bound and on in CCS3 → every slip is checked as it is saved and the
+	// result comes back with the save. A pass completes the payment, so no บันทึกและอนุมัติ and
+	// no "รอตรวจสอบ" wording; a failure leaves it รอตรวจสอบ with the reason (SlipNoticeStack).
+	$: slip2go = paymentV3 && !isLegacy && $slip2goEnabled;
+	$: if (show && paymentV3 && !isLegacy) void loadSlip2goSetting();
+	// A slip is being checked: the confirm shows กำลังตรวจสอบ (Figma) until the result is back.
+	$: slip2goChecking =
+		slip2go &&
+		slipSubmitted &&
+		(status === PaymentModalStatus.Submitting || status === PaymentModalStatus.Polling);
+	let slipSubmitted = false;
+	let slip2goNoticed = false;
+	// The QR ตรวจรับเงิน modal stays open while its slip is checked, then closes.
+	$: if (qrConfirmOpen && slipSubmitted && !slip2goChecking && status !== PaymentModalStatus.Idle)
+		qrConfirmOpen = false;
 	$: show = $paymentModal.show && status !== PaymentModalStatus.Partial;
 	$: orderSerial = $paymentModal.orderSerial;
 	$: orderId = $paymentModal.orderId;
@@ -346,20 +373,35 @@
 		bankTouched.time && !transferTime
 			? TRANSFER_DATETIME_ERRORS.timeRequired
 			: transferValidationErrors.timeError ?? '';
+	// QR slip without Slip2go: the transfer time is entered so the reviewer can compare it with
+	// the slip (DES-2230). Shares transferDate / transferTime with the transfer tab — only one
+	// method is active at a time, and they are reset with the form.
+	$: qrNeedsDateTime = qrNeedsSlip && !slip2go;
+	$: transferDateTimeValid =
+		!!transferDate &&
+		!!transferTime &&
+		!transferValidationErrors.dateError &&
+		!transferValidationErrors.timeError;
 	$: bankDateError = bankDateErrorKey ? dtMsg[bankDateErrorKey] ?? bankDateErrorKey : '';
 	$: bankTimeError = bankTimeErrorKey ? dtMsg[bankTimeErrorKey] ?? bankTimeErrorKey : '';
 	$: bankSlipMissing = isSlipRequired && bankTouched.slip && !bankSlipFile;
 	$: bankBankMissing = bankTouched.bank && !bankSelectedId;
+	// Slip2go reads the amount and the transfer time from the slip (CCS-2025: the transfer tab
+	// is just the slip): the payment is saved for the amount due, and a slip that says less
+	// comes back as ยอดเงินไม่ตรง. The receiving account is still picked (it is what the
+	// payment records, and what Slip2go matches the receiver against).
+	$: slip2goTransfer = slip2go && isSlipRequired && isBankTransferMethod;
 	$: isBankTransferValid =
 		!!bankSelectedId &&
 		(!isSlipRequired || !!bankSlipFile) &&
 		!bankSlipError &&
 		// Legacy: no amount field — a transfer is the full amount.
-		(isLegacy || (bankAmount.trim() !== '' && bankNum > 0 && !bankShort)) &&
-		!!transferDate &&
-		!!transferTime &&
-		!transferValidationErrors.dateError &&
-		!transferValidationErrors.timeError;
+		(isLegacy || slip2goTransfer || (bankAmount.trim() !== '' && bankNum > 0 && !bankShort)) &&
+		(slip2goTransfer ||
+			(!!transferDate &&
+				!!transferTime &&
+				!transferValidationErrors.dateError &&
+				!transferValidationErrors.timeError));
 
 	$: hideCloseButton = status === PaymentModalStatus.Submitting;
 	$: isConfirmDisabled =
@@ -376,7 +418,9 @@
 	// approvers and as the only path for a cashier (PAT-2858 refinement 2026-12).
 	$: confirmLabelKey =
 		paymentV3 && isSlipRequired && !isLegacy
-			? 'payment.v3.slip.cta.save_for_review'
+			? slip2go
+				? 'payment.v3.receive.confirm'
+				: 'payment.v3.slip.cta.save_for_review'
 			: isQrMethod
 				? 'payment.v3.qr.cta.confirm'
 				: isCardMethod
@@ -462,6 +506,9 @@
 	function resetV3Form() {
 		qrConfirmOpen = false;
 		qrReference = '';
+		qrSlipFile = null;
+		qrSlipPreview = null;
+		qrSlipError = null;
 		qrDataUrl = '';
 		qrGeneratedAt = null;
 		cardTab?.reset();
@@ -613,10 +660,12 @@
 			bankTouched = { bank: true, slip: true, amount: true, date: true, time: true };
 			if (!isBankTransferValid) return;
 			let transferAt: string | undefined;
-			try {
-				transferAt = toRFC3339(transferDate, transferTime);
-			} catch {
-				return;
+			if (!slip2goTransfer) {
+				try {
+					transferAt = toRFC3339(transferDate, transferTime);
+				} catch {
+					return;
+				}
 			}
 			let uploadedSlip: UploadedSlipFiles | undefined;
 			if (bankSlipFile) {
@@ -639,10 +688,11 @@
 				}
 				slipCleanup = uploadedSlip;
 			}
+			slipSubmitted = !!uploadedSlip;
 			submitRequest = {
 				payment_method: activeMethod,
 				payment_provider: PAYMENT_PROVIDER,
-				payment_amount: bankNum,
+				payment_amount: slip2goTransfer ? payableAmount : bankNum,
 				currency: 'THB',
 				payment_channel_id: resolveChannelId(),
 				transfer_at: transferAt,
@@ -687,21 +737,60 @@
 		await submitPayment({ storeId, orderId: payOrderId, submitRequest, slipCleanup });
 	}
 
-	async function submitQrPayment() {
+	async function submitQrPayment(approve = false) {
 		if (!storeId || (!orderId && !isDeferred)) return;
-		qrConfirmOpen = false;
+		if (qrNeedsSlip && !qrSlipFile) return;
+		let qrTransferAt: string | undefined;
+		if (qrNeedsDateTime) {
+			bankTouched = { ...bankTouched, date: true, time: true };
+			if (!transferDateTimeValid) return;
+			try {
+				qrTransferAt = toRFC3339(transferDate, transferTime);
+			} catch {
+				return;
+			}
+		}
+		let uploadedSlip: UploadedSlipFiles | undefined;
+		if (qrNeedsSlip && qrSlipFile) {
+			paymentModal.update((s) => ({
+				...s,
+				status: PaymentModalStatus.Submitting,
+				error: undefined
+			}));
+			try {
+				uploadedSlip = await uploadSlipFiles(qrSlipFile, $currentCompany?.id ?? '');
+			} catch {
+				// keep the dialog open with its slip; let them try again
+				qrSlipError = slipUploadFailedText;
+				paymentModal.update((s) => ({ ...s, status: PaymentModalStatus.Idle }));
+				return;
+			}
+		}
+		slipSubmitted = !!uploadedSlip;
+		if (!(slip2go && uploadedSlip)) qrConfirmOpen = false;
 		submittedMethod = PaymentMethod.QR_CODE;
+		submittedWithApprove = approve;
 		// TODO(DES-2230): PromptPay ID / QR reference (qrReference) are not sent — the backend
-		// has no fields for them yet; only the method + amount are recorded.
+		// has no fields for them yet; only the method + amount (+ slip online) are recorded.
 		const submitRequest: SubmitPaymentRequest = {
 			payment_method: PaymentMethod.QR_CODE,
 			payment_provider: PAYMENT_PROVIDER,
 			payment_amount: payableAmount,
-			currency: 'THB'
+			currency: 'THB',
+			transfer_at: qrTransferAt,
+			full_image_url: uploadedSlip?.fullImageUrl,
+			thumbnail_url: uploadedSlip?.thumbnailUrl
 		};
-		const payOrderId = await resolveOrderId();
+		const payOrderId = await resolveOrderId(uploadedSlip);
 		if (!payOrderId) return;
-		await submitPayment({ storeId, orderId: payOrderId, submitRequest });
+		const args = { storeId, orderId: payOrderId, submitRequest, slipCleanup: uploadedSlip };
+		await (approve ? submitAndApprovePayment(args) : submitPayment(args));
+	}
+
+	function handleQrSlipChange(detail: UploadResult) {
+		qrSlipFile = detail.file;
+		qrSlipPreview = detail.preview;
+		qrSlipError = detail.error;
 	}
 
 	async function _onSubmitAndApprove() {
@@ -889,6 +978,24 @@
 			) {
 				endSale();
 			}
+			// Slip2go result: one notice per checked slip, whatever the outcome (Figma).
+			const settledNow =
+				state.status !== prevStatus &&
+				(state.status === PaymentModalStatus.Success ||
+					state.status === PaymentModalStatus.Partial ||
+					state.status === PaymentModalStatus.Pending);
+			slip2goNoticed = false;
+			if (settledNow && state.slipVerification && state.lastPaymentId && storeId) {
+				pushSlipNotice({
+					storeId,
+					orderId: state.orderId,
+					orderSerial: state.orderSerial,
+					paymentId: state.lastPaymentId,
+					verification: state.slipVerification
+				});
+				slip2goNoticed = true;
+			}
+			if (settledNow) slipSubmitted = false;
 			if (
 				state.status === PaymentModalStatus.Pending &&
 				prevStatus !== PaymentModalStatus.Pending
@@ -916,6 +1023,8 @@
 		}
 		// A slip saved for review is the expected outcome (a cashier, or ยืนยัน without
 		// approving): say who acts next. Only a failed บันทึกและอนุมัติ is a warning.
+		// Slip2go already said why it is waiting (its notice): no second toast.
+		if (slip2goNoticed) return;
 		if (submittedWithApprove) {
 			void showPaymentToast('payment.submit_approve.pending_approval', 'warning');
 		} else {
@@ -1183,6 +1292,8 @@
 						bankErrorText={bankBankMissing ? bankNoAccountSelectedText : ''}
 						bankEmptyText={bankEmptyStateText}
 						slipRequired={isSlipRequired}
+						slip2go={slip2go && isSlipRequired}
+						slip2goLabel={t('payment.v3.slip2go.label')}
 						slipInitialPreview={bankSlipPreview}
 						slipInvalidTypeError={slipInvalidText || null}
 						slipTooLargeError={slipTooLargeText || null}
@@ -1194,7 +1305,8 @@
 						amountErrorText={bankAmountError}
 						onAmountInput={handleBankAmountInput}
 						amountDisabled={false}
-						showAmount={!isLegacy}
+						showAmount={!isLegacy && !slip2goTransfer}
+						showTransferDateTime={!slip2goTransfer}
 						showExactButton={true}
 						exactButtonLabel={`${exactLabel} ${formatPriceWithBath(payableAmount)}`}
 						onExact={handleBankExact}
@@ -1244,7 +1356,9 @@
 		{:else if status === PaymentModalStatus.Polling}
 			<div class="polling-block" data-testid="order-payment.loading">
 				<ssk-spinner size="sm" color="sky"></ssk-spinner>
-				<ssk-text size="md" color="gray.700">{processingText}</ssk-text>
+				<ssk-text size="md" color="gray.700"
+					>{slip2goChecking ? t('payment.v3.slip2go.checking') : processingText}</ssk-text
+				>
 			</div>
 		{:else if status === PaymentModalStatus.Failed}
 			<div class="status-block">
@@ -1323,7 +1437,7 @@
 							{t('payment.v3.retry.button')}
 						</ssk-button>
 					{:else if isOnlineQr}
-						<!-- Customer already paid: confirm right away, still through dialog 2.3 (F3 check). -->
+						<!-- Customer paid: attach their slip in the ตรวจรับเงิน modal. -->
 						<ssk-button
 							width="full"
 							themeColor="primary"
@@ -1341,7 +1455,12 @@
 							on:click={_onConfirm}
 							data-testid="order-payment.button.confirm"
 						>
-							{#if confirmLabelKey}
+							{#if slip2goChecking}
+								<span class="slip2go-checking">
+									<span class="btn-spinner" aria-hidden="true"></span>
+									{t('payment.v3.slip2go.checking')}
+								</span>
+							{:else if confirmLabelKey}
 								{t(confirmLabelKey)}
 							{:else}
 								<ssk-i18n-translate
@@ -1481,7 +1600,12 @@
 						on:click={_onConfirm}
 						data-testid="order-payment.button.confirm"
 					>
-						{#if confirmLabelKey}
+						{#if slip2goChecking}
+							<span class="slip2go-checking">
+								<span class="btn-spinner" aria-hidden="true"></span>
+								{t('payment.v3.slip2go.checking')}
+							</span>
+						{:else if confirmLabelKey}
 							{t(confirmLabelKey)}
 						{:else}
 							<ssk-i18n-translate
@@ -1513,17 +1637,36 @@
 </ModalWithDivider>
 
 {#if paymentV3}
-	<QrConfirmDialog
+	<ReceivePaymentModal
 		show={qrConfirmOpen && isQrMethod}
+		mode={qrNeedsSlip ? 'slip' : 'confirm'}
 		amount={payableAmount}
+		{orderSerial}
 		accountName={qrAccount?.displayName ?? ''}
 		generatedAt={qrGeneratedAt}
 		{t}
-		disabled={status !== PaymentModalStatus.Idle}
-		mode={isOnlineQr ? 'online' : 'pos'}
+		busy={status !== PaymentModalStatus.Idle}
 		bind:reference={qrReference}
-		onCancel={() => (qrConfirmOpen = false)}
-		onConfirm={submitQrPayment}
+		hasSlip={!!qrSlipFile && !qrSlipError}
+		slipPreview={qrSlipPreview}
+		slipInvalidTypeError={slipInvalidText || null}
+		slipTooLargeError={slipTooLargeText || null}
+		slipErrorText={qrSlipError === slipUploadFailedText ? slipUploadFailedText : ''}
+		onSlipChange={handleQrSlipChange}
+		canApprove={showQrApprove}
+		{slip2go}
+		checking={slip2goChecking}
+		showDateTime={qrNeedsDateTime}
+		{transferDate}
+		{transferTime}
+		dateErrorText={bankDateError}
+		timeErrorText={bankTimeError}
+		dateTimeValid={transferDateTimeValid}
+		onDateInput={handleTransferDateInput}
+		onTimeInput={handleTransferTimeInput}
+		onBack={() => (qrConfirmOpen = false)}
+		onConfirm={() => submitQrPayment(false)}
+		onApprove={() => submitQrPayment(true)}
 	/>
 {/if}
 
@@ -1680,5 +1823,26 @@
 		padding: 3rem 1.5rem;
 		min-height: 200px;
 		text-align: center;
+	}
+
+	.slip2go-checking {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.5rem;
+	}
+
+	/* 16px ring in the button (ssk-spinner has no size that fits a button label) */
+	.btn-spinner {
+		width: 16px;
+		height: 16px;
+		border: 2px solid rgb(255 255 255 / 0.4);
+		border-top-color: #fff;
+		border-radius: 50%;
+		animation: btn-spin 0.8s linear infinite;
+	}
+	@keyframes btn-spin {
+		to {
+			transform: rotate(360deg);
+		}
 	}
 </style>

@@ -1,3 +1,4 @@
+import type { SlipVerification } from './slip-verification';
 export enum PaymentTxnState {
 	PENDING = 'PENDING',
 	CLOSED = 'CLOSED',
@@ -59,6 +60,8 @@ export interface PaymentItem {
 	rejectNote?: string;
 	/** optimistic-lock counter from sukipay; round-tripped on edit */
 	version?: number;
+	/** Slip2go's check of this payment's slip, when the company has Slip2go on (DES-2230). */
+	slipVerification?: SlipVerification;
 }
 
 export interface PaymentTransaction {
