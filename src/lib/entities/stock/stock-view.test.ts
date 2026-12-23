@@ -129,13 +129,17 @@ describe('optionHint', () => {
 	it('gives the last dimension no count: only Pre-order or หมด', () => {
 		expect(hint(1, 'M', { สี: 'ขาว' })).toEqual({ state: 'in-stock', text: '', disabled: false });
 		expect(hint(1, 'L', { สี: 'ดำ' })).toMatchObject({ state: 'preorder', text: 'Pre-order' });
-		expect(hint(1, 'XL', { สี: 'ดำ' })).toMatchObject({ text: 'หมด', disabled: true });
+		expect(hint(1, 'XL', { สี: 'ดำ' })).toMatchObject({ text: 'สินค้าหมด', disabled: true });
 	});
 
-	it('on a marketplace keeps หมด but lets it be picked; ไม่มี stays disabled', () => {
+	it('on a marketplace keeps สินค้าหมด but lets it be picked; ไม่มีตัวเลือก stays disabled', () => {
 		const mk = (dim: number, value: string, selected: Record<string, string>) =>
 			optionHint('p1', shirtVariants, keys, selected, dim, value, byKey, true);
-		expect(mk(1, 'XL', { สี: 'ดำ' })).toEqual({ state: 'sold-out', text: 'หมด', disabled: false });
+		expect(mk(1, 'XL', { สี: 'ดำ' })).toEqual({
+			state: 'sold-out',
+			text: 'สินค้าหมด',
+			disabled: false
+		});
 		expect(mk(1, 'M', { สี: 'ดำ' })).toMatchObject({ state: 'missing', disabled: true });
 	});
 
@@ -147,7 +151,7 @@ describe('optionHint', () => {
 		expect(hint(0, 'ดำ', {})).toMatchObject({ state: 'plain', disabled: false });
 		const allOut = { ...byKey, 'p1-ดำ/L': st(0) };
 		expect(optionHint('p1', shirtVariants, keys, {}, 0, 'ดำ', allOut)).toMatchObject({
-			text: 'หมด',
+			text: 'สินค้าหมด',
 			disabled: true
 		});
 	});

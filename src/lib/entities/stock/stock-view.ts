@@ -8,7 +8,7 @@ import { lineKey, usesStock, type VariantStock } from './stock';
 //   picked down to 0 reads "สินค้าหมด" like one that is out at the warehouse.
 // - 0 พร้อมขาย and no pre-order → cannot be picked on a shop channel (POS, LINE OA,
 //   Facebook …). On a marketplace (`oversell`) the sale already happened on the
-//   platform, so it still reads "หมด" / "สินค้าหมด" but can be picked; the order is
+//   platform, so it still reads "สินค้าหมด" but can be picked; the order is
 //   flagged "สต็อกไม่พอ" instead (see cart-stock).
 // - Pre-order items can be picked at 0; the wait is shown in days.
 // - A product card carries one stock badge beside the options icon: "พร้อมขาย X" while
@@ -153,8 +153,8 @@ const PLAIN: OptionHint = { state: 'plain', text: '', disabled: false };
  * carries พร้อมขาย for the chosen variant).
  *
  * The last option dimension names one exact variant (given what is chosen in the
- * dimensions before it), so it says "Pre-order" or "หมด", or "ไม่มี" when the shop does
- * not make that combination. An earlier dimension only says "หมด" when every variant
+ * dimensions before it), so it says "Pre-order" or "สินค้าหมด", or "ไม่มีตัวเลือก" when the shop does
+ * not make that combination. An earlier dimension only says "สินค้าหมด" when every variant
  * under that value is sold out.
  */
 export function optionHint(
@@ -172,20 +172,20 @@ export function optionHint(
 		const under = variants.filter((v) => valueOf(v, key) === value);
 		const allOut =
 			under.length > 0 && under.every((v) => !canSell(byKey[lineKey(productId, v.name)]));
-		return allOut ? { state: 'sold-out', text: 'หมด', disabled: !oversell } : PLAIN;
+		return allOut ? { state: 'sold-out', text: 'สินค้าหมด', disabled: !oversell } : PLAIN;
 	}
 
 	const chosen: Record<string, string> = {};
 	keys.slice(0, -1).forEach((k) => (chosen[k] = selected[k]));
 	chosen[key] = value;
 	const exact = variants.find((v) => matches(v, chosen));
-	if (!exact) return { state: 'missing', text: 'ไม่มี', disabled: true };
+	if (!exact) return { state: 'missing', text: 'ไม่มีตัวเลือก', disabled: true };
 
 	const s = byKey[lineKey(productId, exact.name)];
 	if (!s) return PLAIN;
 	if (s.available > 0) return { state: 'in-stock', text: '', disabled: false };
 	if (s.preorder) return { state: 'preorder', text: 'Pre-order', disabled: false };
-	return { state: 'sold-out', text: 'หมด', disabled: !oversell };
+	return { state: 'sold-out', text: 'สินค้าหมด', disabled: !oversell };
 }
 
 /**

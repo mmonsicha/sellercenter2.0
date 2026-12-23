@@ -39,7 +39,7 @@
 	export let productInfo: TCartItem;
 	/** PAT-2888 — พร้อมขาย after the cart (the line being edited left out), per line key. */
 	export let byKey: Record<string, VariantStock> = {};
-	/** Marketplace: a sold-out option still reads "หมด" but can be picked. */
+	/** Marketplace: a sold-out option still reads "สินค้าหมด" but can be picked. */
 	export let oversell = false;
 
 	var showModalCondition: boolean = false;
