@@ -596,6 +596,7 @@ type MockPayment = {
 	created_at: string;
 	full_image_url?: string;
 	thumbnail_url?: string;
+	transfer_at?: string;
 	slip_verification?: Record<string, unknown>;
 };
 type MockPaymentTxn = { transactionId: string; amount: number; payments: MockPayment[] };
@@ -823,6 +824,7 @@ function recordPayment(orderId: string, body: Record<string, any>, approve: bool
 		created_at: new Date().toISOString(),
 		full_image_url: body.full_image_url,
 		thumbnail_url: body.thumbnail_url,
+		transfer_at: body.transfer_at,
 		slip_verification: verification
 	};
 	txn.payments.push(payment);
@@ -995,6 +997,7 @@ export function getMockAdapter(): AxiosAdapter {
 						p.payment_state = 'REJECTED';
 					} else {
 						if (body.amount !== undefined) p.amount = Number(body.amount);
+						if (body.transfer_at) p.transfer_at = body.transfer_at;
 						if (body.full_image_url) {
 							p.full_image_url = body.full_image_url;
 							p.thumbnail_url = body.thumbnail_url ?? p.thumbnail_url;

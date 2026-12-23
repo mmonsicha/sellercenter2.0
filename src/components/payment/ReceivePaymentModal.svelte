@@ -2,6 +2,7 @@
 	import { formatPriceWithBath } from '$utils/format-number';
 	import { cleanReference } from '$utils/qr-share';
 	import SlipUploadField from '$components/payment/SlipUploadField.svelte';
+	import TransferDateTimeFields from '$components/payment/TransferDateTimeFields.svelte';
 	import type { UploadResult } from '$lib/entities/payment/upload';
 
 	// ตรวจรับเงิน (DES-2230, layout of the Slip2go payment modal in CCS-2025): opened from the
@@ -34,6 +35,15 @@
 	/** Slip2go checks the slip (DES-2230): label สลิป + mark, and กำลังตรวจสอบ while checking. */
 	export let slip2go = false;
 	export let checking = false;
+	/** Without Slip2go (DES-2230): วันที่ / เวลาโอน, for the reviewer to compare with the slip. */
+	export let showDateTime = false;
+	export let transferDate = '';
+	export let transferTime = '';
+	export let dateErrorText = '';
+	export let timeErrorText = '';
+	export let dateTimeValid = true;
+	export let onDateInput: (e: Event) => void = () => {};
+	export let onTimeInput: (e: Event) => void = () => {};
 	export let onBack: () => void = () => {};
 	export let onConfirm: () => void = () => {};
 	export let onApprove: () => void = () => {};
@@ -41,7 +51,8 @@
 	const POS_REF_MAX = 4;
 
 	$: needsSlip = mode === 'slip';
-	$: confirmDisabled = busy || checking || (needsSlip && !hasSlip);
+	$: confirmDisabled =
+		busy || checking || (needsSlip && !hasSlip) || (needsSlip && showDateTime && !dateTimeValid);
 	$: timeText = generatedAt
 		? `${String(generatedAt.getHours()).padStart(2, '0')}:${String(generatedAt.getMinutes()).padStart(2, '0')}`
 		: '-';
@@ -101,6 +112,18 @@
 					{slip2go}
 					slip2goLabel={t('payment.v3.slip2go.label')}
 				/>
+				{#if showDateTime}
+					<TransferDateTimeFields
+						{transferDate}
+						{transferTime}
+						{dateErrorText}
+						{timeErrorText}
+						{onDateInput}
+						{onTimeInput}
+						disabled={busy}
+						testIdPrefix="order-payment.receive"
+					/>
+				{/if}
 			{:else}
 				<ssk-input
 					size="md"

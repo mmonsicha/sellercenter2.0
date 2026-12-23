@@ -373,6 +373,15 @@
 		bankTouched.time && !transferTime
 			? TRANSFER_DATETIME_ERRORS.timeRequired
 			: transferValidationErrors.timeError ?? '';
+	// QR slip without Slip2go: the transfer time is entered so the reviewer can compare it with
+	// the slip (DES-2230). Shares transferDate / transferTime with the transfer tab — only one
+	// method is active at a time, and they are reset with the form.
+	$: qrNeedsDateTime = qrNeedsSlip && !slip2go;
+	$: transferDateTimeValid =
+		!!transferDate &&
+		!!transferTime &&
+		!transferValidationErrors.dateError &&
+		!transferValidationErrors.timeError;
 	$: bankDateError = bankDateErrorKey ? dtMsg[bankDateErrorKey] ?? bankDateErrorKey : '';
 	$: bankTimeError = bankTimeErrorKey ? dtMsg[bankTimeErrorKey] ?? bankTimeErrorKey : '';
 	$: bankSlipMissing = isSlipRequired && bankTouched.slip && !bankSlipFile;
@@ -731,6 +740,16 @@
 	async function submitQrPayment(approve = false) {
 		if (!storeId || (!orderId && !isDeferred)) return;
 		if (qrNeedsSlip && !qrSlipFile) return;
+		let qrTransferAt: string | undefined;
+		if (qrNeedsDateTime) {
+			bankTouched = { ...bankTouched, date: true, time: true };
+			if (!transferDateTimeValid) return;
+			try {
+				qrTransferAt = toRFC3339(transferDate, transferTime);
+			} catch {
+				return;
+			}
+		}
 		let uploadedSlip: UploadedSlipFiles | undefined;
 		if (qrNeedsSlip && qrSlipFile) {
 			paymentModal.update((s) => ({
@@ -758,6 +777,7 @@
 			payment_provider: PAYMENT_PROVIDER,
 			payment_amount: payableAmount,
 			currency: 'THB',
+			transfer_at: qrTransferAt,
 			full_image_url: uploadedSlip?.fullImageUrl,
 			thumbnail_url: uploadedSlip?.thumbnailUrl
 		};
@@ -1636,6 +1656,14 @@
 		canApprove={showQrApprove}
 		{slip2go}
 		checking={slip2goChecking}
+		showDateTime={qrNeedsDateTime}
+		{transferDate}
+		{transferTime}
+		dateErrorText={bankDateError}
+		timeErrorText={bankTimeError}
+		dateTimeValid={transferDateTimeValid}
+		onDateInput={handleTransferDateInput}
+		onTimeInput={handleTransferTimeInput}
 		onBack={() => (qrConfirmOpen = false)}
 		onConfirm={() => submitQrPayment(false)}
 		onApprove={() => submitQrPayment(true)}
