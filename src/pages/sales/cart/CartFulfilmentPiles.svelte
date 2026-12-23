@@ -35,7 +35,7 @@
 	import {
 		blocksCreate,
 		cartStockMessages,
-		etaText,
+		waitText,
 		maxQtyFor,
 		preorderOverflow,
 		type PreorderMove,
@@ -395,7 +395,7 @@
 
 	// Words the cashier can read out to the customer as they are.
 	function overflowToast(item: TCartItem, m: PreorderMove): string {
-		const eta = etaText(new Date(), m.leadDays);
+		const eta = waitText(m.leadDays);
 		const have = stockPileOf(kindOf(item)) === 'now' ? 'รับได้ตอนนี้' : 'มีของ';
 		const said =
 			m.keepQty > 0
@@ -440,7 +440,7 @@
 	$: preorderMsgOf = (item: TCartItem): LineStockMessage | undefined => {
 		const lead = $stockStore.byKey[item.product_id]?.leadDays;
 		if (lead === undefined || lead === preorderLead) return undefined;
-		return { kind: 'wait', tone: 'preorder', text: `รอของประมาณ ${etaText(new Date(), lead)}` };
+		return { kind: 'wait', tone: 'preorder', text: `รอของประมาณ ${waitText(lead)}` };
 	};
 
 	const PREORDER_KIND_LABEL: Partial<Record<DeliveryGroupKind, string>> = {
@@ -729,7 +729,7 @@
 					{#if preorderIncomplete}<span class="pile-incomplete-tag">ข้อมูลไม่ครบ</span>{/if}
 				</span>
 				<span class="preorder-eta"
-					>ได้ของประมาณ {etaText(new Date(), preorderLead)} (รอ {preorderLead} วัน)</span
+					>รอของประมาณ {waitText(preorderLead)}</span
 				>
 			</span>
 			<span class="pile-badge-count">{preorderItems.length} รายการ</span>

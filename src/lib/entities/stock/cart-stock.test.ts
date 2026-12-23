@@ -3,7 +3,7 @@ import type { VariantStock } from './stock';
 import {
 	blocksCreate,
 	cartStockMessages,
-	etaText,
+	waitText,
 	maxQtyFor,
 	preorderOverflow,
 	type CartStockLine
@@ -77,10 +77,8 @@ describe('cartStockMessages', () => {
 		expect(m).toEqual({});
 	});
 
-	it('etaText adds lead days to today', () => {
-		expect(etaText(today, 14)).toBe(
-			new Date(2027, 0, 5).toLocaleDateString('th-TH', { day: 'numeric', month: 'short' })
-		);
+	it('waitText gives the lead time in days, no date', () => {
+		expect(waitText(14)).toBe('14 วัน');
 	});
 });
 

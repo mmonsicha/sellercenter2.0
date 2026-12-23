@@ -40,11 +40,10 @@ export type CartStockCtx = {
 
 const PILE_ORDER: Record<StockPile, number> = { now: 0, later: 1, ship: 2 };
 
-/** "12 ม.ค." — the day pre-order stock is expected, from today + lead days. */
-export function etaText(today: Date, leadDays: number): string {
-	const d = new Date(today);
-	d.setDate(d.getDate() + leadDays);
-	return d.toLocaleDateString('th-TH', { day: 'numeric', month: 'short' });
+/** "14 วัน" — how long pre-order stock is expected to take. Days only, never a calendar
+ *  date (PO, 23 ธ.ค.: the lead time is an estimate, a date reads like a promise). */
+export function waitText(leadDays: number): string {
+	return `${leadDays} วัน`;
 }
 
 function messageFor(
