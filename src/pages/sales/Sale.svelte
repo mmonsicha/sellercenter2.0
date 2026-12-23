@@ -22,7 +22,8 @@
 		isSellableChoice,
 		netOfCart,
 		STOCK_FILTERS,
-		stockNote
+		stockNote,
+		type StockFilter
 	} from '$lib/entities/stock/stock-view';
 	import { maxQtyFor } from '$lib/entities/stock/cart-stock';
 	import { cartItemInfo, currentCartId, updateCartQuantityInfo } from '$stores/cart/cart-item';
@@ -166,6 +167,12 @@
 	function setSales(isTabs: boolean = false) {
 		keyword = '';
 		void runLoadSales(typeProduct, isTabs);
+	}
+
+	// PAT-2888 — product status filter (DS dropdown: the chosen value arrives on change)
+	function handleStockFilterChange(e: Event) {
+		const value = (e.target as HTMLInputElement).value as StockFilter;
+		if (STOCK_FILTERS.some((f) => f.value === value)) stockFilter.set(value);
 	}
 
 	const onSearchInputChange = async (e: Event) => {
@@ -592,22 +599,20 @@
 							<ssk-dropdown
 								class="stock-filter"
 								size="md"
-								optionswidth="180px"
+								themeColor="primary"
 								value={$stockFilter}
 								aria-label="สถานะสินค้า"
+								on:change={handleStockFilterChange}
 								data-testid="sales.stock-filter.select"
 							>
-								<ssk-dropdown-button slot="selected" value={$stockFilter}>
-									<span class="stock-filter-label">
-										<ssk-icon name="outline-funnel" size="sm"></ssk-icon>
-										{STOCK_FILTERS.find((f) => f.value === $stockFilter)?.label}
-									</span>
+								<ssk-dropdown-button slot="selected">
+									<ssk-dropdown-preview value={$stockFilter}>
+										{STOCK_FILTERS.find((f) => f.value === $stockFilter)?.label ?? ''}
+									</ssk-dropdown-preview>
 								</ssk-dropdown-button>
 								{#each STOCK_FILTERS as f}
 									<ssk-dropdown-option
 										value={f.value}
-										aria-selected={f.value === $stockFilter}
-										on:click={() => stockFilter.set(f.value)}
 										data-testid={`sales.stock-filter.option.${f.value}`}
 									>
 										{f.label}
@@ -777,15 +782,7 @@
 
 	.stock-filter {
 		flex-shrink: 0;
-		width: 150px;
-		margin-top: 4px;
-	}
-
-	.stock-filter-label {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.375rem;
-		white-space: nowrap;
+		width: 160px;
 	}
 
 	.open-display {
