@@ -20,6 +20,7 @@
 	import type { I18nStore } from '@sellsuki-org/sellsuki-components';
 	import SlipVerifyBanner from '$components/payment/SlipVerifyBanner.svelte';
 	import SlipReattachModal from '$components/payment/SlipReattachModal.svelte';
+	import SlipShortApproveModal from '$components/payment/SlipShortApproveModal.svelte';
 	import { SlipVerifyStatus } from '$lib/entities/payment/slip-verification';
 	import { PAYMENT_V3_TEXT, payV3Fallback } from '$lib/payment-v3-text';
 	import { loadPaymentV3Texts } from '$utils/payment-v3-i18n';
@@ -52,6 +53,11 @@
 	// recorded it, not only an approver — EditPaymentModal keeps the amount for approvers.
 	$: canEditSlip =
 		canManagePayment || (!!verification && verification.status !== SlipVerifyStatus.Verified);
+	// ยืนยัน on a slip Slip2go found short: "ยอดนี้น้อยกว่าที่ต้องชำระ" → ชำระบางส่วน (Figma).
+	$: shortSlip =
+		verification?.status === SlipVerifyStatus.AmountMismatch &&
+		(verification.amount ?? 0) > 0 &&
+		(verification.amount ?? 0) < (payment?.amount ?? 0);
 	const SLIP2GO_KEYS = Object.keys(PAYMENT_V3_TEXT).filter((k) =>
 		k.startsWith('payment.v3.slip2go.')
 	);
@@ -354,7 +360,11 @@
 						variant="solid"
 						themeColor="primary"
 						on:click={() =>
-							order && openSlipModal(SlipModalType.ApprovePaymentConfirm, { order, payment })}
+							order &&
+							openSlipModal(
+								shortSlip ? SlipModalType.ApproveShortSlip : SlipModalType.ApprovePaymentConfirm,
+								{ order, payment }
+							)}
 						data-testid="slip-review.button.approve"
 					>
 						<ssk-i18n-translate
@@ -386,6 +396,7 @@
 
 <!-- แก้ไข on a Slip2go-checked slip: just a new slip, checked again (DES-2230) -->
 <SlipReattachModal />
+<SlipShortApproveModal />
 
 <style>
 	.modal-body {

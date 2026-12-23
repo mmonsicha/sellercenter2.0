@@ -82,6 +82,27 @@ export const PAYMENT_V3_TEXT: Record<string, { th: string; en: string }> = {
 		th: 'แนบสลิปใหม่ไม่สำเร็จ ลองอีกครั้ง',
 		en: 'Could not attach the new slip, please try again'
 	},
+	'payment.v3.slip2go.short.title': {
+		th: 'ยอดนี้น้อยกว่าที่ต้องชำระ',
+		en: 'This is less than the amount due'
+	},
+	'payment.v3.slip2go.short.body': {
+		th: 'จำนวนเงินที่ชำระไม่ตรงกับที่ต้องชำระ สถานะชำระเงินจะบันทึกเป็น',
+		en: 'The amount paid does not match the amount due. The payment will be saved as'
+	},
+	'payment.v3.slip2go.short.partial': { th: 'ชำระบางส่วน', en: 'partly paid' },
+	'payment.v3.slip2go.short.slip_amount': { th: 'ยอดในสลิป', en: 'Slip amount' },
+	'payment.v3.slip2go.short.owe': { th: 'ค้างชำระ', en: 'Outstanding' },
+	'payment.v3.slip2go.short.close_owe': { th: 'ปิดและค้างชำระ', en: 'Close and owe' },
+	'payment.v3.slip2go.short.pay_rest': { th: 'ชำระส่วนที่เหลือ', en: 'Pay the rest' },
+	'payment.v3.slip2go.short.saved': {
+		th: 'บันทึกชำระบางส่วนแล้ว ค้างชำระ {amount}',
+		en: 'Saved as partly paid, {amount} outstanding'
+	},
+	'payment.v3.slip2go.short.failed': {
+		th: 'บันทึกการชำระไม่สำเร็จ ลองอีกครั้ง',
+		en: 'Could not save the payment, please try again'
+	},
 	'payment.v3.slip2go.verified.title': { th: 'สลิปถูกต้อง', en: 'Slip verified' },
 	'payment.v3.slip2go.verified.reason': { th: 'ตรวจสอบสลิปสำเร็จ', en: 'The slip checked out' },
 	'payment.v3.slip2go.duplicate.title': { th: 'สลิปซ้ำ', en: 'Duplicate slip' },

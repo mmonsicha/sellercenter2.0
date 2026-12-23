@@ -8,7 +8,9 @@ export enum SlipModalType {
 	ApprovePaymentConfirm = 'approve-payment-confirm',
 	EditPayment = 'edit-payment',
 	/** แนบสลิปใหม่ for a slip Slip2go did not pass (DES-2230): the new slip is checked again. */
-	ReattachSlip = 'reattach-slip'
+	ReattachSlip = 'reattach-slip',
+	/** ยืนยัน a slip Slip2go found short (DES-2230): the slip amount is paid, the rest is owed. */
+	ApproveShortSlip = 'approve-short-slip'
 }
 
 export enum SlipModalMode {
