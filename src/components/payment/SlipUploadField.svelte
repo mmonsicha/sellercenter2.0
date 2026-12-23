@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { getContext } from 'svelte';
 	import UploadImage from '$components/UploadImage.svelte';
+	import Slip2goLogo from '$components/payment/Slip2goLogo.svelte';
 	import type { UploadResult } from '$lib/entities/payment/upload';
 	import { currentLanguage } from '$stores/i18n';
 	import type { I18nStore } from '@sellsuki-org/sellsuki-components';
@@ -17,6 +18,9 @@
 	export let invalidTypeError: string | null = null;
 	export let tooLargeError: string | null = null;
 	export let errorText = '';
+	/** Slip2go checks this slip: the label shows สลิป + the Slip2go mark (DES-2230). */
+	export let slip2go = false;
+	export let slip2goLabel = 'สลิป';
 	export let testIdPrefix = 'slip';
 	export let onChange: (detail: UploadResult) => void;
 
@@ -39,13 +43,19 @@
 
 <div class="slip-section">
 	<div class="field-label">
-		<ssk-text size="md" color="gray.800">
-			<ssk-i18n-translate
-				key="payment.bank_transfer.label.slip"
-				lang={$currentLanguage.code}
-				fallbackLang="default"
-			/>
-		</ssk-text>
+		{#if slip2go}
+			<!-- Slip2go checks this slip (CCS-2025): สลิป + the Slip2go mark -->
+			<ssk-text size="md" color="gray.800">{slip2goLabel}</ssk-text>
+			<Slip2goLogo />
+		{:else}
+			<ssk-text size="md" color="gray.800">
+				<ssk-i18n-translate
+					key="payment.bank_transfer.label.slip"
+					lang={$currentLanguage.code}
+					fallbackLang="default"
+				/>
+			</ssk-text>
+		{/if}
 		{#if required}
 			<ssk-text size="md" color="error.500">*</ssk-text>
 		{/if}

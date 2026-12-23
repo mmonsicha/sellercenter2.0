@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { afterUpdate, onDestroy, onMount } from 'svelte';
 	import UploadImage from '$components/UploadImage.svelte';
+	import Slip2goLogo from '$components/payment/Slip2goLogo.svelte';
 	import type { UploadResult } from '$lib/entities/payment/upload';
 	import type { BankOption } from '$components/payment/bank-option';
 	import { currentLanguage } from '$stores/i18n';
@@ -64,6 +65,9 @@
 	export let slipTooLargeError: string | null = null;
 	export let onSlipChange: (detail: UploadResult) => void;
 	export let slipErrorText: string = '';
+	/** Slip2go checks this slip: the label shows สลิป + the Slip2go mark (DES-2230). */
+	export let slip2go = false;
+	export let slip2goLabel = 'สลิป';
 
 	// --- Amount (controlled) ---
 	export let amountLabel: string;
@@ -82,6 +86,8 @@
 
 	// --- Transfer date + time (controlled) ---
 	// Parents pass 'YYYY-MM-DD' strings; this component converts to/from Date / epoch ms.
+	/** false with Slip2go: it reads the transfer time from the slip (CCS-2025). */
+	export let showTransferDateTime = true;
 	export let transferDate: string;
 	export let transferTime: string;
 	export let dateErrorText: string = '';
@@ -281,13 +287,19 @@
 
 <div class="bank-slip-section">
 	<div class="field-label">
-		<ssk-text size="md" color="gray.800">
-			<ssk-i18n-translate
-				key="payment.bank_transfer.label.slip"
-				lang={$currentLanguage.code}
-				fallbackLang="default"
-			/>
-		</ssk-text>
+		{#if slip2go}
+			<!-- Slip2go checks this slip (CCS-2025): สลิป + the Slip2go mark -->
+			<ssk-text size="md" color="gray.800">{slip2goLabel}</ssk-text>
+			<Slip2goLogo />
+		{:else}
+			<ssk-text size="md" color="gray.800">
+				<ssk-i18n-translate
+					key="payment.bank_transfer.label.slip"
+					lang={$currentLanguage.code}
+					fallbackLang="default"
+				/>
+			</ssk-text>
+		{/if}
 		{#if slipRequired}
 			<ssk-text size="md" color="error.500">*</ssk-text>
 		{/if}
@@ -350,71 +362,73 @@
 	{/if}
 {/if}
 
-<div class="transfer-datetime-grid">
-	<!-- Date picker -->
-	<div class="transfer-date-field">
-		<div class="field-label">
-			<ssk-text size="md" color="gray.800">{transferDateLabel}</ssk-text>
-			<ssk-text size="md" color="error.500">*</ssk-text>
-		</div>
-		<ssk-date-picker
-			bind:this={transferDatePicker}
-			size="md"
-			format="dd/MM/yyyy"
-			locale="th"
-			placeholder={transferDatePlaceholder}
-			label=""
-			helperText={dateErrorText}
-			error={!!dateErrorText}
-			value={datePickerValue}
-			{disabled}
-			testId={`${testIdPrefix}.transfer-date-input`}
-			data-testid={`${testIdPrefix}.transfer-date-input`}
-			on:change={handleDatePickerChange}
-		/>
-	</div>
-
-	<!-- Time picker (button + popover) -->
-	<div class="time-picker-field" bind:this={timePickerContainer}>
-		<div class="field-label">
-			<ssk-text size="md" color="gray.800">{transferTimeLabel}</ssk-text>
-			<ssk-text size="md" color="error.500">*</ssk-text>
-		</div>
-		<button
-			type="button"
-			class="time-picker-trigger"
-			class:error={!!timeErrorText}
-			{disabled}
-			data-testid={`${testIdPrefix}.transfer-time-input`}
-			on:click={openTimePicker}
-			on:keydown={handleTimePickerKeydown}
-		>
-			<ssk-text size="md" color={transferTime ? 'gray.800' : 'gray.400'}>
-				{transferTime || transferTimePlaceholder}
-			</ssk-text>
-			<ssk-icon name="outline-clock" size="sm" color="gray.400" />
-		</button>
-		{#if timeErrorText}
-			<ssk-text size="xs" color="error.500">{timeErrorText}</ssk-text>
-		{/if}
-
-		{#if isTimePickerOpen}
-			<div class="time-picker-popover">
-				<ssk-time
-					size="sm"
-					locale="th"
-					format="hm"
-					maxHeight="180px"
-					displayGoNow
-					displayOk
-					value={timePickerValue}
-					testId={`${testIdPrefix}.transfer-time-picker`}
-					on:time-changed={handleTimePickerChange}
-				/>
+{#if showTransferDateTime}
+	<div class="transfer-datetime-grid">
+		<!-- Date picker -->
+		<div class="transfer-date-field">
+			<div class="field-label">
+				<ssk-text size="md" color="gray.800">{transferDateLabel}</ssk-text>
+				<ssk-text size="md" color="error.500">*</ssk-text>
 			</div>
-		{/if}
+			<ssk-date-picker
+				bind:this={transferDatePicker}
+				size="md"
+				format="dd/MM/yyyy"
+				locale="th"
+				placeholder={transferDatePlaceholder}
+				label=""
+				helperText={dateErrorText}
+				error={!!dateErrorText}
+				value={datePickerValue}
+				{disabled}
+				testId={`${testIdPrefix}.transfer-date-input`}
+				data-testid={`${testIdPrefix}.transfer-date-input`}
+				on:change={handleDatePickerChange}
+			/>
+		</div>
+
+		<!-- Time picker (button + popover) -->
+		<div class="time-picker-field" bind:this={timePickerContainer}>
+			<div class="field-label">
+				<ssk-text size="md" color="gray.800">{transferTimeLabel}</ssk-text>
+				<ssk-text size="md" color="error.500">*</ssk-text>
+			</div>
+			<button
+				type="button"
+				class="time-picker-trigger"
+				class:error={!!timeErrorText}
+				{disabled}
+				data-testid={`${testIdPrefix}.transfer-time-input`}
+				on:click={openTimePicker}
+				on:keydown={handleTimePickerKeydown}
+			>
+				<ssk-text size="md" color={transferTime ? 'gray.800' : 'gray.400'}>
+					{transferTime || transferTimePlaceholder}
+				</ssk-text>
+				<ssk-icon name="outline-clock" size="sm" color="gray.400" />
+			</button>
+			{#if timeErrorText}
+				<ssk-text size="xs" color="error.500">{timeErrorText}</ssk-text>
+			{/if}
+
+			{#if isTimePickerOpen}
+				<div class="time-picker-popover">
+					<ssk-time
+						size="sm"
+						locale="th"
+						format="hm"
+						maxHeight="180px"
+						displayGoNow
+						displayOk
+						value={timePickerValue}
+						testId={`${testIdPrefix}.transfer-time-picker`}
+						on:time-changed={handleTimePickerChange}
+					/>
+				</div>
+			{/if}
+		</div>
 	</div>
-</div>
+{/if}
 
 <style>
 	.field-label {

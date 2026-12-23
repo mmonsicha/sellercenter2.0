@@ -535,3 +535,18 @@ export const editPaymentDetail = async (
 	});
 	return toEditPaymentResult(resp.data);
 };
+
+// Slip2go (automatic slip check) for the company, as set in CCS3 → เชื่อมต่อบริการเสริม.
+// It checks slips only when it is both bound (API connected) and switched on.
+// TODO(DES-2230, BE): endpoint and fields are the frontend's proposal — not published yet.
+export interface Slip2goSetting {
+	connected: boolean;
+	enabled: boolean;
+}
+
+export const getSlip2goSetting = async (): Promise<Slip2goSetting> => {
+	const resp = await managementClient.get<{ connected?: boolean; enabled?: boolean }>(
+		'/slip-verification/setting'
+	);
+	return { connected: !!resp.data?.connected, enabled: !!resp.data?.enabled };
+};

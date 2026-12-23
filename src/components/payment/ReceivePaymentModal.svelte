@@ -31,6 +31,9 @@
 	export let onSlipChange: (detail: UploadResult) => void = () => {};
 
 	export let canApprove = false;
+	/** Slip2go checks the slip (DES-2230): label สลิป + mark, and กำลังตรวจสอบ while checking. */
+	export let slip2go = false;
+	export let checking = false;
 	export let onBack: () => void = () => {};
 	export let onConfirm: () => void = () => {};
 	export let onApprove: () => void = () => {};
@@ -38,7 +41,7 @@
 	const POS_REF_MAX = 4;
 
 	$: needsSlip = mode === 'slip';
-	$: confirmDisabled = busy || (needsSlip && !hasSlip);
+	$: confirmDisabled = busy || checking || (needsSlip && !hasSlip);
 	$: timeText = generatedAt
 		? `${String(generatedAt.getHours()).padStart(2, '0')}:${String(generatedAt.getMinutes()).padStart(2, '0')}`
 		: '-';
@@ -53,7 +56,7 @@
 
 <ssk-modal
 	{show}
-	on:close={() => !busy && onBack()}
+	on:close={() => !busy && !checking && onBack()}
 	width="564px"
 	hideCloseButton
 	data-testid="order-payment.receive"
@@ -95,6 +98,8 @@
 					tooLargeError={slipTooLargeError}
 					errorText={slipErrorText}
 					onChange={onSlipChange}
+					{slip2go}
+					slip2goLabel={t('payment.v3.slip2go.label')}
 				/>
 			{:else}
 				<ssk-input
@@ -129,7 +134,14 @@
 				on:click={onConfirm}
 				data-testid="order-payment.receive.confirm"
 			>
-				{t('payment.v3.receive.confirm')}
+				{#if checking}
+					<span class="checking">
+						<span class="btn-spinner" aria-hidden="true"></span>
+						{t('payment.v3.slip2go.checking')}
+					</span>
+				{:else}
+					{t('payment.v3.receive.confirm')}
+				{/if}
 			</ssk-button>
 		</div>
 		{#if needsSlip && canApprove}
@@ -207,5 +219,25 @@
 	}
 	.footer-row ssk-button {
 		flex: 1;
+	}
+	.checking {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.5rem;
+	}
+
+	/* 16px ring in the button (ssk-spinner has no size that fits a button label) */
+	.btn-spinner {
+		width: 16px;
+		height: 16px;
+		border: 2px solid rgb(255 255 255 / 0.4);
+		border-top-color: #fff;
+		border-radius: 50%;
+		animation: btn-spin 0.8s linear infinite;
+	}
+	@keyframes btn-spin {
+		to {
+			transform: rotate(360deg);
+		}
 	}
 </style>

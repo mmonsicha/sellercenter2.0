@@ -57,6 +57,11 @@
 	import CodOrderSavedModal from './modals/CodOrderSavedModal.svelte';
 	import PosPaidModal from './modals/PosPaidModal.svelte';
 	import OrderPaymentModal from './modals/OrderPaymentModal.svelte';
+	import SlipNoticeStack from '$components/payment/SlipNoticeStack.svelte';
+	import SlipReviewModal from '$components/order/SlipReviewModal.svelte';
+	import EditPaymentModal from '$components/order/EditPaymentModal.svelte';
+	import RejectPaymentModal from '$components/order/RejectPaymentModal.svelte';
+	import ApproveConfirmModal from '$components/order/ApproveConfirmModal.svelte';
 	import NoPaymentChannelModal from './modals/NoPaymentChannelModal.svelte';
 	import SettingsPrinterDetail from './modals/SettingsPrinterDetailModal.svelte';
 	import { openModal } from '$stores/sales/modals';
@@ -423,6 +428,12 @@
 <PaymentSelectedMethodModal bind:fullfilmentType bind:isPaymentValid onPrint={printOrderReceipt} />
 
 <OrderPaymentModal {canManagePayment} />
+<!-- Slip2go result (DES-2230): notice → ดูผลการตรวจสอบ → slip review, on this page too -->
+<SlipNoticeStack />
+<SlipReviewModal {canManagePayment} />
+<EditPaymentModal {canManagePayment} />
+<RejectPaymentModal />
+<ApproveConfirmModal />
 
 <NoPaymentChannelModal />
 

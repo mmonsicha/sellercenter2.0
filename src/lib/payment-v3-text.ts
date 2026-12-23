@@ -65,6 +65,56 @@ export const PAYMENT_V3_TEXT: Record<string, { th: string; en: string }> = {
 		th: 'บันทึกออเดอร์ {serial} แล้วแต่ยังไม่ได้ชำระ ชำระต่อได้จากหน้ารายการคำสั่งซื้อ',
 		en: 'Order {serial} was saved but not paid. Continue the payment from the order list'
 	},
+	// Slip2go automatic slip check (DES-2230, CCS-2025 "Slip2go flow")
+	'payment.v3.slip2go.label': { th: 'สลิป', en: 'Slip' },
+	'payment.v3.slip2go.checking': { th: 'กำลังตรวจสอบ', en: 'Checking' },
+	'payment.v3.slip2go.view_result': { th: 'ดูผลการตรวจสอบ', en: 'View result' },
+	'payment.v3.slip2go.close': { th: 'ปิด', en: 'Close' },
+	'payment.v3.slip2go.result_title': { th: 'ผลการตรวจสอบสลิป', en: 'Slip check result' },
+	'payment.v3.slip2go.sender': { th: 'ผู้โอน', en: 'Sender' },
+	'payment.v3.slip2go.receiver': { th: 'ผู้รับ', en: 'Receiver' },
+	'payment.v3.slip2go.account': { th: 'บัญชี', en: 'Account' },
+	'payment.v3.slip2go.amount': { th: 'ยอดเงิน', en: 'Amount' },
+	'payment.v3.slip2go.uploaded_at': { th: 'วันที่อัปโหลดสลิป', en: 'Slip uploaded' },
+	'payment.v3.slip2go.expected': { th: 'ต้องชำระ', en: 'Expected' },
+	'payment.v3.slip2go.reattach_title': { th: 'แนบสลิปใหม่', en: 'Attach a new slip' },
+	'payment.v3.slip2go.reattach_failed': {
+		th: 'แนบสลิปใหม่ไม่สำเร็จ ลองอีกครั้ง',
+		en: 'Could not attach the new slip, please try again'
+	},
+	'payment.v3.slip2go.verified.title': { th: 'สลิปถูกต้อง', en: 'Slip verified' },
+	'payment.v3.slip2go.verified.reason': { th: 'ตรวจสอบสลิปสำเร็จ', en: 'The slip checked out' },
+	'payment.v3.slip2go.duplicate.title': { th: 'สลิปซ้ำ', en: 'Duplicate slip' },
+	'payment.v3.slip2go.duplicate.reason': {
+		th: 'สลิปนี้เคยถูกนำไปใช้แล้ว',
+		en: 'This slip has already been used'
+	},
+	'payment.v3.slip2go.not_found.title': { th: 'ไม่พบข้อมูลสลิป', en: 'Slip not found' },
+	'payment.v3.slip2go.not_found.reason': {
+		th: 'ไม่พบข้อมูลการโอนนี้ในระบบธนาคาร สลิปอาจจะยังไม่เข้าระบบหรือเป็นสลิปปลอม',
+		en: 'The bank has no record of this transfer. It may not be in yet, or the slip is fake'
+	},
+	'payment.v3.slip2go.receiver_mismatch.title': {
+		th: 'บัญชีผู้รับไม่ตรง',
+		en: 'Wrong receiving account'
+	},
+	'payment.v3.slip2go.receiver_mismatch.reason': {
+		th: 'ยอดเงินโอนเข้าบัญชีที่ไม่ใช่ของร้านค้า กรุณาตรวจสอบสลิปอีกครั้ง',
+		en: "The money went to an account that is not the store's. Please check the slip"
+	},
+	'payment.v3.slip2go.amount_mismatch.title': { th: 'ยอดเงินไม่ตรง', en: 'Amount mismatch' },
+	'payment.v3.slip2go.amount_mismatch.reason': {
+		th: 'ยอดเงินในสลิปไม่ตรงกับยอดที่ต้องชำระ',
+		en: 'The slip amount does not match the amount to pay'
+	},
+	'payment.v3.slip2go.unavailable.title': {
+		th: 'ไม่สามารถตรวจสอบอัตโนมัติได้ขณะนี้',
+		en: 'Automatic check unavailable'
+	},
+	'payment.v3.slip2go.unavailable.reason': {
+		th: 'กรุณาตรวจสอบยอดด้วยตนเอง',
+		en: 'Please check the amount yourself'
+	},
 	// ตรวจรับเงิน modal (ReceivePaymentModal), opened from the QR tab
 	'payment.v3.receive.title': { th: 'ตรวจรับเงิน', en: 'Check the payment' },
 	'payment.v3.receive.amount': { th: 'จำนวนยอดชำระ', en: 'Amount to pay' },

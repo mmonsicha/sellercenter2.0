@@ -6,7 +6,9 @@ export enum SlipModalType {
 	SlipReview = 'slip-review',
 	RejectPayment = 'reject-payment',
 	ApprovePaymentConfirm = 'approve-payment-confirm',
-	EditPayment = 'edit-payment'
+	EditPayment = 'edit-payment',
+	/** แนบสลิปใหม่ for a slip Slip2go did not pass (DES-2230): the new slip is checked again. */
+	ReattachSlip = 'reattach-slip'
 }
 
 export enum SlipModalMode {

@@ -44,6 +44,7 @@
 	import { EntityPermission } from '$lib/entities/role-permission/permission';
 	import { waitForDialogPermissionReady } from '$stores/permission/store-dialog';
 	import SlipReviewModal from '$components/order/SlipReviewModal.svelte';
+	import SlipNoticeStack from '$components/payment/SlipNoticeStack.svelte';
 	import EditPaymentModal from '$components/order/EditPaymentModal.svelte';
 	import RejectPaymentModal from '$components/order/RejectPaymentModal.svelte';
 	import ApproveConfirmModal from '$components/order/ApproveConfirmModal.svelte';
@@ -432,6 +433,7 @@
 							onRetry={() => fetchOrders(currentPage, rowsPerPage)}
 						/>
 					{/key}
+					<SlipNoticeStack />
 					<SlipReviewModal {canManagePayment} />
 					<EditPaymentModal {canManagePayment} />
 					<RejectPaymentModal />

@@ -27,6 +27,10 @@ import {
 	type PaymentTransaction
 } from '$lib/entities/payment/payment-transaction';
 import { toPaymentTransaction } from '../../service/payment-adapter';
+import {
+	parseSlipVerification,
+	type SlipVerification
+} from '$lib/entities/payment/slip-verification';
 import { currentCompany } from '$stores/company/current-company';
 import { currentStore } from '$stores/store/current-store';
 
@@ -94,6 +98,11 @@ export interface PaymentModalState {
 	 *  PO 2026-12. 0 = nothing taken now. While it is not covered there is no ชำระภายหลัง, and a
 	 *  partial tender below it cannot be confirmed (Legacy takes no partial at all). */
 	minPayNow: number;
+	/** Slip2go's result for the slip just submitted (DES-2230): it comes back with the save
+	 *  response. Unset when the company has no Slip2go or the payment had no slip. */
+	slipVerification?: SlipVerification;
+	/** payment_id of the payment just submitted (to open its slip review). */
+	lastPaymentId?: string;
 }
 
 export type PaymentModalChannel = 'pos' | 'online';
@@ -530,13 +539,23 @@ export async function submitPayment(args: {
 		...s,
 		status: PaymentModalStatus.Submitting,
 		error: undefined,
-		errorKey: undefined
+		errorKey: undefined,
+		slipVerification: undefined,
+		lastPaymentId: undefined
 	}));
 
 	try {
 		const resp = await submitOrderPayment(storeId, orderId, finalRequest);
 
-		paymentModal.update((s) => ({ ...s, status: PaymentModalStatus.Polling }));
+		paymentModal.update((s) => ({
+			...s,
+			status: PaymentModalStatus.Polling,
+			lastPaymentId: resp.payment_id,
+			// TODO(DES-2230, BE): not in the generated schema yet — see slip-verification.ts.
+			slipVerification: parseSlipVerification(
+				(resp as unknown as Record<string, unknown>).slip_verification
+			)
+		}));
 		const gen = pollGeneration;
 		// Settle on THIS payment's id, not on an aggregate amount: the payments task is
 		// updated asynchronously (Kafka), so a poll right after the 200 still shows the
