@@ -49,6 +49,7 @@
 	import { orderDeliveryI18nKey } from '$utils/i18n-keys';
 	import { countriesList } from '$stores/country';
 	import DrawerCustomerAddress from './section/DrawerCustomerAddress.svelte';
+	import { drawerFixedFooter } from '$lib/actions/drawer-fixed-footer';
 	import ModalPickupBranch from './section/ModalPickupBranch.svelte';
 	import ModalAddPileAddress from './section/ModalAddPileAddress.svelte';
 	import InlineContactEdit from './section/InlineContactEdit.svelte';
@@ -1507,6 +1508,7 @@
 <svelte:window on:click={onWindowClickForPileMenu} />
 
 <ssk-drawer
+	use:drawerFixedFooter
 	width="min(30rem, 100vw)"
 	side="right"
 	show={!!editingKind}
