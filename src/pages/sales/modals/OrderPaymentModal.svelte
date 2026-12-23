@@ -248,6 +248,14 @@
 	let qrConfirmOpen = false;
 	// TODO(DES-2230): the QR reference (last 4 from the bank app) is not sent — no backend field.
 	let qrReference = '';
+	// Online / order-list QR: the slip the customer sent is required (POS has none) and the
+	// payment then waits for review like a slip transfer, unless an approver approves it.
+	let qrSlipFile: File | null = null;
+	let qrSlipPreview: string | null = null;
+	let qrSlipError: string | null = null;
+	$: qrNeedsSlip = isOnlineQr;
+	// บันทึกและอนุมัติ in the QR dialog: same rule as the transfer one (SukiPay, approver).
+	$: showQrApprove = paymentV3 && canManagePayment && qrNeedsSlip && !isLegacy;
 	let cardTab: CardManualTab | undefined;
 	let cardType: CardType = 'credit';
 	let cardReference = '';
@@ -462,6 +470,9 @@
 	function resetV3Form() {
 		qrConfirmOpen = false;
 		qrReference = '';
+		qrSlipFile = null;
+		qrSlipPreview = null;
+		qrSlipError = null;
 		qrDataUrl = '';
 		qrGeneratedAt = null;
 		cardTab?.reset();
@@ -687,21 +698,48 @@
 		await submitPayment({ storeId, orderId: payOrderId, submitRequest, slipCleanup });
 	}
 
-	async function submitQrPayment() {
+	async function submitQrPayment(approve = false) {
 		if (!storeId || (!orderId && !isDeferred)) return;
+		if (qrNeedsSlip && !qrSlipFile) return;
+		let uploadedSlip: UploadedSlipFiles | undefined;
+		if (qrNeedsSlip && qrSlipFile) {
+			paymentModal.update((s) => ({
+				...s,
+				status: PaymentModalStatus.Submitting,
+				error: undefined
+			}));
+			try {
+				uploadedSlip = await uploadSlipFiles(qrSlipFile, $currentCompany?.id ?? '');
+			} catch {
+				// keep the dialog open with its slip; let them try again
+				qrSlipError = slipUploadFailedText;
+				paymentModal.update((s) => ({ ...s, status: PaymentModalStatus.Idle }));
+				return;
+			}
+		}
 		qrConfirmOpen = false;
 		submittedMethod = PaymentMethod.QR_CODE;
+		submittedWithApprove = approve;
 		// TODO(DES-2230): PromptPay ID / QR reference (qrReference) are not sent — the backend
-		// has no fields for them yet; only the method + amount are recorded.
+		// has no fields for them yet; only the method + amount (+ slip online) are recorded.
 		const submitRequest: SubmitPaymentRequest = {
 			payment_method: PaymentMethod.QR_CODE,
 			payment_provider: PAYMENT_PROVIDER,
 			payment_amount: payableAmount,
-			currency: 'THB'
+			currency: 'THB',
+			full_image_url: uploadedSlip?.fullImageUrl,
+			thumbnail_url: uploadedSlip?.thumbnailUrl
 		};
-		const payOrderId = await resolveOrderId();
+		const payOrderId = await resolveOrderId(uploadedSlip);
 		if (!payOrderId) return;
-		await submitPayment({ storeId, orderId: payOrderId, submitRequest });
+		const args = { storeId, orderId: payOrderId, submitRequest, slipCleanup: uploadedSlip };
+		await (approve ? submitAndApprovePayment(args) : submitPayment(args));
+	}
+
+	function handleQrSlipChange(detail: UploadResult) {
+		qrSlipFile = detail.file;
+		qrSlipPreview = detail.preview;
+		qrSlipError = detail.error;
 	}
 
 	async function _onSubmitAndApprove() {
@@ -1523,7 +1561,16 @@
 		mode={isOnlineQr ? 'online' : 'pos'}
 		bind:reference={qrReference}
 		onCancel={() => (qrConfirmOpen = false)}
-		onConfirm={submitQrPayment}
+		onConfirm={() => submitQrPayment(false)}
+		hasSlip={!!qrSlipFile && !qrSlipError}
+		slipPreview={qrSlipPreview}
+		slipInvalidTypeError={slipInvalidText || null}
+		slipTooLargeError={slipTooLargeText || null}
+		slipUploadError={qrSlipError === slipUploadFailedText ? slipUploadFailedText : ''}
+		{slipRequiredText}
+		onSlipChange={handleQrSlipChange}
+		canApprove={showQrApprove}
+		onApprove={() => submitQrPayment(true)}
 	/>
 {/if}
 

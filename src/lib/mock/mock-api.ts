@@ -756,11 +756,13 @@ function getOrderResponse(orderId: string) {
  * POST submit-payment / submit-and-approve. Records the tender and answers in the
  * submitOrderPaymentResponse (+ approved flag for the combined endpoint) shape.
  * Every method settles straight to COMPLETED — including `cod` — except a slip transfer
- * (`bankTransfer`) saved without approval: UNDER_REVIEW, as the real backend leaves it until
+ * (`bankTransfer`, or an online PromptPay QR with its slip) saved without approval: UNDER_REVIEW, as the real backend leaves it until
  * someone with patona.order.payment.manage approves it (PAT-2858 refinement 2026-12).
  * TODO(DES-2230): the real backend has no COD payment method yet and rejects it; the mock
  * accepts it only so the demo can reach the success screen.
  */
+let nextFileSeq = 1;
+
 function recordPayment(orderId: string, body: Record<string, any>, approve: boolean) {
 	const known =
 		CREATED_ORDERS.get(orderId) ?? ORDERS_RESPONSE.data.find((o) => String(o.order_id) === orderId);
@@ -768,7 +770,11 @@ function recordPayment(orderId: string, body: Record<string, any>, approve: bool
 	const payment: MockPayment = {
 		payment_id: `mock-pay-${nextPaymentSeq++}`,
 		payment_state:
-			!approve && body.payment_method === 'bankTransfer' ? 'UNDER_REVIEW' : 'COMPLETED',
+			!approve &&
+			(body.payment_method === 'bankTransfer' ||
+				(body.payment_method === 'qrCode' && !!body.full_image_url))
+				? 'UNDER_REVIEW'
+				: 'COMPLETED',
 		amount: Number(body.payment_amount ?? 0),
 		method: body.payment_method ?? '',
 		payment_channel_id: body.payment_channel_id,
@@ -887,6 +893,12 @@ export function getMockAdapter(): AxiosAdapter {
 					mkCreatedOrder(id, (parseBody(config.data) ?? {}) as Record<string, any>)
 				);
 				return ok(config, String(id));
+			}
+			// Slip upload (POST /file/private): no file storage offline — hand back a record id
+			// and a placeholder access URL so a slip payment can be saved and reviewed.
+			if (path.endsWith('/file/private')) {
+				const id = `mock-file-${nextFileSeq++}`;
+				return ok(config, { fileRecordID: id, fileAccessURL: `/mock-slip/${id}.jpg` });
 			}
 			const cancelRoute = path.match(/\/store\/[^/]+\/order\/([^/]+)\/cancel$/);
 			if (cancelRoute) {
