@@ -31,6 +31,7 @@
 	import type { ToastStore } from '@sellsuki-org/sellsuki-components';
 	import { getContext } from 'svelte';
 	import CartItem from './CartItem.svelte';
+	import PreorderSplitModal from './PreorderSplitModal.svelte';
 	import { stockStore } from '$stores/stock/stock';
 	import {
 		blocksCreate,
@@ -80,7 +81,13 @@
 	// Opens this pile's own settings drawer (branch/date/time for รับภายหลัง, address/fee for
 	// Shipping/OnSite).
 	export let onEditPile:
-		| ((kind: DeliveryGroupKind, pickupStoreId?: string, addressId?: string) => void)
+		| ((
+				kind: DeliveryGroupKind,
+				pickupStoreId?: string,
+				addressId?: string,
+				/** from the Pre-order pen: the ways the section can be collected */
+				preorderKinds?: DeliveryGroupKind[]
+		  ) => void)
 		| undefined = undefined;
 	// PAT-2888 — a marketplace sale may go over พร้อมขาย (flagged); every other channel
 	// may not, unless the variant takes pre-orders.
@@ -393,35 +400,42 @@
 			: (options[0] ?? DeliveryGroupKind.Shipping);
 	}
 
-	// Words the cashier can read out to the customer as they are.
-	function overflowToast(item: TCartItem, m: PreorderMove): string {
-		const eta = waitText(m.leadDays);
-		const have = stockPileOf(kindOf(item)) === 'now' ? 'รับได้ตอนนี้' : 'มีของ';
-		const said =
-			m.keepQty > 0
-				? `${have} ${m.keepQty} ชิ้น อีก ${m.waitQty} ชิ้นรอของประมาณ ${eta}`
-				: `ยังไม่มีของ ${m.waitQty} ชิ้นรอของประมาณ ${eta}`;
-		return `${item.product_name}: ${said} · แยกไว้ในหมวด Pre-order`;
+	// A pre-order variant asked for beyond พร้อมขาย: ask how the customer takes it (PO,
+	// 23 ธ.ค. — take what is in stock now and the rest later, or wait and take it all together),
+	// in a modal one line at a time. Asked again whenever stock changes put a line over.
+	$: overflow = preorderOverflow(stockLines, $stockStore.byKey);
+	let splitMove: PreorderMove | undefined;
+	// the first line still over, unless one is already being asked about
+	$: splitMove = pickSplit(overflow, items);
+	function pickSplit(moves: PreorderMove[], lines: TCartItem[]): PreorderMove | undefined {
+		const stillOver = (m?: PreorderMove) =>
+			!!m && lines.some((i) => i.lineId === m.lineId && !i.linePreorder && i.qty > m.keepQty);
+		if (stillOver(splitMove)) return moves.find((m) => m.lineId === splitMove?.lineId) ?? splitMove;
+		return moves.find(stillOver);
+	}
+	$: splitItem = splitMove ? items.find((i) => i.lineId === splitMove?.lineId) : undefined;
+	$: splitKinds = splitItem
+		? preorderKindsOf(splitItem).map((k) => ({
+				value: k,
+				label: PREORDER_KIND_LABEL[k] ?? basicCategoryLabel(k)
+			}))
+		: [];
+
+	function confirmSplit(mode: 'split' | 'together', kind: string): void {
+		const m = splitMove;
+		splitMove = undefined;
+		if (!m) return;
+		MoveToPreorder(m.lineId, mode === 'split' ? m.keepQty : 0, kind);
+		// the section is collected one way: a new choice applies to everything waiting
+		if (preorderItems.length && kindOf(preorderItems[0]) !== kind) SetPreorderFulfilment(kind);
 	}
 
-	// Whatever a line of a pre-order variant holds beyond พร้อมขาย moves to the section on
-	// its own — no choice to make first. After the move nothing is over any more, so this
-	// settles in one round; run after the update so the cart is not written mid-render.
-	$: overflow = preorderOverflow(stockLines, $stockStore.byKey);
-	$: if (overflow.length) queueMicrotask(() => applyOverflow(overflow));
-
-	function applyOverflow(moves: PreorderMove[]): void {
-		for (const m of moves) {
-			const item = items.find((i) => i.lineId === m.lineId);
-			if (!item || item.linePreorder || item.qty <= m.keepQty) continue;
-			MoveToPreorder(m.lineId, m.keepQty, preorderKindFor(item));
-			toastStore.addToast({
-				message: overflowToast(item, m),
-				type: 'success',
-				timeout: 8000,
-				testId: 'sales.cart.preorder.moved.toast'
-			});
-		}
+	function cancelSplit(): void {
+		const m = splitMove;
+		splitMove = undefined;
+		if (!m) return;
+		if (m.keepQty > 0) UpdateCartItemQty(m.lineId, m.keepQty);
+		else RemoveCartItem(m.lineId);
 	}
 
 	$: preorderLead = Math.max(
@@ -728,9 +742,10 @@
 					Pre-order
 					{#if preorderIncomplete}<span class="pile-incomplete-tag">ข้อมูลไม่ครบ</span>{/if}
 				</span>
-				<span class="preorder-eta"
-					>รอของประมาณ {waitText(preorderLead)}</span
-				>
+				<span class="preorder-eta">
+					<span>{PREORDER_KIND_LABEL[preorderKind] ?? basicCategoryLabel(preorderKind)} ·</span>
+					<span class="nowrap">รอของประมาณ {waitText(preorderLead)}</span>
+				</span>
 			</span>
 			<span class="pile-badge-count">{preorderItems.length} รายการ</span>
 			{#if onEditPile && preorderItems.length > 0}
@@ -739,29 +754,14 @@
 					class="pile-settings"
 					aria-label={settingsLabel(preorderKind)}
 					title={settingsLabel(preorderKind)}
-					on:click|stopPropagation={() => onEditPile?.(preorderKind)}
+					on:click|stopPropagation={() =>
+						onEditPile?.(preorderKind, undefined, undefined, preorderOptions)}
 					data-testid="sales.cart.preorder.settings"
 				>
 					<ssk-icon name="outline-pencil" size="xs"></ssk-icon>
 				</button>
 			{/if}
 		</div>
-		{#if preorderOptions.length > 1}
-			<div class="preorder-kinds" role="radiogroup" aria-label="รับสินค้า Pre-order แบบ">
-				{#each preorderOptions as kind}
-					<button
-						type="button"
-						role="radio"
-						aria-checked={kind === preorderKind}
-						class:selected={kind === preorderKind}
-						on:click={() => kind !== preorderKind && SetPreorderFulfilment(kind)}
-						data-testid={`sales.cart.preorder.kind.${kind}`}
-					>
-						{PREORDER_KIND_LABEL[kind] ?? basicCategoryLabel(kind)}
-					</button>
-				{/each}
-			</div>
-		{/if}
 		<div class="pile-section">
 			<CartItem
 				items={preorderItems}
@@ -772,6 +772,20 @@
 		</div>
 	</section>
 {/if}
+
+<PreorderSplitModal
+	show={!!splitMove && !!splitItem}
+	productName={splitItem?.product_name ?? ''}
+	totalQty={splitItem?.qty ?? 0}
+	keepQty={splitMove?.keepQty ?? 0}
+	leadDays={splitMove?.leadDays ?? 0}
+	kinds={splitKinds}
+	kind={splitItem ? preorderKindFor(splitItem) : ''}
+	keptShips={!!splitItem && kindOf(splitItem) === DeliveryGroupKind.Shipping}
+	shippingKind={DeliveryGroupKind.Shipping}
+	onConfirm={confirmSplit}
+	onCancel={cancelSplit}
+/>
 
 <style>
 	/* PAT-2888 — amber, the waiting colour used for every pre-order mark */
@@ -803,33 +817,13 @@
 	.preorder-eta {
 		font-size: var(--ssk-font-size-xs);
 	}
+	.preorder-eta .nowrap {
+		white-space: nowrap;
+	}
 	.preorder-badge .pile-badge-count {
 		font-size: var(--ssk-font-size-xs);
 		white-space: nowrap;
 	}
-	.preorder-kinds {
-		display: grid;
-		grid-template-columns: 1fr 1fr;
-		gap: 0.5rem;
-		margin-bottom: 0.5rem;
-	}
-	.preorder-kinds button {
-		min-height: 48px;
-		border: 1px solid var(--ssk-colors-gray-200, #e5e7eb);
-		border-radius: 8px;
-		background: #fff;
-		font: inherit;
-		font-size: var(--ssk-font-size-sm);
-		color: var(--ssk-colors-gray-700, #374151);
-		cursor: pointer;
-	}
-	.preorder-kinds button.selected {
-		border-color: var(--ssk-colors-primary-500, #f26522);
-		background: var(--ssk-colors-primary-50, #fff4ef);
-		color: var(--ssk-colors-primary-700, #c2410c);
-		font-weight: 600;
-	}
-
 	.pile-badge {
 		box-sizing: border-box;
 		display: flex;

@@ -85,6 +85,7 @@
 	import { PaymentMethod } from '$lib/entities/payment/payment-method';
 	import {
 		ResetPhysicalLineFulfilment,
+		SetPreorderFulfilment,
 		SetCartItemPickupStore,
 		SetCartItemAddressId,
 		addOpenFulfilmentPile,
@@ -566,6 +567,36 @@
 	// settings drawer, same role editingPickupStoreId plays for รับภายหลัง. undefined means
 	// the sale's own default (seq 1) pile.
 	let editingAddressId: string | undefined;
+	// PAT-2888 — opened from the Pre-order section's pen: the ways it can be collected
+	// (รับที่ร้านภายหลัง / จัดส่ง) and the one it had when the drawer opened. Picking one
+	// moves the section right away, so its own settings show below; ยกเลิก moves it back.
+	let editingPreorderKinds: DeliveryGroupKind[] = [];
+	let editingPreorderFrom: DeliveryGroupKind | undefined;
+	$: if (!editingKind) {
+		editingPreorderKinds = [];
+		editingPreorderFrom = undefined;
+	}
+	function pickPreorderKind(kind: DeliveryGroupKind) {
+		if (kind === editingKind) return;
+		SetPreorderFulfilment(kind);
+		openEditingKind(kind, undefined, undefined, editingPreorderKinds);
+	}
+	function cancelSettings() {
+		if (editingPreorderFrom && editingKind && editingPreorderFrom !== editingKind)
+			SetPreorderFulfilment(editingPreorderFrom);
+		editingKind = undefined;
+		editingPickupStoreId = undefined;
+		editingAddressId = undefined;
+	}
+	// the in-stock part of the sale ships too: the waiting part is a second delivery and fee
+	$: preorderShipsTwice =
+		editingPreorderKinds.length > 0 &&
+		editingKind === DeliveryGroupKind.Shipping &&
+		liveGroups.some(
+			(g) =>
+				g.kind === DeliveryGroupKind.Shipping &&
+				cartList.some((c) => !c.linePreorder && !!c.lineId && g.itemIds.includes(c.lineId))
+		);
 	const runFromSettings = (action: () => void) => {
 		editingKind = undefined;
 		editingPickupStoreId = undefined;
@@ -760,7 +791,16 @@
 	// pickupStoreId/addressId default to undefined so every existing caller (basic mode's own
 	// inline cards, all of which only ever have the sale's own default pile) is unaffected —
 	// only a "เพิ่มตัวเลือกรับสินค้า" pile's own settings button passes a specific one.
-	function openEditingKind(kind: DeliveryGroupKind, pickupStoreId?: string, addressId?: string) {
+	function openEditingKind(
+		kind: DeliveryGroupKind,
+		pickupStoreId?: string,
+		addressId?: string,
+		preorderKinds?: DeliveryGroupKind[]
+	) {
+		if (preorderKinds?.length) {
+			if (!editingKind) editingPreorderFrom = kind;
+			editingPreorderKinds = preorderKinds;
+		}
 		// A still-open "เพิ่มตัวเลือกรับสินค้า" menu floats right above this same field block —
 		// left open, its own absolute-positioned list renders over whatever opens next (the
 		// settings drawer below, or the pile list beneath it), stacking two unrelated floating
@@ -1513,22 +1553,44 @@
 	side="right"
 	show={!!editingKind}
 	bodypadding="20px"
-	on:close={() => {
-		editingKind = undefined;
-		editingPickupStoreId = undefined;
-		editingAddressId = undefined;
-	}}
+	on:close={cancelSettings}
 >
 	<ssk-drawer-header
 		slot="header"
 		title={editingKind ? `ตั้งค่า${basicCategoryLabel(editingKind)}` : ''}
-		close={() => {
-			editingKind = undefined;
-			editingPickupStoreId = undefined;
-			editingAddressId = undefined;
-		}}
+		close={cancelSettings}
 	/>
 	<div class="settings-body" slot="body">
+		{#if editingPreorderKinds.length > 1}
+			<div class="preorder-kind-field" data-testid="sales.fulfilment.settings.preorder-kind">
+				<ssk-text size="md">รับสินค้า Pre-order แบบ</ssk-text>
+				<div class="preorder-kinds" role="radiogroup" aria-label="รับสินค้า Pre-order แบบ">
+					{#each editingPreorderKinds as kind}
+						<button
+							type="button"
+							role="radio"
+							aria-checked={kind === editingKind}
+							class:selected={kind === editingKind}
+							on:click={() => pickPreorderKind(kind)}
+							data-testid={`sales.cart.preorder.kind.${kind}`}
+						>
+							{kind === DeliveryGroupKind.PickupLater
+								? 'รับที่ร้านภายหลัง'
+								: basicCategoryLabel(kind)}
+						</button>
+					{/each}
+				</div>
+				{#if preorderShipsTwice}
+					<div class="ships-twice" role="note" data-testid="sales.fulfilment.settings.ships-twice">
+						<ssk-icon name="outline-exclamation-triangle" size="sm"></ssk-icon>
+						<ssk-text size="sm">
+							สินค้าที่มีของจัดส่งไปก่อน ส่วน Pre-order จัดส่งอีกรอบ คิดค่าจัดส่ง 2 ครั้ง
+							แจ้งลูกค้าก่อนยืนยัน
+						</ssk-text>
+					</div>
+				{/if}
+			</div>
+		{/if}
 		{#if editingKind === DeliveryGroupKind.Shipping && editingAddressId}
 			<!-- A "เพิ่มตัวเลือกรับสินค้า" Shipping pile ships to its OWN address, picked from
 					     the customer's address book — not the sale's shared customer drawer, which
@@ -1935,11 +1997,7 @@
 				variant="outline"
 				themeColor="gray"
 				width="full"
-				on:click={() => {
-					editingKind = undefined;
-					editingPickupStoreId = undefined;
-					editingAddressId = undefined;
-				}}
+				on:click={cancelSettings}
 				data-testid="sales.fulfilment.settings.cancel"
 			>
 				ยกเลิก
@@ -2711,6 +2769,42 @@
 <style>
 	.right > ssk-text > span {
 		color: var(--ssk-colors-primary-500);
+	}
+
+	.preorder-kind-field {
+		display: grid;
+		gap: 0.5rem;
+	}
+	.preorder-kinds {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 0.5rem;
+	}
+	.preorder-kinds button {
+		min-height: 48px;
+		border: 1px solid var(--ssk-colors-gray-200, #e5e7eb);
+		border-radius: 8px;
+		background: #fff;
+		font: inherit;
+		font-size: var(--ssk-font-size-sm);
+		color: var(--ssk-colors-gray-700, #374151);
+		cursor: pointer;
+	}
+	.preorder-kinds button.selected {
+		border-color: var(--ssk-colors-primary-500, #f26522);
+		background: var(--ssk-colors-primary-50, #fff4ef);
+		color: var(--ssk-colors-primary-700, #c2410c);
+		font-weight: 600;
+	}
+	.ships-twice {
+		display: flex;
+		align-items: flex-start;
+		gap: 0.5rem;
+		padding: 0.625rem 0.75rem;
+		border: 1px solid var(--ssk-colors-warning-200, #fde68a);
+		border-radius: 8px;
+		background: var(--ssk-colors-warning-50, #fffbeb);
+		color: var(--ssk-colors-warning-700, #b45309);
 	}
 
 	.settings-body {
