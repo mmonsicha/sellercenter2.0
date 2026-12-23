@@ -54,6 +54,7 @@
 	import QrPaymentTab from '$components/payment/QrPaymentTab.svelte';
 	import QrOnlinePanel from '$components/payment/QrOnlinePanel.svelte';
 	import QrConfirmDialog from '$components/payment/QrConfirmDialog.svelte';
+	import SlipUploadField from '$components/payment/SlipUploadField.svelte';
 	import CardManualTab from '$components/payment/CardManualTab.svelte';
 	import type { CardType } from '$components/payment/CardManualTab.svelte';
 	import CodTab from '$components/payment/CodTab.svelte';
@@ -234,7 +235,7 @@
 	// → รอตรวจสอบ) stays the default; it pays the order at once. (POS transfer is the offline
 	// method: no slip, no approval step. Legacy has no approval.)
 	$: showSubmitAndApprove =
-		paymentV3 && canManagePayment && isSlipRequired && !isFailed && !isLegacy;
+		paymentV3 && canManagePayment && (isSlipRequired || qrNeedsSlip) && !isFailed && !isLegacy;
 
 	// v3 tab state (QR / card). Cash / bank state stays below, unchanged.
 	let qrDataUrl = '';
@@ -253,9 +254,10 @@
 	let qrSlipFile: File | null = null;
 	let qrSlipPreview: string | null = null;
 	let qrSlipError: string | null = null;
+	// The slip goes in the QR tab itself, under the QR (as the transfer tab's slip does) — no
+	// second "ตรวจว่าเงินเข้าแล้ว" dialog online; POS keeps that dialog (no slip there).
 	$: qrNeedsSlip = isOnlineQr;
-	// บันทึกและอนุมัติ in the QR dialog: same rule as the transfer one (SukiPay, approver).
-	$: showQrApprove = paymentV3 && canManagePayment && qrNeedsSlip && !isLegacy;
+	$: qrSlipMissing = qrNeedsSlip && (!qrSlipFile || !!qrSlipError);
 	let cardTab: CardManualTab | undefined;
 	let cardType: CardType = 'credit';
 	let cardReference = '';
@@ -744,6 +746,7 @@
 
 	async function _onSubmitAndApprove() {
 		if (!storeId || (!orderId && !isDeferred)) return;
+		if (qrNeedsSlip) return submitQrPayment(true);
 		if (!isBankTransferMethod) return;
 
 		bankTouched = { bank: true, slip: true, amount: true, date: true, time: true };
@@ -1256,6 +1259,16 @@
 					bind:qrDataUrl
 					bind:generatedAt={qrGeneratedAt}
 				/>
+				<div class="qr-slip">
+					<SlipUploadField
+						testIdPrefix="order-payment.qr"
+						initialPreview={qrSlipPreview}
+						invalidTypeError={slipInvalidText || null}
+						tooLargeError={slipTooLargeText || null}
+						errorText={qrSlipError === slipUploadFailedText ? slipUploadFailedText : ''}
+						onChange={handleQrSlipChange}
+					/>
+				</div>
 			{:else if isQrMethod}
 				<QrPaymentTab
 					amount={payableAmount}
@@ -1361,15 +1374,15 @@
 							{t('payment.v3.retry.button')}
 						</ssk-button>
 					{:else if isOnlineQr}
-						<!-- Customer already paid: confirm right away, still through dialog 2.3 (F3 check). -->
+						<!-- Slip attached in the tab: save it (รอตรวจสอบ), or approve it below. -->
 						<ssk-button
 							width="full"
 							themeColor="primary"
-							on:click={() => (qrConfirmOpen = true)}
-							disabled={!qrDataUrl || status === PaymentModalStatus.Submitting}
+							on:click={() => submitQrPayment(false)}
+							disabled={!qrDataUrl || qrSlipMissing || status !== PaymentModalStatus.Idle}
 							data-testid="order-payment.button.qr-online-confirm"
 						>
-							{t('payment.v3.qr.online.confirm')}
+							{t('payment.v3.slip.cta.save_for_review')}
 						</ssk-button>
 					{:else}
 						<ssk-button
@@ -1398,7 +1411,9 @@
 						variant="outline"
 						themeColor="primary"
 						width="full"
-						disabled={isConfirmDisabled}
+						disabled={qrNeedsSlip
+							? !qrDataUrl || qrSlipMissing || status !== PaymentModalStatus.Idle
+							: isConfirmDisabled}
 						on:click={_onSubmitAndApprove}
 						data-testid="order-payment.button.submit-and-approve"
 					>
@@ -1562,15 +1577,6 @@
 		bind:reference={qrReference}
 		onCancel={() => (qrConfirmOpen = false)}
 		onConfirm={() => submitQrPayment(false)}
-		hasSlip={!!qrSlipFile && !qrSlipError}
-		slipPreview={qrSlipPreview}
-		slipInvalidTypeError={slipInvalidText || null}
-		slipTooLargeError={slipTooLargeText || null}
-		slipUploadError={qrSlipError === slipUploadFailedText ? slipUploadFailedText : ''}
-		{slipRequiredText}
-		onSlipChange={handleQrSlipChange}
-		canApprove={showQrApprove}
-		onApprove={() => submitQrPayment(true)}
 	/>
 {/if}
 
@@ -1727,5 +1733,11 @@
 		padding: 3rem 1.5rem;
 		min-height: 200px;
 		text-align: center;
+	}
+
+	/* online QR: the slip sits under the QR panel, as in the transfer tab */
+	.qr-slip {
+		/* lines up with QrOnlinePanel's own 16px padding */
+		padding: 0 16px 16px;
 	}
 </style>

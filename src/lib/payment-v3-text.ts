@@ -31,8 +31,8 @@ export const PAYMENT_V3_TEXT: Record<string, { th: string; en: string }> = {
 	'payment.v3.qr.online.copied': { th: 'คัดลอกแล้ว', en: 'Copied' },
 	'payment.v3.qr.online.download': { th: 'ดาวน์โหลด QR', en: 'Download QR' },
 	'payment.v3.qr.online.info': {
-		th: 'ส่งลิงก์หรือ QR ให้ลูกค้าทางแชท เห็นเงินเข้าแล้วกดยืนยันรับเงินได้เลย หรือปิดไว้แล้วค่อยยืนยันจากหน้ารายการภายหลัง',
-		en: 'Send the link or QR to the customer in chat. Once the money arrives, confirm it here, or close and confirm later from the order list'
+		th: 'ส่งลิงก์หรือ QR ให้ลูกค้าทางแชท ได้สลิปแล้วแนบด้านล่างแล้วกดบันทึก หรือปิดไว้แล้วค่อยแนบสลิปจากหน้ารายการภายหลัง',
+		en: 'Send the link or QR to the customer in chat. Attach the slip below once you have it and save, or close and attach it later from the order list'
 	},
 	'payment.v3.qr.online.confirm': { th: 'ยืนยันรับเงิน', en: 'Confirm received' },
 
