@@ -31,10 +31,10 @@ export const PAYMENT_V3_TEXT: Record<string, { th: string; en: string }> = {
 	'payment.v3.qr.online.copied': { th: 'คัดลอกแล้ว', en: 'Copied' },
 	'payment.v3.qr.online.download': { th: 'ดาวน์โหลด QR', en: 'Download QR' },
 	'payment.v3.qr.online.info': {
-		th: 'ส่งลิงก์หรือ QR ให้ลูกค้าทางแชท ได้สลิปแล้วแนบด้านล่างแล้วกดบันทึก หรือปิดไว้แล้วค่อยแนบสลิปจากหน้ารายการภายหลัง',
-		en: 'Send the link or QR to the customer in chat. Attach the slip below once you have it and save, or close and attach it later from the order list'
+		th: 'ส่งลิงก์หรือ QR ให้ลูกค้าทางแชท ได้สลิปแล้วกดแนบสลิป หรือปิดไว้แล้วค่อยแนบสลิปจากหน้ารายการภายหลัง',
+		en: 'Send the link or QR to the customer in chat. Once you have the slip, attach it, or close and attach it later from the order list'
 	},
-	'payment.v3.qr.online.confirm': { th: 'ยืนยันรับเงิน', en: 'Confirm received' },
+	'payment.v3.qr.online.confirm': { th: 'แนบสลิป', en: 'Attach slip' },
 
 	'payment.v3.qr_full.amount_label': { th: 'ยอดที่ต้องชำระ', en: 'Amount due' },
 	'payment.v3.qr_full.caption': {
@@ -65,23 +65,17 @@ export const PAYMENT_V3_TEXT: Record<string, { th: string; en: string }> = {
 		th: 'บันทึกออเดอร์ {serial} แล้วแต่ยังไม่ได้ชำระ ชำระต่อได้จากหน้ารายการคำสั่งซื้อ',
 		en: 'Order {serial} was saved but not paid. Continue the payment from the order list'
 	},
-	'payment.v3.qr_confirm.title': { th: 'ตรวจว่าเงินเข้าแล้ว', en: 'Check the money arrived' },
+	// ตรวจรับเงิน modal (ReceivePaymentModal), opened from the QR tab
+	'payment.v3.receive.title': { th: 'ตรวจรับเงิน', en: 'Check the payment' },
+	'payment.v3.receive.amount': { th: 'จำนวนยอดชำระ', en: 'Amount to pay' },
+	'payment.v3.receive.back': { th: 'กลับ', en: 'Back' },
+	'payment.v3.receive.confirm': { th: 'ยืนยัน', en: 'Confirm' },
 	'payment.v3.qr_confirm.into_account': { th: 'เข้าบัญชี', en: 'Into account' },
 	'payment.v3.qr_confirm.generated_at': { th: 'QR สร้างเมื่อ', en: 'QR generated at' },
 	'payment.v3.qr_confirm.ref_label': {
 		th: 'เลขอ้างอิง 4 ตัวท้ายจากแอปธนาคาร (ไม่บังคับ)',
 		en: 'Last 4 characters of the reference from the banking app (optional)'
 	},
-	'payment.v3.qr_confirm.slip_ref_label': {
-		th: 'เลขอ้างอิงจากสลิป (ไม่บังคับ)',
-		en: 'Reference number from the slip (optional)'
-	},
-	'payment.v3.qr_confirm.slip_ref_placeholder': {
-		th: 'เช่น 016342153829ABC',
-		en: 'e.g. 016342153829ABC'
-	},
-	'payment.v3.qr_confirm.not_yet': { th: 'ยังไม่เห็นเงินเข้า', en: 'Money not received yet' },
-	'payment.v3.qr_confirm.received': { th: 'เงินเข้าแล้ว', en: 'Money received' },
 
 	'payment.v3.card.type_label': { th: 'ประเภทบัตร', en: 'Card type' },
 	'payment.v3.card.type.credit': { th: 'บัตรเครดิต', en: 'Credit card' },
