@@ -1,12 +1,12 @@
 <script lang="ts">
-	import { stockMarketplace } from '$stores/stock/stock';
+	import { checkoutStockProblem, refreshStock, stockMarketplace } from '$stores/stock/stock';
 	import {
 		calculateSummary,
 		calculateTotalPrice,
 		cartListInfo,
 		GetExistingCart
 	} from '$stores/cart/cart';
-	import { afterUpdate, onDestroy, onMount, getContext } from 'svelte';
+	import { afterUpdate, onDestroy, onMount, getContext, tick } from 'svelte';
 	import { get } from 'svelte/store';
 	import type { ToastStore } from '@sellsuki-org/sellsuki-components';
 	import CartItem from './CartItem.svelte';
@@ -430,6 +430,34 @@
 	$: isMarketplaceOnline = isOnline && isMarketplaceChannel(subChannel);
 	// PAT-2888 — the product grid and the variant modal cap quantities by this too.
 	$: stockMarketplace.set(isMarketplaceOnline);
+
+	// PAT-2888 / PAT-2751 §4.1 — lines over พร้อมขาย (from CartFulfilmentPiles) keep the
+	// pay / save button off with a reason. Pressing it reads พร้อมขาย once more first: what
+	// another channel sold meanwhile, or an inventory service that does not answer, stops
+	// it there — no payment window, no order, the cart as it is (StockCheckModal).
+	let stockBlockingLines: {
+		lineId: string;
+		name: string;
+		qty: number;
+		orderable: number;
+	}[] = [];
+
+	async function checkStockBeforeCheckout(retry: () => void): Promise<boolean> {
+		const read = await refreshStock($currentStore?.id ?? '');
+		if (read === 'down') {
+			checkoutStockProblem.set({ kind: 'down', retry });
+			return false;
+		}
+		// the fresh numbers reach the cart's messages (and move pre-order overflow) first
+		await tick();
+		await new Promise((resolve) => setTimeout(resolve));
+		await tick();
+		if (stockBlockingLines.length) {
+			checkoutStockProblem.set({ kind: 'short', lines: stockBlockingLines });
+			return false;
+		}
+		return true;
+	}
 	// Delivery groups mirror the cart + fulfilment + buyer on every change, so the S2
 	// row and the drawer always reflect the current split (see delivery-group.ts). A
 	// shop sale that never becomes a delivery (pickup, POS pickup-later) keeps isDelivery
@@ -2637,6 +2665,7 @@
 	{#if cartList.length > 0}
 		<CartFulfilmentPiles
 			bind:bucketCount={pileBucketCount}
+			bind:blockingLines={stockBlockingLines}
 			bind:soleKind={pileSoleKind}
 			items={cartList}
 			saleDefaultKind={physicalKindFor(fullfilmentType, isDelivery)}
@@ -2673,6 +2702,8 @@
 	{isLinkBill}
 	pickupStoreId={footerPickupStoreId}
 	onSaleReset={resetSaleDefaults}
+	stockBlockCount={stockBlockingLines.length}
+	beforeCheckout={checkStockBeforeCheckout}
 />
 
 <style>

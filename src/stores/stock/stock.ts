@@ -57,9 +57,12 @@ export const stockKeysOf = (p: SaleProduct): Record<string, string> => {
 	return Object.fromEntries(p.variant.map((v) => [lineKey(p.product_id, v.name), v.id]));
 };
 
-async function fetchKeys(storeId: string, keys: string[]): Promise<void> {
+/** 'skipped' = nothing to ask (no store, no product that uses stock). */
+export type StockRead = 'ok' | 'down' | 'skipped';
+
+async function fetchKeys(storeId: string, keys: string[]): Promise<StockRead> {
 	const ids = [...new Set(keys.map((k) => variantIdByKey[k]).filter(Boolean))];
-	if (!storeId || !ids.length) return;
+	if (!storeId || !ids.length) return 'skipped';
 	stockStore.update((s) => ({ ...s, status: s.status === 'ready' ? 'ready' : 'loading' }));
 	try {
 		const { items, asOf } = await getAvailability(storeId, ids);
@@ -72,8 +75,10 @@ async function fetchKeys(storeId: string, keys: string[]): Promise<void> {
 			}
 			return { status: 'ready', asOf, byKey };
 		});
+		return 'ok';
 	} catch {
 		stockStore.update((s) => ({ ...s, status: 'down' }));
+		return 'down';
 	}
 }
 
@@ -129,6 +134,17 @@ export function applyPendingStock(): void {
 	pending = undefined;
 	stockStore.update((s) => ({ status: 'ready', asOf, byKey: { ...s.byKey, ...byKey } }));
 }
+
+/**
+ * What the pay / save button found when it read พร้อมขาย once more before going on
+ * (PAT-2751 §4.1): lines over stock, or the inventory service not answering. Either way
+ * no order is made and the cart stays as it is. Shown by StockCheckModal.
+ */
+export type CheckoutStockProblem =
+	| { kind: 'short'; lines: { lineId: string; name: string; qty: number; orderable: number }[] }
+	| { kind: 'down'; retry: () => void };
+
+export const checkoutStockProblem = writable<CheckoutStockProblem | undefined>(undefined);
 
 export const stockOf = (key: string): VariantStock | undefined => get(stockStore).byKey[key];
 

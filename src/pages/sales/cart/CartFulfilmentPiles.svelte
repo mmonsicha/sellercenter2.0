@@ -33,6 +33,7 @@
 	import CartItem from './CartItem.svelte';
 	import { stockStore } from '$stores/stock/stock';
 	import {
+		blocksCreate,
 		cartStockMessages,
 		etaText,
 		maxQtyFor,
@@ -334,6 +335,15 @@
 	$: stockMessages = cartStockMessages(stockLines, $stockStore.byKey, {
 		marketplace,
 		today: new Date()
+	});
+	// Lines the order cannot be made with (shop channel, over พร้อมขาย) — read back by
+	// Cart.svelte (bind:) for the pay button's reason and the "สต็อกไม่พอ" window.
+	export let blockingLines: { lineId: string; name: string; qty: number; orderable: number }[] = [];
+	$: blockingLines = items.flatMap((i) => {
+		const m = stockMessages[i.lineId ?? ''];
+		return m?.kind === 'short' && blocksCreate(m)
+			? [{ lineId: i.lineId ?? '', name: i.product_name, qty: i.qty, orderable: m.fixQty }]
+			: [];
 	});
 	// Reactive, not const: CartItem only re-renders when this function changes identity,
 	// and พร้อมขาย usually arrives after the cart has already rendered.

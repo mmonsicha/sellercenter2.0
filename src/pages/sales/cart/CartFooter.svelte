@@ -109,6 +109,21 @@
 	// read it back, so a sale finished on, say, ออนไลน์ + digital left the NEXT sale's UI
 	// still showing that instead of starting fresh at POS + รับทันที.
 	export let onSaleReset: () => void = () => {};
+	// PAT-2888 — lines over พร้อมขาย keep the button off ("แก้รายการที่สต็อกไม่พอก่อน"),
+	// and pressing it reads พร้อมขาย once more first; false = stopped there (the window
+	// saying why is already open). `retry` is what its "ลองใหม่" presses again.
+	export let stockBlockCount: number = 0;
+	export let beforeCheckout: (retry: () => void) => Promise<boolean> = async () => true;
+	let checkingStock = false;
+
+	async function stockAllowsCheckout(retry: () => void): Promise<boolean> {
+		checkingStock = true;
+		try {
+			return await beforeCheckout(retry);
+		} finally {
+			checkingStock = false;
+		}
+	}
 
 	let isProcessing = false;
 	var remark: string = '';
@@ -748,6 +763,7 @@
 	}
 
 	async function _onClickOnlineSave() {
+		if (!(await stockAllowsCheckout(_onClickOnlineSave))) return;
 		const companyId = $currentCompany?.id ?? '';
 		const storeId = $currentStore?.id ?? '';
 		const cfg = $configurationStore.data.companies[companyId];
@@ -930,6 +946,7 @@
 	}
 
 	async function _onClickPayment() {
+		if (!(await stockAllowsCheckout(_onClickPayment))) return;
 		const companyId = $currentCompany?.id ?? '';
 		const storeId = $currentStore?.id ?? '';
 		const cfg = $configurationStore.data.companies[companyId];
@@ -1825,6 +1842,12 @@
 			</span>
 		</button>
 	{/if}
+	{#if stockBlockCount > 0 && hasItem}
+		<div class="stock-block-reason" data-testid="sales.cart.stock-block-reason">
+			<ssk-icon name="outline-exclamation-circle" size="xs"></ssk-icon>
+			แก้รายการที่สต็อกไม่พอก่อน ({stockBlockCount} รายการ)
+		</div>
+	{/if}
 	<div class="footer">
 		<!-- The two terminal actions keep the DS default size: they are the last thing a
 		     cashier should have to aim at, and they sit side by side so they match. -->
@@ -1855,6 +1878,8 @@
 				width="full"
 				disabled={!hasItem ||
 					isProcessing ||
+					checkingStock ||
+					stockBlockCount > 0 ||
 					(isOnline && !isBuyerValid) ||
 					isPaymentMissing ||
 					$deliverySummary.missing.length > 0}
@@ -1868,6 +1893,8 @@
 				disabled={!hasItem ||
 					isError ||
 					isProcessing ||
+					checkingStock ||
+					stockBlockCount > 0 ||
 					(isDeliveryLater && !isBuyerValid) ||
 					$deliverySummary.missing.length > 0}
 				on:click={_onClickPayment}
@@ -2629,5 +2656,14 @@
 		.code-controls ssk-button {
 			flex: 1 1 auto;
 		}
+	}
+
+	/* PAT-2888 — why the pay / save button is off */
+	.stock-block-reason {
+		display: flex;
+		align-items: center;
+		gap: 0.375rem;
+		color: var(--ssk-colors-red-600, #dc2626);
+		font-size: var(--ssk-font-size-sm);
 	}
 </style>

@@ -75,6 +75,7 @@
 	import PosPaidModal from './modals/PosPaidModal.svelte';
 	import OrderPaymentModal from './modals/OrderPaymentModal.svelte';
 	import NoPaymentChannelModal from './modals/NoPaymentChannelModal.svelte';
+	import StockCheckModal from './modals/StockCheckModal.svelte';
 	import SettingsPrinterDetail from './modals/SettingsPrinterDetailModal.svelte';
 	import { openModal } from '$stores/sales/modals';
 	import { getSelectedPrinter } from '$stores/sales/selected-printer';
@@ -550,6 +551,7 @@
 <OrderPaymentModal {canManagePayment} />
 
 <NoPaymentChannelModal />
+<StockCheckModal />
 
 <PaymentSuccessModal onPrint={printOrderReceipt} />
 <SimplifiedPaymentSuccessModal />
