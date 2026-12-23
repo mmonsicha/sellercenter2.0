@@ -124,7 +124,16 @@
 				variant="solid"
 				size="md"
 				themeColor={BADGE_THEME[badge.tone]}
-				color="#FFFFFF">{badge.text}</ssk-badge
+				color="#FFFFFF"
+				>{#if badge.preorder}<ssk-icon
+						class="preorder-mark"
+						name="outline-clock"
+						size="xs"
+						role="img"
+						aria-label="เปิด Pre-order"
+						title="เปิด Pre-order"
+						data-testid="sales.product.preorder-mark"
+					></ssk-icon>{/if}{badge.text}</ssk-badge
 			>
 		{/if}
 		{#if hasVariant}
@@ -172,6 +181,10 @@
 	}
 	.badge.stock {
 		top: 8px;
+	}
+	.preorder-mark {
+		margin-right: 4px;
+		vertical-align: -2px;
 	}
 	/* "มีตัวเลือก" as a small round chip with the swatch icon */
 	.options {

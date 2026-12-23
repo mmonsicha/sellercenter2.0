@@ -48,6 +48,8 @@ export type ProductStock = {
 	soldOut: boolean;
 	/** every variant takes pre-orders */
 	allPreorder: boolean;
+	/** at least one variant takes pre-orders */
+	anyPreorder: boolean;
 	/** shortest wait among pre-order variants that are out of stock, in days */
 	leadDays?: number;
 };
@@ -69,6 +71,7 @@ export function productStock(p: SaleProduct, byKey: ByKey): ProductStock | undef
 		available: stocks.reduce((sum, s) => sum + s.available, 0),
 		soldOut: stocks.every((s) => !canSell(s)),
 		allPreorder: stocks.every((s) => s.preorder),
+		anyPreorder: stocks.some((s) => s.preorder),
 		leadDays: waits.length ? Math.min(...waits) : undefined
 	};
 }
@@ -117,13 +120,20 @@ export function filterByStatus<T extends SaleProduct>(
 	return { items: products.filter((p) => status(p) === filter), soldOut: [] };
 }
 
-export type ProductBadge = { text: string; tone: 'success' | 'pending' | 'gray' };
+export type ProductBadge = {
+	text: string;
+	tone: 'success' | 'pending' | 'gray';
+	/** "พร้อมขาย X" on a product that also takes pre-orders: a clock icon in the badge (PO,
+	 *  23 ธ.ค.) — out of stock it already says Pre-order. */
+	preorder?: boolean;
+};
 
 /** The stock badge on a product card, or undefined when there is nothing to say. */
 export function productBadge(s?: ProductStock): ProductBadge | undefined {
 	if (!s) return undefined;
 	if (s.soldOut) return { text: 'สินค้าหมด', tone: 'gray' };
-	if (s.available > 0) return { text: `พร้อมขาย ${s.available}`, tone: 'success' };
+	if (s.available > 0)
+		return { text: `พร้อมขาย ${s.available}`, tone: 'success', preorder: s.anyPreorder };
 	return { text: s.leadDays ? `Pre-order · ${s.leadDays} วัน` : 'Pre-order', tone: 'pending' };
 }
 

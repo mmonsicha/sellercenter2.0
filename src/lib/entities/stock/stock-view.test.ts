@@ -71,6 +71,14 @@ describe('canSell', () => {
 });
 
 describe('productStock / productBadge', () => {
+	it('marks พร้อมขาย with the pre-order clock when a variant takes pre-orders', () => {
+		const p = { ...shirt, variant: shirt.variant?.slice(0, 2) };
+		const s = productStock(p, { 'p1-ขาว/M': st(3), 'p1-ขาว/L': st(0, true, 14) });
+		expect(productBadge(s)).toEqual({ text: 'พร้อมขาย 3', tone: 'success', preorder: true });
+		const plain = productStock(p, { 'p1-ขาว/M': st(3), 'p1-ขาว/L': st(1) });
+		expect(productBadge(plain)?.preorder).toBe(false);
+	});
+
 	it('sums variants and says nothing until every number has arrived', () => {
 		expect(productStock(shirt, { 'p1-ขาว/M': st(12) })).toBeUndefined();
 		const s = productStock(shirt, {
@@ -80,7 +88,7 @@ describe('productStock / productBadge', () => {
 			'p1-ดำ/XL': st(0)
 		});
 		expect(s).toMatchObject({ available: 19, soldOut: false, allPreorder: false });
-		expect(productBadge(s)).toEqual({ text: 'พร้อมขาย 19', tone: 'success' });
+		expect(productBadge(s)).toEqual({ text: 'พร้อมขาย 19', tone: 'success', preorder: false });
 	});
 
 	it('marks a product with nothing to sell as sold out', () => {
