@@ -8,6 +8,7 @@ import {
 	pickVariant,
 	productStock,
 	productStatus,
+	changedStockKeys,
 	filterByStatus,
 	cartQtyByKey,
 	netOfCart,
@@ -239,5 +240,14 @@ describe('productStatus / filterByStatus', () => {
 			soldOut: []
 		});
 		expect(filterByStatus([cap, tee, bag], byKey, 'soldout').items).toEqual([cap]);
+	});
+});
+
+describe('changedStockKeys', () => {
+	it('names keys whose พร้อมขาย or pre-order setting moved, and new keys', () => {
+		const shown = { a: st(5), b: st(0, true, 7), c: st(1) };
+		const fresh = { a: st(4), b: st(0, true, 14), c: st(1), d: st(2) };
+		expect(changedStockKeys(shown, fresh)).toEqual(['a', 'b', 'd']);
+		expect(changedStockKeys(shown, { c: st(1) })).toEqual([]);
 	});
 });

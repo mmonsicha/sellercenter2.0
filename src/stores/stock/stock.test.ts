@@ -5,7 +5,16 @@ vi.mock('../../service/stock-rest', () => ({ getAvailability: vi.fn() }));
 
 import { getAvailability } from '../../service/stock-rest';
 import type { SaleProduct } from '$lib/entities/sale/sale';
-import { loadStockFor, refreshStock, resetStock, stockKeysOf, stockOf, stockStore } from './stock';
+import {
+	applyPendingStock,
+	checkStock,
+	loadStockFor,
+	refreshStock,
+	resetStock,
+	stockKeysOf,
+	stockOf,
+	stockStore
+} from './stock';
 
 const mocked = vi.mocked(getAvailability);
 
@@ -114,5 +123,38 @@ describe('toVariantStock', () => {
 				pre_order_lead_days: 14
 			})
 		).toEqual({ variantId: 'y', available: 3, preorder: true, leadDays: 14 });
+	});
+});
+
+describe('checkStock / applyPendingStock', () => {
+	const v = (variantId: string, available: number) => ({
+		variantId,
+		available,
+		preorder: false,
+		leadDays: 0
+	});
+
+	it('reports what changed without touching the screen, until รีเฟรช', async () => {
+		mocked.mockResolvedValueOnce({ asOf, items: [v('p3', 8), v('p1v1', 12)] });
+		await loadStockFor('store-1', [shirt, cap]);
+		const later = new Date('2026-12-21T07:15:00Z');
+		mocked.mockResolvedValueOnce({ asOf: later, items: [v('p3', 7), v('p1v1', 12)] });
+
+		expect(await checkStock('store-1')).toEqual(['p3']);
+		expect(stockOf('p3')?.available).toBe(8);
+
+		applyPendingStock();
+		expect(stockOf('p3')?.available).toBe(7);
+		expect(get(stockStore).asOf).toEqual(later);
+	});
+
+	it('says nothing when nothing changed or the read fails', async () => {
+		mocked.mockResolvedValueOnce({ asOf, items: [v('p3', 8)] });
+		await loadStockFor('store-1', [cap]);
+		mocked.mockResolvedValueOnce({ asOf, items: [v('p3', 8)] });
+		expect(await checkStock('store-1')).toEqual([]);
+		mocked.mockRejectedValueOnce(new Error('503'));
+		expect(await checkStock('store-1')).toEqual([]);
+		expect(get(stockStore).status).toBe('ready');
 	});
 });

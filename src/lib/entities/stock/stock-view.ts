@@ -225,3 +225,18 @@ export function stockNote(s: VariantStock | undefined, oversell = false): string
 	if (s.preorder) return `Pre-order · รอประมาณ ${s.leadDays} วัน`;
 	return oversell ? 'สินค้าหมด · เพิ่มได้ แต่ออเดอร์จะติดธง "สต็อกไม่พอ"' : 'สินค้าหมด';
 }
+
+/**
+ * Keys whose พร้อมขาย or pre-order setting differs between what the page shows and a
+ * fresh read — what the background check reports as "มีสินค้าอัปเดต". A key the fresh
+ * read does not carry is left alone, not counted.
+ */
+export function changedStockKeys(shown: ByKey, fresh: ByKey): string[] {
+	return Object.keys(fresh).filter((k) => {
+		const a = shown[k];
+		const b = fresh[k];
+		return (
+			!a || a.available !== b.available || a.preorder !== b.preorder || a.leadDays !== b.leadDays
+		);
+	});
+}

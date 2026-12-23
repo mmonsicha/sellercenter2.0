@@ -9,6 +9,8 @@
 	import { makeOrderReceiptData } from '$lib/paper-template/template-handler';
 	import { AddCartItem, UpdateCartItem, cartListInfo } from '$stores/cart/cart';
 	import {
+		applyPendingStock,
+		checkStock,
 		loadStockFor,
 		resetStock,
 		stockFilter,
@@ -53,7 +55,7 @@
 	} from '$stores/variant/variant-handler-modal';
 	import { validationSchema as validatePaymentForm } from '$utils/form-validation/payment-form';
 	import { formatPriceWithBath } from '$utils/format-number';
-	import type { I18nStore } from '@sellsuki-org/sellsuki-components';
+	import type { I18nStore, ToastStore } from '@sellsuki-org/sellsuki-components';
 	import { isPaymentV3Enabled } from '$lib/feature-flags';
 	import { openCustomerDisplay } from '$lib/customer-display/channel';
 	import { startCartSync } from '$lib/customer-display/pos-sync';
@@ -411,6 +413,60 @@
 	// Customer display (DES-2230 L2, demo): mirror the cart to the second screen.
 	const customerDisplayEnabled = isPaymentV3Enabled();
 	onMount(() => (customerDisplayEnabled ? startCartSync() : undefined));
+
+	// PAT-2888 — read พร้อมขาย again in the background: on coming back to the page (tab or
+	// app switched back, screen woken) and every 10 minutes while it stays open (PO,
+	// DES-2262 comment 50626). Nothing on screen changes by itself — a cashier halfway
+	// through a sale is told "มีสินค้าอัปเดต" and takes the numbers with รีเฟรช.
+	const STOCK_CHECK_EVERY_MS = 10 * 60 * 1000;
+	// coming back twice in a row (alt-tab) asks once
+	const STOCK_CHECK_MIN_GAP_MS = 30 * 1000;
+	const toastStore = getContext<ToastStore>('toast');
+	let lastStockCheck = Date.now();
+	let stockToastId: string | undefined;
+	let notifiedChange = '';
+
+	async function backgroundStockCheck() {
+		if (!currentStoreId) return;
+		lastStockCheck = Date.now();
+		const changed = await checkStock(currentStoreId);
+		const signature = changed.join('|');
+		// the same change already announced (toast open or closed) is not announced again
+		if (!changed.length || signature === notifiedChange) return;
+		notifiedChange = signature;
+		if (stockToastId) toastStore?.removeToast(stockToastId);
+		stockToastId = toastStore?.addToast({
+			type: 'info',
+			message: 'มีสินค้าอัปเดต กดรีเฟรชเพื่อดูสต็อกล่าสุด',
+			timeout: 0,
+			testId: 'sales.stock.updated.toast',
+			action: {
+				label: 'รีเฟรช',
+				onClick: (id) => {
+					applyPendingStock();
+					notifiedChange = '';
+					toastStore?.removeToast(id);
+					stockToastId = undefined;
+				}
+			}
+		});
+	}
+
+	function onVisibilityChange() {
+		if (document.visibilityState !== 'visible') return;
+		if (Date.now() - lastStockCheck < STOCK_CHECK_MIN_GAP_MS) return;
+		void backgroundStockCheck();
+	}
+
+	onMount(() => {
+		const timer = setInterval(() => void backgroundStockCheck(), STOCK_CHECK_EVERY_MS);
+		document.addEventListener('visibilitychange', onVisibilityChange);
+		return () => {
+			clearInterval(timer);
+			document.removeEventListener('visibilitychange', onVisibilityChange);
+			if (stockToastId) toastStore?.removeToast(stockToastId);
+		};
+	});
 
 	onDestroy(() => {
 		unsubscribeCompany();
