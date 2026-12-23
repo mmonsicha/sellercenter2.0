@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { getContext } from 'svelte';
+	import { fly } from 'svelte/transition';
 	import type { I18nStore } from '@sellsuki-org/sellsuki-components';
 	import { currentLanguage } from '$stores/i18n';
 	import { slipNotices, dismissSlipNotice, type SlipNotice } from '$stores/payment/slip2go';
@@ -14,7 +15,7 @@
 	import { toPaymentTransaction } from '$service/payment-adapter';
 	import { openSlipModal, SlipModalType } from '$stores/order/slip-modals';
 
-	// Slip2go result notices, top-right (CCS-2025 "Slip2go flow"): title, order serial, reason,
+	// Slip2go result notices, bottom-right (CCS-2025 "Slip2go flow"): title, order serial, reason,
 	// ปิด / ดูผลการตรวจสอบ. A pass closes by itself; a failure stays until it is dealt with.
 	const PASS_AUTO_CLOSE_MS = 6000;
 	const KEYS = Object.keys(PAYMENT_V3_TEXT).filter((k) => k.startsWith('payment.v3.slip2go.'));
@@ -61,6 +62,8 @@
 			<div
 				class="notice {slipVerifyTone(n.verification.status)}"
 				role="alert"
+				in:fly={{ y: 24, duration: 220 }}
+				out:fly={{ x: 40, duration: 160 }}
 				data-testid="slip2go.notice"
 				data-status={n.verification.status}
 			>
@@ -111,9 +114,10 @@
 {/if}
 
 <style>
+	/* bottom-right, newest at the bottom (CCS-2025 Slip2go flow) */
 	.stack {
 		position: fixed;
-		top: 1rem;
+		bottom: 1rem;
 		right: 1rem;
 		z-index: 1100;
 		display: flex;

@@ -15,7 +15,7 @@ export async function loadSlip2goSetting(): Promise<void> {
 	}
 }
 
-/** A Slip2go result notice (top-right, Figma "Slip2go flow"): one per checked slip. */
+/** A Slip2go result notice (bottom-right, Figma "Slip2go flow"): one per checked slip. */
 export interface SlipNotice {
 	id: number;
 	storeId: string;
