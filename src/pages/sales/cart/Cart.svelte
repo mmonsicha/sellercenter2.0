@@ -58,8 +58,6 @@
 	import ModalPickupBranch from './section/ModalPickupBranch.svelte';
 	import ModalAddPileAddress from './section/ModalAddPileAddress.svelte';
 	import InlineContactEdit from './section/InlineContactEdit.svelte';
-	import PickList from './section/PickList.svelte';
-	import PickCard from './section/PickCard.svelte';
 	import { currentCompany } from '$stores/company/current-company';
 	import { currentStore } from '$stores/store/current-store';
 	import { addressToDisplay } from '$utils/format-address';
@@ -585,11 +583,14 @@
 	let editingPreorderAddressFrom: string | undefined;
 	// the section's branch when the drawer opened ('' = the sale's own), for ยกเลิก
 	let editingPreorderPickupFrom: string | undefined;
+	// a รับภายหลัง pile's branch when its pen opened, once the cashier picks another (ยกเลิก)
+	let pileBranchFrom: Store | undefined;
 	$: if (!editingKind) {
 		editingPreorderKinds = [];
 		editingPreorderFrom = undefined;
 		editingPreorderAddressFrom = undefined;
 		editingPreorderPickupFrom = undefined;
+		pileBranchFrom = undefined;
 	}
 	function pickPreorderKind(kind: DeliveryGroupKind) {
 		if (kind === editingKind) return;
@@ -610,17 +611,19 @@
 	}
 	// Which branch the branch modal is picking: the sale's own (the cart's สาขาที่รับ), a
 	// รับภายหลัง pile's (its pen), or the Pre-order section's (its pen).
-	let branchPickerFor: 'sale' | 'pile' | 'preorder' = 'sale';
-	function openBranchPicker(target: 'sale' | 'pile' | 'preorder') {
+	let branchPickerFor: 'sale' | 'pile' | 'preorder' | 'onsite' = 'sale';
+	function openBranchPicker(target: typeof branchPickerFor) {
 		branchPickerFor = target;
 		showPickupModal = true;
 	}
 	$: branchPickerSelected =
-		branchPickerFor === 'preorder'
-			? preorderPickupStoreId ?? pickupStoreId
-			: branchPickerFor === 'pile'
-				? editingPickupBranch?.id ?? pickupStoreId
-				: singlePickupLaterGroup?.pickupStoreId ?? pickupStoreId;
+		branchPickerFor === 'onsite'
+			? draftOnSiteStoreId
+			: branchPickerFor === 'preorder'
+				? preorderPickupStoreId ?? pickupStoreId
+				: branchPickerFor === 'pile'
+					? editingPickupBranch?.id ?? pickupStoreId
+					: singlePickupLaterGroup?.pickupStoreId ?? pickupStoreId;
 	function pickPreorderBranch(branch: Store) {
 		const next = preorderStoreKey(branch.id);
 		if (next === preorderPickupStoreId) return;
@@ -664,8 +667,13 @@
 		!(cartList ?? []).some(
 			(c) => !c.linePreorder && !!c.lineId && !!preorderPickupGroup?.itemIds.includes(c.lineId)
 		);
+	// a time of day the shop is open, not midnight: the next whole hour from now
+	const preorderDueSlot = () => `${String((new Date().getHours() + 1) % 24).padStart(2, '0')}:00`;
 	$: if (preorderPickupGroup && !preorderPickupGroup.pickupDate && preorderDateDefaults)
-		updateDeliveryGroup(preorderPickupGroup.id, { pickupDate: preorderDueIso() });
+		updateDeliveryGroup(preorderPickupGroup.id, {
+			pickupDate: preorderDueIso(),
+			pickupTimeSlot: preorderPickupGroup.pickupTimeSlot || preorderDueSlot()
+		});
 	// PAT-2888 (PO, 24 ธ.ค.) — pre-order shipped to another address of the customer's
 	// address book (a new one is added there first). Moves the section right away, like
 	// pickPreorderKind, so that address's shipping settings show below; ยกเลิก moves it back.
@@ -678,6 +686,10 @@
 		openEditingKind(DeliveryGroupKind.Shipping, undefined, next, editingPreorderKinds);
 	}
 	function cancelSettings() {
+		if (pileBranchFrom && editingKind === DeliveryGroupKind.PickupLater) {
+			onSelectPickupBranch(pileBranchFrom);
+			pileBranchFrom = undefined;
+		}
 		if (editingPreorderFrom && editingKind && editingPreorderFrom !== editingKind)
 			SetPreorderFulfilment(editingPreorderFrom);
 		if (
@@ -961,10 +973,9 @@
 		} else if (kind === DeliveryGroupKind.PickupLater) {
 			editingPickupStoreId = pickupStoreId;
 			const group = pickupLaterGroupFor(pickupStoreId);
-			draftPickupDate =
-				group?.pickupDate ??
-				(preorderKinds?.length && preorderDateDefaults ? preorderDueIso() : '');
-			draftPickupTimeSlot = group?.pickupTimeSlot ?? '';
+			const dueDefault = !group?.pickupDate && !!preorderKinds?.length && preorderDateDefaults;
+			draftPickupDate = group?.pickupDate ?? (dueDefault ? preorderDueIso() : '');
+			draftPickupTimeSlot = group?.pickupTimeSlot || (dueDefault ? preorderDueSlot() : '');
 		}
 		editingKind = kind;
 	}
@@ -1548,6 +1559,13 @@
 			!!a.id &&
 			(!usedShippingAddressIds.has(String(a.id)) || String(a.id) === pileAddressPickerTarget)
 	);
+	let showPreorderAddressModal = false;
+	// the address modal picks the Pre-order section's address, or the on-site service's
+	let addressPickerFor: 'preorder' | 'onsite' = 'preorder';
+	function openAddressPicker(target: typeof addressPickerFor) {
+		addressPickerFor = target;
+		showPreorderAddressModal = true;
+	}
 	let showPileAddressModal = false;
 
 	function openAddShippingPile() {
@@ -1780,105 +1798,83 @@
 			<!-- PAT-2888 (PO, 24 ธ.ค.) — the Pre-order section ships to the sale's address or
 			     another one of the customer's address book; an address not in it is added
 			     there first (เพิ่มที่อยู่ใหม่ opens the customer's address book). -->
+			{@const preorderShipTo = addresses.find(
+				(a) => String(a.id) === (preorderAddressId ?? idAddress)
+			)}
 			<div class="inline-settings" data-testid="sales.cart.preorder.address">
-				<span class="field-label-row">
+				<div class="field">
 					<span class="field-label">ส่ง Pre-order ไปที่<span class="required">*</span></span>
-					{#if addresses.length > 0}
-						<button
-							type="button"
-							class="link"
-							on:click={() => openCustomerFromSettings('address')}
-							data-testid="sales.cart.preorder.address.add"
-						>
-							เพิ่มที่อยู่ใหม่
-						</button>
-					{/if}
-				</span>
-				{#if addresses.length === 0}
 					<button
 						type="button"
-						class="pile-row warn"
-						on:click={() => openCustomerFromSettings('address')}
-						data-testid="sales.cart.preorder.address.create"
+						class="dest-trigger"
+						class:empty={!preorderShipTo}
+						on:click={() => openAddressPicker('preorder')}
+						data-testid="sales.cart.preorder.address.open"
 					>
-						<ssk-icon name="outline-map-pin" size="xs" themeColor="error"></ssk-icon>
-						<span class="pile-row-value">เพิ่มที่อยู่ในสมุดลูกค้าก่อน</span>
+						<ssk-icon
+							name="outline-map-pin"
+							size="sm"
+							themeColor={preorderShipTo ? 'primary' : 'error'}
+						></ssk-icon>
+						<span class="dest-trigger-value">
+							{preorderShipTo
+								? addressToDisplay(preorderShipTo)
+								: 'ยังไม่มีที่อยู่ลูกค้า — เพิ่มที่อยู่ในสมุดลูกค้าก่อน'}
+						</span>
 						<ssk-icon name="solid-chevron-right" size="xs" themeColor="stroke"></ssk-icon>
 					</button>
-				{:else}
-					{@const preorderShipTo = preorderAddressId ?? idAddress}
-					<PickList
-						label="ส่ง Pre-order ไปที่"
-						count={addresses.length}
-						selectedIndex={addresses.findIndex((a) => String(a.id) === preorderShipTo)}
-						onMove={(i) => {
-							const next = addresses[i];
-							if (next) pickPreorderAddress(next);
-						}}
-					>
-						{#each addresses as address, index (address.id ?? index)}
-							<PickCard
-								title={address.contactName || 'ที่อยู่จัดส่ง'}
-								badge={String(address.id) === idAddress
-									? 'ที่อยู่ของบิล'
-									: address.isDefault
-										? 'ที่อยู่หลัก'
-										: ''}
-								lines={[
-									addressToDisplay(address),
-									address.phone ? `โทร ${address.phone}` : ''
-								].filter(Boolean)}
-								selected={String(address.id) === preorderShipTo}
-								tabbable={String(address.id) === preorderShipTo}
-								onSelect={() => pickPreorderAddress(address)}
-								testId={`sales.cart.preorder.address.${address.id ?? index}`}
-							/>
-						{/each}
-					</PickList>
-				{/if}
+				</div>
 			</div>
 		{:else if editingKind === DeliveryGroupKind.Shipping && editingAddressId}
 			<!-- A "เพิ่มตัวเลือกรับสินค้า" Shipping pile ships to its OWN address, picked from
 					     the customer's address book — not the sale's shared customer drawer, which
 					     only ever holds the ONE default address every other pile falls back to. -->
 			{@const pileAddress = addresses.find((a) => String(a.id) === editingAddressId)}
-			<button
-				type="button"
-				class="pile-row"
-				on:click={() => {
-					pileAddressPickerTarget = editingAddressId;
-					showPileAddressModal = true;
-				}}
-				data-testid="sales.pile.shipping.address"
-			>
-				<ssk-icon name="outline-map-pin" size="xs" themeColor="primary"></ssk-icon>
-				<span class="pile-row-label">ส่งไปที่</span>
-				<span class="pile-row-value">
-					{pileAddress ? addressToDisplay(pileAddress) : 'เลือกที่อยู่จัดส่ง'}
-				</span>
-				<ssk-icon name="solid-chevron-right" size="xs" themeColor="stroke"></ssk-icon>
-			</button>
+			<div class="inline-settings">
+				<div class="field">
+					<span class="field-label">ส่งไปที่</span>
+					<button
+						type="button"
+						class="dest-trigger"
+						on:click={() => {
+							pileAddressPickerTarget = editingAddressId;
+							showPileAddressModal = true;
+						}}
+						data-testid="sales.pile.shipping.address"
+					>
+						<ssk-icon name="outline-map-pin" size="sm" themeColor="primary"></ssk-icon>
+						<span class="dest-trigger-value">
+							{pileAddress ? addressToDisplay(pileAddress) : 'เลือกที่อยู่จัดส่ง'}
+						</span>
+						<ssk-icon name="solid-chevron-right" size="xs" themeColor="stroke"></ssk-icon>
+					</button>
+				</div>
+			</div>
 		{:else if editingKind === DeliveryGroupKind.Shipping}
-			<button
-				type="button"
-				class="pile-row"
-				class:warn={!selectedAddress}
-				on:click={() => openCustomerFromSettings(buyer?.name ? 'address' : 'customer')}
-				data-testid={`sales.pile.${editingKind}.address`}
-			>
-				<ssk-icon
-					name="outline-map-pin"
-					size="xs"
-					themeColor={selectedAddress ? 'primary' : 'error'}
-				></ssk-icon>
-				<span class="pile-row-label">ส่งไปที่</span>
-				<span class="pile-row-value">
-					{selectedAddress
-						? addressToDisplay(selectedAddress)
-						: 'ยังไม่มีที่อยู่ลูกค้า — เพิ่มที่อยู่'}
-				</span>
-				<ssk-icon name="solid-chevron-right" size="xs" themeColor="stroke"></ssk-icon>
-			</button>
+			<div class="inline-settings">
+				<div class="field">
+					<span class="field-label">ส่งไปที่</span>
+					<button
+						type="button"
+						class="dest-trigger"
+						class:empty={!selectedAddress}
+						on:click={() => openCustomerFromSettings(buyer?.name ? 'address' : 'customer')}
+						data-testid={`sales.pile.${editingKind}.address`}
+					>
+						<ssk-icon
+							name="outline-map-pin"
+							size="sm"
+							themeColor={selectedAddress ? 'primary' : 'error'}
+						></ssk-icon>
+						<span class="dest-trigger-value">
+							{selectedAddress
+								? addressToDisplay(selectedAddress)
+								: 'ยังไม่มีที่อยู่ลูกค้า — เพิ่มที่อยู่'}
+						</span>
+						<ssk-icon name="solid-chevron-right" size="xs" themeColor="stroke"></ssk-icon>
+					</button>
+				</div>
+			</div>
 		{:else if editingKind === DeliveryGroupKind.OnSite}
 			<!-- A service item isn't always done at the customer's own address — staff
 					     can just as well have the customer come to the store instead, same choice
@@ -1935,88 +1931,51 @@
 					</button>
 				{:else}
 					<div class="inline-settings">
-						<span class="field-label-row">
+						<div class="field">
 							<span class="field-label">ที่อยู่ลูกค้า<span class="required">*</span></span>
-							{#if addresses.length > 0}
-								<button
-									type="button"
-									class="link"
-									on:click={() => openCustomerFromSettings('address')}
-									data-testid="sales.pile.onSite.address.add"
-								>
-									เพิ่มที่อยู่ใหม่
-								</button>
-							{/if}
-						</span>
-						{#if addresses.length === 0}
 							<button
 								type="button"
-								class="pile-row warn"
-								on:click={() => openCustomerFromSettings('address')}
-								data-testid="sales.pile.onSite.address.create"
+								class="dest-trigger"
+								class:empty={!selectedAddress}
+								on:click={() => openAddressPicker('onsite')}
+								data-testid="sales.pile.onSite.address.open"
 							>
-								<ssk-icon name="outline-map-pin" size="xs" themeColor="error"></ssk-icon>
-								<span class="pile-row-value">เพิ่มที่อยู่จัดส่งของลูกค้ารายนี้</span>
+								<ssk-icon
+									name="outline-map-pin"
+									size="sm"
+									themeColor={selectedAddress ? 'primary' : 'error'}
+								></ssk-icon>
+								<span class="dest-trigger-value">
+									{selectedAddress
+										? addressToDisplay(selectedAddress)
+										: 'ยังไม่มีที่อยู่ลูกค้า — เพิ่มที่อยู่'}
+								</span>
 								<ssk-icon name="solid-chevron-right" size="xs" themeColor="stroke"></ssk-icon>
 							</button>
-						{:else}
-							<PickList
-								label="ที่อยู่ลูกค้า"
-								count={addresses.length}
-								selectedIndex={addresses.findIndex((a) => String(a.id) === idAddress)}
-								onMove={(i) => {
-									const next = addresses[i];
-									if (next) onSelectOnSiteAddress(next);
-								}}
-							>
-								{#each addresses as address, index (address.id ?? index)}
-									<PickCard
-										title={address.contactName || 'ที่อยู่จัดส่ง'}
-										badge={address.isDefault ? 'ที่อยู่หลัก' : ''}
-										lines={[
-											addressToDisplay(address),
-											address.phone ? `โทร ${address.phone}` : ''
-										].filter(Boolean)}
-										selected={String(address.id) === idAddress}
-										tabbable={String(address.id) === idAddress || (!selectedAddress && index === 0)}
-										onSelect={() => onSelectOnSiteAddress(address)}
-										testId={`sales.pile.onSite.address.${address.id ?? index}`}
-									/>
-								{/each}
-							</PickList>
-						{/if}
+						</div>
 					</div>
 				{/if}
 			{:else if draftOnSiteLocation === 'store'}
-				<!-- Any of the company's own branches is a legal choice here — unlike
-						     รับภายหลัง's branch (which only ever means the ONE actually collecting),
-						     every branch can equally offer the service, so the list is never
-						     pre-filtered (see its own "ที่ร้านจะเป็นสาขาทั้งหมดของร้าน" comment).
-						     Expanded inline, not a button into a second modal — this already IS
-						     the "ตั้งค่า" drawer, so a tab pick should show the cards right there. -->
-				<PickList
-					label="สาขาที่ให้บริการ"
-					count={branches.length}
-					selectedIndex={branches.findIndex((b) => b.id === draftOnSiteStoreId)}
-					onMove={(i) => (draftOnSiteStoreId = branches[i]?.id ?? draftOnSiteStoreId)}
-				>
-					{#each branches as branch, index (branch.id ?? index)}
-						<PickCard
-							title={branch.name}
-							badge={branch.id === $currentStore?.id ? 'สาขาที่ขาย' : ''}
-							lines={[addressToDisplay(branch.address), branch.phone ? `โทร ${branch.phone}` : '']
-								.filter(Boolean)
-								.map(String)}
-							selected={branch.id === draftOnSiteStoreId}
-							tabbable={branch.id === draftOnSiteStoreId || (!draftOnSiteStoreId && index === 0)}
-							onSelect={() => (draftOnSiteStoreId = branch.id ?? draftOnSiteStoreId)}
-							testId={`sales.pile.onSite.branch.${branch.id ?? index}`}
-						/>
-					{/each}
-				</PickList>
-				{#if branches.length === 0}
-					<p class="pick-empty">บริษัทนี้มีสาขาเดียว จึงไม่มีสาขาอื่นให้เลือก</p>
-				{/if}
+				<!-- Any branch can offer the service; picked in the same branch modal as
+				     รับภายหลัง's, into the drawer's draft (saved with บันทึก). -->
+				<div class="inline-settings">
+					<div class="field">
+						<span class="field-label">สาขาที่ให้บริการ</span>
+						<button
+							type="button"
+							class="dest-trigger"
+							on:click={() => openBranchPicker('onsite')}
+							data-testid="sales.pile.onSite.branch.open"
+						>
+							<ssk-icon name="outline-building-storefront" size="sm" themeColor="primary"
+							></ssk-icon>
+							<span class="dest-trigger-value">
+								{branches.find((b) => b.id === draftOnSiteStoreId)?.name ?? 'เลือกสาขา'}
+							</span>
+							<ssk-icon name="solid-chevron-right" size="xs" themeColor="stroke"></ssk-icon>
+						</button>
+					</div>
+				</div>
 			{/if}
 		{/if}
 		{#if editingKind === DeliveryGroupKind.Shipping}
@@ -2295,16 +2254,26 @@
 	branches={branches.filter((b) => !!b.id)}
 	selectedStoreId={branchPickerSelected}
 	sellingStoreId={$currentStore?.id ?? ''}
-	title={branchPickerFor === 'preorder' ? 'เลือกสาขาที่รับ Pre-order' : 'เลือกสาขาที่มารับสินค้า'}
-	lead={branchPickerFor === 'preorder'
-		? 'เลือกสาขาเดียวกับของที่มี ลูกค้าจะมารับครั้งเดียว'
-		: 'ลูกค้าจะมารับสินค้าที่สาขานี้ — สาขาที่ขายยังเป็นผู้บันทึกคำสั่งซื้อ'}
+	title={branchPickerFor === 'onsite'
+		? 'เลือกสาขาที่ให้บริการ'
+		: branchPickerFor === 'preorder'
+			? 'เลือกสาขาที่รับ Pre-order'
+			: 'เลือกสาขาที่มารับสินค้า'}
+	lead={branchPickerFor === 'onsite'
+		? 'ลูกค้าจะมารับบริการที่สาขานี้'
+		: branchPickerFor === 'preorder'
+			? 'เลือกสาขาเดียวกับของที่มี ลูกค้าจะมารับครั้งเดียว'
+			: 'ลูกค้าจะมารับสินค้าที่สาขานี้ — สาขาที่ขายยังเป็นผู้บันทึกคำสั่งซื้อ'}
 	notesOf={(b) =>
 		branchPickerFor === 'preorder' && inStockPickupBranchIds.has(b.id ?? '')
 			? ['สาขาที่รับของที่มี']
 			: []}
-	onSelect={(b) =>
-		branchPickerFor === 'preorder' ? pickPreorderBranch(b) : onSelectPickupBranch(b)}
+	onSelect={(b) => {
+		if (branchPickerFor === 'preorder') return pickPreorderBranch(b);
+		if (branchPickerFor === 'onsite') return (draftOnSiteStoreId = b.id ?? draftOnSiteStoreId);
+		if (branchPickerFor === 'pile' && !pileBranchFrom) pileBranchFrom = editingPickupBranch;
+		onSelectPickupBranch(b);
+	}}
 	close={() => (showPickupModal = false)}
 />
 
@@ -2332,6 +2301,23 @@
 	addresses={shippingAddressOptions}
 	onSelect={onSelectPileAddress}
 	close={() => (showPileAddressModal = false)}
+	{buyer}
+	onAddressCreated={setAddress}
+/>
+
+<!-- PAT-2888 (B8) — the Pre-order section's address: any of the customer's address book,
+     the sale's own included; a new one is added there right from this modal. -->
+<ModalAddPileAddress
+	show={showPreorderAddressModal}
+	{addresses}
+	selectedId={preorderAddressId ?? idAddress}
+	title="เลือกที่อยู่ส่ง Pre-order"
+	lead="เลือกที่อยู่เดียวกับของที่มี จะส่งพร้อมกันได้"
+	badgeOf={(a) => (String(a.id) === idAddress ? 'ที่อยู่ของบิล' : a.isDefault ? 'ที่อยู่หลัก' : '')}
+	onSelect={pickPreorderAddress}
+	close={() => (showPreorderAddressModal = false)}
+	modalId="preorder-address"
+	testIdPrefix="sales.cart.preorder.address"
 	{buyer}
 	onAddressCreated={setAddress}
 />

@@ -36,6 +36,12 @@
 	export let close: () => void;
 	export let modalId: string = 'pile-address';
 	export let testIdPrefix: string = 'sales.pile.address';
+	/** Address already chosen, shown selected when the modal opens. */
+	export let selectedId: string = '';
+	export let title: string = 'เลือกที่อยู่จัดส่ง';
+	export let lead: string = 'พัสดุนี้จะจัดส่งไปยังที่อยู่นี้ — แยกจากที่อยู่หลักของลูกค้า';
+	export let badgeOf: (address: Address) => string = (address) =>
+		address.isDefault ? 'ที่อยู่หลัก' : '';
 	// Needed to create a new address at all (buyer.refId is the Customer Book id) — undefined
 	// just hides "เพิ่มที่อยู่ใหม่" below, same as any other customer-scoped action would.
 	export let buyer: PartyInfo | undefined = undefined;
@@ -52,6 +58,7 @@
 
 	// Edits a draft, like ModalPickupBranch: "ยกเลิก" really cancels.
 	let draftId: string = '';
+	$: if (show && !draftId && selectedId) draftId = selectedId;
 	$: draftIndex = addresses.findIndex((a) => String(a.id) === draftId);
 
 	let addressDraft: Partial<Address> | undefined;
@@ -166,7 +173,7 @@
 <Modal
 	id={modalId}
 	ShowModal={show}
-	title={view === 'create' ? 'เพิ่มที่อยู่จัดส่ง' : 'เลือกที่อยู่จัดส่ง'}
+	title={view === 'create' ? 'เพิ่มที่อยู่จัดส่ง' : title}
 	hPosition="left"
 	width="min(30rem, calc(100vw - 2.5rem))"
 	toggleModal={cancel}
@@ -180,7 +187,7 @@
 				formName={FORM_ADDRESS}
 			/>
 		{:else}
-			<p class="lead">พัสดุนี้จะจัดส่งไปยังที่อยู่นี้ — แยกจากที่อยู่หลักของลูกค้า</p>
+			<p class="lead">{lead}</p>
 
 			<PickList
 				label="ที่อยู่จัดส่ง"
@@ -191,7 +198,7 @@
 				{#each addresses as address, index (address.id ?? index)}
 					<PickCard
 						title={address.contactName || 'ที่อยู่'}
-						badge={address.isDefault ? 'ที่อยู่หลัก' : ''}
+						badge={badgeOf(address)}
 						lines={[addressToDisplay(address), address.phone ? `โทร ${address.phone}` : ''].filter(
 							Boolean
 						)}
