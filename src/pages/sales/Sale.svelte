@@ -780,9 +780,18 @@
 		flex: 1;
 	}
 
+	/* Same 40px as the search box beside it (and the same 4px drop the toolbar buttons
+	   take). DS md is meant to be 40px but its button has no vertical padding, so it
+	   shrinks to the text; making the slotted button a flex box stretches the inner one. */
 	.stock-filter {
 		flex-shrink: 0;
 		width: 160px;
+		margin-top: 4px;
+	}
+	.stock-filter ssk-dropdown-button {
+		display: flex;
+		height: 40px;
+		box-sizing: border-box;
 	}
 
 	.open-display {
