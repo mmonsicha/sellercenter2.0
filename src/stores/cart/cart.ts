@@ -60,6 +60,14 @@ export function setActiveFulfilmentPile(pile: OpenFulfilmentPile | undefined): v
 	activeFulfilmentPile.set(pile);
 }
 
+// PAT-2888 (PO, 24 ธ.ค.) — in-stock lines and pre-order lines shipped to the same address:
+// 'together' waits for the pre-order stock and ships once (one fee, the default), 'split'
+// ships what is in stock now and the pre-order part later (two deliveries, two fees).
+// The cashier changes it from the จัดส่ง group's pen, as the customer asks. One sale, one
+// choice; a new sale starts back on 'together'.
+export type PreorderShipMode = 'together' | 'split';
+export const preorderShipMode = writable<PreorderShipMode>('together');
+
 export const cartListInfo = writable<TCartListInfo>({
 	data: [],
 	totalPrice: 0,
@@ -457,6 +465,7 @@ export function ClearAllItem() {
 	// for either to mean anything about.
 	openFulfilmentPiles.set([]);
 	activeFulfilmentPile.set(undefined);
+	preorderShipMode.set('together');
 }
 
 export function calculateTotalPrice(cartList: TCartItem[]): number {

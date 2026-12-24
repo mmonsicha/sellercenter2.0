@@ -5,6 +5,7 @@
 		RemoveCartItem,
 		SetCartItemFulfilment,
 		MoveToPreorder,
+		preorderShipMode,
 		SetPreorderFulfilment,
 		UpdateCartItemQty,
 		SetCartItemPickupStore,
@@ -400,6 +401,15 @@
 		tone: 'preorder',
 		text: `Pre-order · รอของประมาณ ${waitText($stockStore.byKey[item.product_id]?.leadDays ?? 0)}`
 	});
+	// Ship together (default): the in-stock lines of that จัดส่ง group wait for the pre-order
+	// stock too, and say so; split: they go now and the pre-order part follows.
+	$: shipTogether = $preorderShipMode === 'together';
+	$: joinedHeading = shipTogether
+		? `ส่งพร้อมกันเมื่อของครบ · ประมาณ ${waitText(preorderLead)}`
+		: 'จัดส่งแยกอีกรอบเมื่อของมา';
+	$: waitingShipMsgOf = (item: TCartItem): LineStockMessage | undefined =>
+		stockMsgOf(item) ??
+		(shipTogether ? { kind: 'wait', tone: 'preorder', text: 'รอส่งพร้อม Pre-order' } : undefined);
 	const joinsPreorder = (bucket: { kind: DeliveryGroupKind; addressId?: string }) =>
 		joinedPreorderItems.length > 0 &&
 		bucket.kind === DeliveryGroupKind.Shipping &&
@@ -665,7 +675,7 @@
 		{fulfilmentOptionsOf}
 		{fulfilmentOf}
 		{onChangeFulfilment}
-		{stockMsgOf}
+		stockMsgOf={joinedPreorderItems.length ? waitingShipMsgOf : stockMsgOf}
 		{maxQtyOf}
 		onFixStockQty={fixStockQty}
 	/>
@@ -675,7 +685,7 @@
 		<div class="joined-preorder" data-testid="sales.cart.preorder.joined">
 			<div class="joined-preorder-head">
 				<ssk-icon name="outline-clock" size="xs"></ssk-icon>
-				<span>Pre-order {joinedPreorderItems.length} รายการ · จัดส่งแยกอีกรอบเมื่อของมา</span>
+				<span>Pre-order {joinedPreorderItems.length} รายการ · {joinedHeading}</span>
 				{#if onEditPile}
 					<button
 						type="button"
@@ -782,7 +792,7 @@
 						{fulfilmentOptionsOf}
 						{fulfilmentOf}
 						{onChangeFulfilment}
-						{stockMsgOf}
+						stockMsgOf={joinsPreorder(bucket) ? waitingShipMsgOf : stockMsgOf}
 						{maxQtyOf}
 						onFixStockQty={fixStockQty}
 					/>
@@ -791,7 +801,7 @@
 					<div class="joined-preorder" data-testid="sales.cart.preorder.joined">
 						<div class="joined-preorder-head">
 							<ssk-icon name="outline-clock" size="xs"></ssk-icon>
-							<span>Pre-order {joinedPreorderItems.length} รายการ · จัดส่งแยกอีกรอบเมื่อของมา</span>
+							<span>Pre-order {joinedPreorderItems.length} รายการ · {joinedHeading}</span>
 						</div>
 						<CartItem
 							items={joinedPreorderItems}
@@ -856,6 +866,7 @@
 	kinds={splitKinds}
 	kind={splitItem ? preorderKindFor(splitItem) : ''}
 	keptShips={!!splitItem && kindOf(splitItem) === DeliveryGroupKind.Shipping}
+	{shipTogether}
 	shippingKind={DeliveryGroupKind.Shipping}
 	onConfirm={confirmSplit}
 	onCancel={cancelSplit}

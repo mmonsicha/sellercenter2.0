@@ -17,6 +17,8 @@
 	export let kind = '';
 	/** the in-stock part ships too: splitting means two deliveries, two fees */
 	export let keptShips = false;
+	/** the sale ships in-stock and pre-order lines to one address together (default) */
+	export let shipTogether = true;
 	export let shippingKind = '';
 	export let onConfirm: (mode: 'split' | 'together', kind: string) => void = () => {};
 	export let onCancel: () => void = () => {};
@@ -100,10 +102,18 @@
 
 		{#if twoDeliveries}
 			<div class="notice" role="note" data-testid="sales.preorder-split.two-deliveries">
-				<ssk-icon name="outline-exclamation-triangle" size="sm"></ssk-icon>
+				<ssk-icon
+					name={shipTogether ? 'outline-information-circle' : 'outline-exclamation-triangle'}
+					size="sm"
+				></ssk-icon>
 				<ssk-text size="sm" color="warning.800">
-					สินค้าที่มีของจัดส่งไปก่อน ส่วน Pre-order จัดส่งอีกรอบ คิดค่าจัดส่ง 2 ครั้ง
-					แจ้งลูกค้าก่อนยืนยัน
+					{#if shipTogether}
+						ส่งพร้อมกันเมื่อของครบ รอบเดียว ค่าส่งครั้งเดียว ถ้าลูกค้าอยากได้ของที่มีก่อน
+						เปลี่ยนได้ที่ปากกาของกลุ่มจัดส่ง
+					{:else}
+						สินค้าที่มีของจัดส่งไปก่อน ส่วน Pre-order จัดส่งอีกรอบ คิดค่าจัดส่ง 2 ครั้ง
+						แจ้งลูกค้าก่อนยืนยัน
+					{/if}
 				</ssk-text>
 			</div>
 		{/if}

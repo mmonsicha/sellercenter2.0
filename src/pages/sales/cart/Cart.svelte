@@ -86,6 +86,8 @@
 	import {
 		ResetPhysicalLineFulfilment,
 		SetPreorderFulfilment,
+		preorderShipMode,
+		type PreorderShipMode,
 		SetCartItemPickupStore,
 		SetCartItemAddressId,
 		addOpenFulfilmentPile,
@@ -588,7 +590,14 @@
 		editingPickupStoreId = undefined;
 		editingAddressId = undefined;
 	}
-	// the in-stock part of the sale ships too: the waiting part is a second delivery and fee
+	// The in-stock part of the sale ships to that address too: ship once when everything is
+	// in (default) or the in-stock part first and the pre-order part later. A draft until
+	// บันทึก, like the drawer's other fields.
+	let draftShipMode: PreorderShipMode = 'together';
+	const SHIP_MODES: { value: PreorderShipMode; label: string; hint: string }[] = [
+		{ value: 'together', label: 'ส่งพร้อมกันเมื่อของครบ', hint: '1 รอบ · ค่าส่งครั้งเดียว' },
+		{ value: 'split', label: 'ส่งของที่มีไปก่อน', hint: '2 รอบ · ค่าส่ง 2 ครั้ง' }
+	];
 	$: preorderShipsTwice =
 		editingPreorderKinds.length > 0 &&
 		editingKind === DeliveryGroupKind.Shipping &&
@@ -798,7 +807,10 @@
 		preorderKinds?: DeliveryGroupKind[]
 	) {
 		if (preorderKinds?.length) {
-			if (!editingKind) editingPreorderFrom = kind;
+			if (!editingKind) {
+				editingPreorderFrom = kind;
+				draftShipMode = $preorderShipMode;
+			}
 			editingPreorderKinds = preorderKinds;
 		}
 		// A still-open "เพิ่มตัวเลือกรับสินค้า" menu floats right above this same field block —
@@ -854,6 +866,7 @@
 		}));
 
 	function saveFulfilmentSettings() {
+		if (preorderShipsTwice) preorderShipMode.set(draftShipMode);
 		if (editingKind === DeliveryGroupKind.Shipping) {
 			const group = shippingGroupFor(editingAddressId);
 			if (group) {
@@ -1590,13 +1603,40 @@
 					{/each}
 				</div>
 				{#if preorderShipsTwice}
-					<div class="ships-twice" role="note" data-testid="sales.fulfilment.settings.ships-twice">
-						<ssk-icon name="outline-exclamation-triangle" size="sm"></ssk-icon>
-						<ssk-text size="sm">
-							สินค้าที่มีของจัดส่งไปก่อน ส่วน Pre-order จัดส่งอีกรอบ คิดค่าจัดส่ง 2 ครั้ง
-							แจ้งลูกค้าก่อนยืนยัน
-						</ssk-text>
+					<ssk-text size="md">รอบการจัดส่ง</ssk-text>
+					<div
+						class="preorder-kinds ship-modes"
+						role="radiogroup"
+						aria-label="รอบการจัดส่ง"
+						data-testid="sales.fulfilment.settings.ship-mode"
+					>
+						{#each SHIP_MODES as mode}
+							<button
+								type="button"
+								role="radio"
+								aria-checked={mode.value === draftShipMode}
+								class:selected={mode.value === draftShipMode}
+								on:click={() => (draftShipMode = mode.value)}
+								data-testid={`sales.fulfilment.settings.ship-mode.${mode.value}`}
+							>
+								<span>{mode.label}</span>
+								<span class="ship-mode-hint">{mode.hint}</span>
+							</button>
+						{/each}
 					</div>
+					{#if draftShipMode === 'split'}
+						<div
+							class="ships-twice"
+							role="note"
+							data-testid="sales.fulfilment.settings.ships-twice"
+						>
+							<ssk-icon name="outline-exclamation-triangle" size="sm"></ssk-icon>
+							<ssk-text size="sm">
+								สินค้าที่มีของจัดส่งไปก่อน ส่วน Pre-order จัดส่งอีกรอบ คิดค่าจัดส่ง 2 ครั้ง
+								แจ้งลูกค้าก่อนยืนยัน
+							</ssk-text>
+						</div>
+					{/if}
 				{/if}
 			</div>
 		{/if}
@@ -2804,6 +2844,17 @@
 		background: var(--ssk-colors-primary-50, #fff4ef);
 		color: var(--ssk-colors-primary-700, #c2410c);
 		font-weight: 600;
+	}
+	.ship-modes button {
+		display: grid;
+		gap: 0.125rem;
+		padding: 0.5rem;
+		text-align: center;
+	}
+	.ship-mode-hint {
+		font-size: var(--ssk-font-size-xs);
+		font-weight: 400;
+		color: var(--ssk-colors-gray-500, #6b7280);
 	}
 	.ships-twice {
 		display: flex;
