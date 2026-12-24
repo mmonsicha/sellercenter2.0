@@ -116,7 +116,7 @@
 	<div class="image-wrap">
 		<img src={getImageUrl(product_info.image)} alt={product_info.label} />
 		<!-- Two corners, never stacked: the stock badge top-left (it decides whether the
-		     item can be sold, so it is read first), the options icon bottom-left where the
+		     item can be sold, so it is read first), the icon chips bottom-left where the
 		     team's card puts "มีตัวเลือก". -->
 		{#if badge}
 			<ssk-badge
@@ -124,21 +124,35 @@
 				variant="solid"
 				size="md"
 				themeColor={BADGE_THEME[badge.tone]}
-				color="#FFFFFF"
-				>{#if badge.preorder}<ssk-icon
-						class="preorder-mark"
-						name="outline-clock"
-						size="xs"
+				color="#FFFFFF">{badge.text}</ssk-badge
+			>
+		{/if}
+		<!-- Icon chips bottom-left, side by side: "มีตัวเลือก", and Pre-order on a product
+		     that is in stock and also takes pre-orders (PO, 24 ธ.ค. — out of stock the badge
+		     already says Pre-order). -->
+		{#if hasVariant || badge?.preorder}
+			<span class="icon-chips">
+				{#if hasVariant}
+					<span
+						class="icon-chip"
+						role="img"
+						aria-label={hasVariantBadgeText}
+						title={hasVariantBadgeText}
+					>
+						<ssk-icon name="outline-swatch" size="sm"></ssk-icon>
+					</span>
+				{/if}
+				{#if badge?.preorder}
+					<span
+						class="icon-chip preorder"
 						role="img"
 						aria-label="เปิด Pre-order"
 						title="เปิด Pre-order"
 						data-testid="sales.product.preorder-mark"
-					></ssk-icon>{/if}{badge.text}</ssk-badge
-			>
-		{/if}
-		{#if hasVariant}
-			<span class="options" role="img" aria-label={hasVariantBadgeText} title={hasVariantBadgeText}>
-				<ssk-icon name="outline-swatch" size="sm"></ssk-icon>
+					>
+						<ssk-icon name="outline-clock" size="sm"></ssk-icon>
+					</span>
+				{/if}
 			</span>
 		{/if}
 	</div>
@@ -182,15 +196,15 @@
 	.badge.stock {
 		top: 8px;
 	}
-	.preorder-mark {
-		margin-right: 4px;
-		vertical-align: -2px;
-	}
 	/* "มีตัวเลือก" as a small round chip with the swatch icon */
-	.options {
+	.icon-chips {
 		position: absolute;
 		left: 8px;
 		bottom: 8px;
+		display: flex;
+		gap: 6px;
+	}
+	.icon-chip {
 		display: grid;
 		place-items: center;
 		width: 28px;
@@ -200,6 +214,9 @@
 		color: var(--ssk-colors-gray-700, #374151);
 		/* a white chip over a white product photo (เสื้อขาว, หมวกขาว) needs an edge */
 		box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+	}
+	.icon-chip.preorder {
+		color: var(--ssk-colors-amber-600, #d97706);
 	}
 
 	.card.sold-out {

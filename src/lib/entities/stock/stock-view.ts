@@ -123,8 +123,8 @@ export function filterByStatus<T extends SaleProduct>(
 export type ProductBadge = {
 	text: string;
 	tone: 'success' | 'pending' | 'gray';
-	/** "พร้อมขาย X" on a product that also takes pre-orders: a clock icon in the badge (PO,
-	 *  23 ธ.ค.) — out of stock it already says Pre-order. */
+	/** "พร้อมขาย X" on a product that also takes pre-orders: the card adds a clock icon chip
+	 *  beside "มีตัวเลือก" (PO, 24 ธ.ค.) — out of stock the badge already says Pre-order. */
 	preorder?: boolean;
 };
 
