@@ -11,7 +11,6 @@
 </script>
 
 <script lang="ts">
-	import PreorderIcon from '$components/PreorderIcon.svelte';
 	import CustomInputNumber from '$components/CustomInputNumber.svelte';
 	import Modal from '$components/modal/Modal.svelte';
 	import type { TCartItem } from '$stores/cart';
@@ -533,14 +532,14 @@
 			     column ~120px at 1024, which broke the message word by word. -->
 			{#if stockMsg}
 				<div class={`stock-msg ${stockMsg.tone}`} data-testid={`sales.cart.line.stock.${item.lineId}`}>
-					{#if stockMsg.tone === 'preorder'}
-						<PreorderIcon />
-					{:else}
-						<ssk-icon
-							name={stockMsg.tone === 'warning' ? 'outline-flag' : 'outline-exclamation-circle'}
-							size="xs"
-						></ssk-icon>
-					{/if}
+					<ssk-icon
+						name={stockMsg.tone === 'preorder'
+							? 'outline-clock'
+							: stockMsg.tone === 'warning'
+								? 'outline-flag'
+								: 'outline-exclamation-circle'}
+						size="xs"
+					></ssk-icon>
 					<span>{stockMsg.text}</span>
 				</div>
 			{/if}

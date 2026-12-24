@@ -1,6 +1,6 @@
 <script lang="ts">
 	// PAT-2888 — the Pre-order mark ("PRE" over "ORDER"), in the text colour around it
-	// like ssk-icon. `size` is its height; it is wider than tall. Below 14px high the
+	// like ssk-icon. Used on the catalog product card only. `size` is its height; it is wider than tall. Below 14px high the
 	// words cannot be read, so the smallest is 14.
 	export let size: number = 14;
 	const ASPECT = 512 / 293;

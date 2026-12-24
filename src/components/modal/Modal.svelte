@@ -50,13 +50,7 @@
 		<div class={`header-container ${hPosition}`} slot="header">
 			{#if icon}
 				<div class="icon">
-					{#if $$slots.icon}
-						<IconCircle {iconColor} type="outline" iconName={icon} iconSize="2xl">
-							<span class="custom-icon" style:color={iconColor}><slot name="icon" /></span>
-						</IconCircle>
-					{:else}
-						<IconCircle {iconColor} type="outline" iconName={icon} iconSize="2xl" />
-					{/if}
+					<IconCircle {iconColor} type="outline" iconName={icon} iconSize="2xl" />
 				</div>
 			{/if}
 			<ssk-text size="xl">{title}</ssk-text>
@@ -75,10 +69,6 @@
 </div>
 
 <style>
-	.custom-icon {
-		display: inline-flex;
-	}
-
 	.icon {
 		display: flex;
 		justify-content: center;
