@@ -20,6 +20,7 @@ export const PAYMENT_V3_TEXT: Record<string, { th: string; en: string }> = {
 		th: 'จอลูกค้า · ยังไม่ได้จับคู่',
 		en: 'Customer display · not paired'
 	},
+	// EDC chip removed for this phase (terminal not connected yet); kept for when it returns
 	'payment.v3.qr.target.edc': {
 		th: 'เครื่อง EDC · ยังไม่ได้เชื่อม',
 		en: 'EDC terminal · not connected'

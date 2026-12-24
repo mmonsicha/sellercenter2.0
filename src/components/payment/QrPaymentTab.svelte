@@ -154,7 +154,8 @@
 					{t('payment.v3.qr.target.this_screen')}
 				</button>
 				<!-- Customer display: enabled only while a display window answers the heartbeat.
-				     EDC pairing is a later phase; that chip stays disabled. -->
+				     No EDC chip: pairing the terminal is a later phase, so it is not offered here
+				     (the EDC payment channel settings stay). -->
 				<button
 					type="button"
 					class="chip"
@@ -165,9 +166,6 @@
 					{$isDisplayConnected
 						? t('payment.v3.qr.target.customer_display_ready')
 						: t('payment.v3.qr.target.customer_display')}
-				</button>
-				<button type="button" class="chip" disabled data-testid="order-payment.qr-target.edc">
-					{t('payment.v3.qr.target.edc')}
 				</button>
 			</div>
 			{#if !$isDisplayConnected}
