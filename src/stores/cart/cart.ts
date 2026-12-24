@@ -409,12 +409,14 @@ export function MoveToPreorder(id: string, keepQty: number, kind: string) {
 	const target = localCart.find(
 		(c) => c.lineId !== id && c.product_id === source.product_id && c.linePreorder
 	);
+	// the section ships to one address: a new waiting piece takes the one it already has
+	const section = localCart.find((c) => c.linePreorder && c.lineFulfilment === kind);
 	const waiting = {
 		linePreorder: true,
 		lineFulfilment: kind,
 		receiveMode: undefined,
 		linePickupStoreId: undefined,
-		lineAddressId: undefined
+		lineAddressId: section?.lineAddressId
 	};
 	let result = localCart.map((c) => {
 		if (target && c.lineId === target.lineId) return { ...c, qty: Math.min(999, c.qty + rest) };
@@ -439,6 +441,15 @@ export function SetPreorderFulfilment(kind: string) {
 				? { ...c, lineFulfilment: kind, linePickupStoreId: undefined, lineAddressId: undefined }
 				: c
 		)
+	);
+}
+
+// PAT-2888 (PO, 24 ธ.ค.) — the Pre-order section may ship to another address of the
+// customer's address book; undefined is the sale's own address.
+export function SetPreorderAddress(addressId: string | undefined) {
+	const localCart = GetExistingCart();
+	setCartLocalAndCartStore(
+		localCart.map((c) => (c.linePreorder ? { ...c, lineAddressId: addressId } : c))
 	);
 }
 

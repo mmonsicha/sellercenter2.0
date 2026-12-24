@@ -86,6 +86,7 @@
 	import {
 		ResetPhysicalLineFulfilment,
 		SetPreorderFulfilment,
+		SetPreorderAddress,
 		preorderShipMode,
 		type PreorderShipMode,
 		SetCartItemPickupStore,
@@ -574,18 +575,37 @@
 	// moves the section right away, so its own settings show below; ยกเลิก moves it back.
 	let editingPreorderKinds: DeliveryGroupKind[] = [];
 	let editingPreorderFrom: DeliveryGroupKind | undefined;
+	// the section's address when the drawer opened ('' = the sale's own), for ยกเลิก
+	let editingPreorderAddressFrom: string | undefined;
 	$: if (!editingKind) {
 		editingPreorderKinds = [];
 		editingPreorderFrom = undefined;
+		editingPreorderAddressFrom = undefined;
 	}
 	function pickPreorderKind(kind: DeliveryGroupKind) {
 		if (kind === editingKind) return;
 		SetPreorderFulfilment(kind);
 		openEditingKind(kind, undefined, undefined, editingPreorderKinds);
 	}
+	// PAT-2888 (PO, 24 ธ.ค.) — pre-order shipped to another address of the customer's
+	// address book (a new one is added there first). Moves the section right away, like
+	// pickPreorderKind, so that address's shipping settings show below; ยกเลิก moves it back.
+	$: preorderAddressId = (cartList ?? []).find((c) => c.linePreorder)?.lineAddressId;
+	function pickPreorderAddress(address: Address) {
+		const id = String(address.id);
+		const next = id === idAddress ? undefined : id;
+		if (next === preorderAddressId) return;
+		SetPreorderAddress(next);
+		openEditingKind(DeliveryGroupKind.Shipping, undefined, next, editingPreorderKinds);
+	}
 	function cancelSettings() {
 		if (editingPreorderFrom && editingKind && editingPreorderFrom !== editingKind)
 			SetPreorderFulfilment(editingPreorderFrom);
+		if (
+			editingPreorderAddressFrom !== undefined &&
+			editingPreorderAddressFrom !== (preorderAddressId ?? '')
+		)
+			SetPreorderAddress(editingPreorderAddressFrom || undefined);
 		editingKind = undefined;
 		editingPickupStoreId = undefined;
 		editingAddressId = undefined;
@@ -614,6 +634,8 @@
 			(g) =>
 				g.kind === editingKind &&
 				(!editingPickup || g.pickupStoreId === pickupStoreId) &&
+				// the group the Pre-order section is in also holds in-stock lines
+				cartList.some((c) => c.linePreorder && !!c.lineId && g.itemIds.includes(c.lineId)) &&
 				cartList.some(
 					(c) =>
 						!c.linePreorder && !c.linePickupStoreId && !!c.lineId && g.itemIds.includes(c.lineId)
@@ -630,14 +652,20 @@
 	// where they were instead of making them reopen the pile's settings by hand. Drafts
 	// (courier, fee, branch...) are untouched while it's closed, so they survive the trip.
 	let settingsReturn:
-		| { kind: DeliveryGroupKind; pickupStoreId?: string; addressId?: string }
+		| {
+				kind: DeliveryGroupKind;
+				pickupStoreId?: string;
+				addressId?: string;
+				preorderKinds?: DeliveryGroupKind[];
+		  }
 		| undefined;
 	const openCustomerFromSettings = (half: 'customer' | 'address') => {
 		if (editingKind) {
 			settingsReturn = {
 				kind: editingKind,
 				pickupStoreId: editingPickupStoreId,
-				addressId: editingAddressId
+				addressId: editingAddressId,
+				preorderKinds: editingPreorderKinds
 			};
 		}
 		runFromSettings(() => openCustomerDrawer(half));
@@ -822,6 +850,7 @@
 		if (preorderKinds?.length) {
 			if (!editingKind) {
 				editingPreorderFrom = kind;
+				editingPreorderAddressFrom = preorderAddressId ?? '';
 				draftShipMode = $preorderShipMode;
 			}
 			editingPreorderKinds = preorderKinds;
@@ -1246,10 +1275,16 @@
 		showPileMenu = false;
 		showDrawerCustomer = !showDrawerCustomer;
 		if (!showDrawerCustomer && settingsReturn) {
-			editingKind = settingsReturn.kind;
-			editingPickupStoreId = settingsReturn.pickupStoreId;
-			editingAddressId = settingsReturn.addressId;
+			const back = settingsReturn;
 			settingsReturn = undefined;
+			// back from adding an address: the Pre-order pen opens again as it was
+			if (back.preorderKinds?.length)
+				openEditingKind(back.kind, back.pickupStoreId, back.addressId, back.preorderKinds);
+			else {
+				editingKind = back.kind;
+				editingPickupStoreId = back.pickupStoreId;
+				editingAddressId = back.addressId;
+			}
 		}
 	}
 
@@ -1654,7 +1689,68 @@
 				{/if}
 			</div>
 		{/if}
-		{#if editingKind === DeliveryGroupKind.Shipping && editingAddressId}
+		{#if editingKind === DeliveryGroupKind.Shipping && editingPreorderKinds.length > 0 && buyer?.name && !isMarketplaceOnline}
+			<!-- PAT-2888 (PO, 24 ธ.ค.) — the Pre-order section ships to the sale's address or
+			     another one of the customer's address book; an address not in it is added
+			     there first (เพิ่มที่อยู่ใหม่ opens the customer's address book). -->
+			<div class="inline-settings" data-testid="sales.cart.preorder.address">
+				<span class="field-label-row">
+					<span class="field-label">ส่ง Pre-order ไปที่<span class="required">*</span></span>
+					{#if addresses.length > 0}
+						<button
+							type="button"
+							class="link"
+							on:click={() => openCustomerFromSettings('address')}
+							data-testid="sales.cart.preorder.address.add"
+						>
+							เพิ่มที่อยู่ใหม่
+						</button>
+					{/if}
+				</span>
+				{#if addresses.length === 0}
+					<button
+						type="button"
+						class="pile-row warn"
+						on:click={() => openCustomerFromSettings('address')}
+						data-testid="sales.cart.preorder.address.create"
+					>
+						<ssk-icon name="outline-map-pin" size="xs" themeColor="error"></ssk-icon>
+						<span class="pile-row-value">เพิ่มที่อยู่ในสมุดลูกค้าก่อน</span>
+						<ssk-icon name="solid-chevron-right" size="xs" themeColor="stroke"></ssk-icon>
+					</button>
+				{:else}
+					{@const preorderShipTo = preorderAddressId ?? idAddress}
+					<PickList
+						label="ส่ง Pre-order ไปที่"
+						count={addresses.length}
+						selectedIndex={addresses.findIndex((a) => String(a.id) === preorderShipTo)}
+						onMove={(i) => {
+							const next = addresses[i];
+							if (next) pickPreorderAddress(next);
+						}}
+					>
+						{#each addresses as address, index (address.id ?? index)}
+							<PickCard
+								title={address.contactName || 'ที่อยู่จัดส่ง'}
+								badge={String(address.id) === idAddress
+									? 'ที่อยู่ของบิล'
+									: address.isDefault
+										? 'ที่อยู่หลัก'
+										: ''}
+								lines={[
+									addressToDisplay(address),
+									address.phone ? `โทร ${address.phone}` : ''
+								].filter(Boolean)}
+								selected={String(address.id) === preorderShipTo}
+								tabbable={String(address.id) === preorderShipTo}
+								onSelect={() => pickPreorderAddress(address)}
+								testId={`sales.cart.preorder.address.${address.id ?? index}`}
+							/>
+						{/each}
+					</PickList>
+				{/if}
+			</div>
+		{:else if editingKind === DeliveryGroupKind.Shipping && editingAddressId}
 			<!-- A "เพิ่มตัวเลือกรับสินค้า" Shipping pile ships to its OWN address, picked from
 					     the customer's address book — not the sale's shared customer drawer, which
 					     only ever holds the ONE default address every other pile falls back to. -->

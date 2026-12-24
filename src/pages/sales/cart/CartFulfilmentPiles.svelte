@@ -386,18 +386,19 @@
 	// question (DES-2262).
 	$: preorderItems = items.filter((i) => i.linePreorder);
 	// PAT-2888 (PO, 24 ธ.ค.) — pre-order lines collected where in-stock lines are collected
-	// too join that group: จัดส่ง to the sale's address, or รับที่ร้านภายหลัง at the sale's
-	// branch. One place, one set of details. They stay marked Pre-order in it, with their
-	// wait said out loud. Pre-order lines take the sale's address and branch
-	// (SetPreorderFulfilment clears lineAddressId and linePickupStoreId).
+	// too join that group: จัดส่ง to the same address (the sale's, or another one of the
+	// customer's address book picked in the pen), or รับที่ร้านภายหลัง at the sale's branch.
+	// One place, one set of details. They stay marked Pre-order in it, with their wait said
+	// out loud. SetPreorderFulfilment clears lineAddressId and linePickupStoreId.
 	$: preorderJoinKind = preorderItems[0] ? kindOf(preorderItems[0]) : undefined;
+	$: preorderAddressId = preorderItems[0]?.lineAddressId;
 	$: joinPickup = preorderJoinKind === DeliveryGroupKind.PickupLater;
-	const atSaleDefault = (
+	$: atSaleDefault = (
 		kind: DeliveryGroupKind,
 		place: { pickupStoreId?: string; addressId?: string }
 	) =>
 		kind === DeliveryGroupKind.Shipping
-			? !place.addressId
+			? (place.addressId ?? '') === (preorderAddressId ?? '')
 			: kind === DeliveryGroupKind.PickupLater && !place.pickupStoreId;
 	$: joinedPreorderItems =
 		preorderJoinKind &&
@@ -518,9 +519,18 @@
 	);
 	$: preorderKind = preorderItems[0] ? kindOf(preorderItems[0]) : DeliveryGroupKind.PickupLater;
 	$: preorderOptions = preorderItems[0] ? preorderKindsOf(preorderItems[0]) : [];
+	// "จัดส่ง", or "จัดส่ง · <address>" when it goes to another address than the sale's
+	$: preorderPlace = [
+		PREORDER_KIND_LABEL[preorderKind] ?? basicCategoryLabel(preorderKind),
+		preorderKind === DeliveryGroupKind.Shipping && preorderAddressId
+			? truncate(addressLabel(preorderAddressId), ADDRESS_BADGE_MAX_CHARS)
+			: ''
+	]
+		.filter(Boolean)
+		.join(' · ');
 	$: preorderIncomplete = bucketIncomplete(
 		preorderKind === DeliveryGroupKind.Shipping
-			? shippingGroupOf(undefined)
+			? shippingGroupOf(preorderAddressId)
 			: pickupLaterGroupOf(undefined),
 		preorderItems.length > 0
 	);
@@ -724,7 +734,7 @@
 			onEditPile?.(
 				preorderJoinKind ?? DeliveryGroupKind.Shipping,
 				undefined,
-				undefined,
+				preorderAddressId,
 				preorderOptions
 			)}
 		<div class="joined-preorder" data-testid="sales.cart.preorder.joined">
@@ -872,7 +882,7 @@
 					{#if preorderIncomplete}<span class="pile-incomplete-tag">ข้อมูลไม่ครบ</span>{/if}
 				</span>
 				<span class="preorder-eta">
-					<span>{PREORDER_KIND_LABEL[preorderKind] ?? basicCategoryLabel(preorderKind)} ·</span>
+					<span title={addressFullText(preorderAddressId)}>{preorderPlace} ·</span>
 					<span class="nowrap">รอของประมาณ {waitText(preorderLead, showDate)}</span>
 				</span>
 			</span>
@@ -884,7 +894,7 @@
 					aria-label={settingsLabel(preorderKind)}
 					title={settingsLabel(preorderKind)}
 					on:click|stopPropagation={() =>
-						onEditPile?.(preorderKind, undefined, undefined, preorderOptions)}
+						onEditPile?.(preorderKind, undefined, preorderAddressId, preorderOptions)}
 					data-testid="sales.cart.preorder.settings"
 				>
 					<ssk-icon name="outline-pencil" size="xs"></ssk-icon>

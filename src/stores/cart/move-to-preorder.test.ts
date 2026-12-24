@@ -149,3 +149,37 @@ describe('RestoreCartLine', () => {
 		expect(read()[0].qty).toBe(5);
 	});
 });
+
+// PAT-2888 (PO, 24 ธ.ค.) — Pre-order shipped to another address of the address book
+describe('SetPreorderAddress', () => {
+	it('moves only the pre-order lines to the address', () => {
+		localStorage.setItem(
+			key,
+			JSON.stringify([
+				line('a', 1, { product_id: 'p1' }),
+				line('b', 2, { linePreorder: true, lineFulfilment: 'shopDelivery' })
+			])
+		);
+		cart.SetPreorderAddress('addr-2');
+		const [a, b] = read();
+		expect(a.lineAddressId).toBeUndefined();
+		expect(b.lineAddressId).toBe('addr-2');
+	});
+
+	it('a new waiting piece takes the address the section already has', () => {
+		localStorage.setItem(
+			key,
+			JSON.stringify([
+				line('a', 5, { product_id: 'p1' }),
+				line('b', 2, {
+					linePreorder: true,
+					lineFulfilment: 'shopDelivery',
+					lineAddressId: 'addr-2'
+				})
+			])
+		);
+		cart.MoveToPreorder('a', 3, 'shopDelivery');
+		const moved = read().find((l) => l.product_id === 'p1' && l.linePreorder);
+		expect(moved).toMatchObject({ qty: 2, lineAddressId: 'addr-2' });
+	});
+});
