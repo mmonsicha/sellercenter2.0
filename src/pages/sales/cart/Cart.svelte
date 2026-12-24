@@ -1724,7 +1724,7 @@
 
 <ssk-drawer
 	use:drawerFixedFooter
-	width="min(30rem, 100vw)"
+	width="clamp(min(22.5rem, 100vw), 35vw, 100vw)"
 	side="right"
 	show={!!editingKind}
 	bodypadding="20px"
@@ -3072,6 +3072,7 @@
 
 	.settings-body {
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		gap: 1.5rem;
 		width: 100%;
 		box-sizing: border-box;
@@ -3206,6 +3207,19 @@
 	.inline-settings {
 		display: grid;
 		gap: 1.5rem;
+		/* a grid item's min width is its content's: a long address (nowrap, ellipsis)
+		   otherwise widens the drawer body past the drawer */
+		min-width: 0;
+	}
+
+	.inline-settings,
+	.inline-settings .field {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.inline-settings > *,
+	.field {
+		min-width: 0;
 	}
 
 	.inline-settings > .field-label {
