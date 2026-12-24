@@ -385,18 +385,31 @@
 	// delivery group and settings for now — a separate shipment per section is a BE
 	// question (DES-2262).
 	$: preorderItems = items.filter((i) => i.linePreorder);
-	// PAT-2888 (PO, 24 ธ.ค.) — pre-order lines shipped to an address that in-stock lines ship
-	// to as well join that จัดส่ง group: one address, one set of shipping details. They stay
-	// marked Pre-order in it, with their wait and the second delivery said out loud.
-	// Pre-order lines take the sale's address (SetPreorderFulfilment clears lineAddressId).
-	$: shipsToSaleAddress = items.some(
-		(i) =>
-			!i.linePreorder && displayKindOf(kindOf(i)) === DeliveryGroupKind.Shipping && !i.lineAddressId
-	);
+	// PAT-2888 (PO, 24 ธ.ค.) — pre-order lines collected where in-stock lines are collected
+	// too join that group: จัดส่ง to the sale's address, or รับที่ร้านภายหลัง at the sale's
+	// branch. One place, one set of details. They stay marked Pre-order in it, with their
+	// wait said out loud. Pre-order lines take the sale's address and branch
+	// (SetPreorderFulfilment clears lineAddressId and linePickupStoreId).
+	$: preorderJoinKind = preorderItems[0] ? kindOf(preorderItems[0]) : undefined;
+	$: joinPickup = preorderJoinKind === DeliveryGroupKind.PickupLater;
+	const atSaleDefault = (
+		kind: DeliveryGroupKind,
+		place: { pickupStoreId?: string; addressId?: string }
+	) =>
+		kind === DeliveryGroupKind.Shipping
+			? !place.addressId
+			: kind === DeliveryGroupKind.PickupLater && !place.pickupStoreId;
 	$: joinedPreorderItems =
-		shipsToSaleAddress &&
-		preorderItems[0] &&
-		kindOf(preorderItems[0]) === DeliveryGroupKind.Shipping
+		preorderJoinKind &&
+		items.some(
+			(i) =>
+				!i.linePreorder &&
+				displayKindOf(kindOf(i)) === preorderJoinKind &&
+				atSaleDefault(preorderJoinKind, {
+					pickupStoreId: i.linePickupStoreId,
+					addressId: i.lineAddressId
+				})
+		)
 			? preorderItems
 			: [];
 	$: sectionPreorderItems = joinedPreorderItems.length ? [] : preorderItems;
@@ -405,19 +418,26 @@
 		tone: 'preorder',
 		text: `Pre-order · รอของประมาณ ${waitText($stockStore.byKey[item.product_id]?.leadDays ?? 0, showDate)}`
 	});
-	// Ship together (default): the in-stock lines of that จัดส่ง group wait for the pre-order
-	// stock too, and say so; split: they go now and the pre-order part follows.
+	// Together (default): the in-stock lines of that group wait for the pre-order stock too,
+	// and say so; split: they go (or are collected) now and the pre-order part follows.
 	$: shipTogether = $preorderShipMode === 'together';
 	$: joinedHeading = shipTogether
-		? `ส่งพร้อมกันเมื่อของครบ · ประมาณ ${waitText(preorderLead, showDate)}`
-		: 'จัดส่งแยกอีกรอบเมื่อของมา';
+		? `${joinPickup ? 'รอรับพร้อมกันเมื่อของครบ' : 'ส่งพร้อมกันเมื่อของครบ'} · ประมาณ ${waitText(preorderLead, showDate)}`
+		: joinPickup
+			? 'มารับอีกรอบเมื่อของมา'
+			: 'จัดส่งแยกอีกรอบเมื่อของมา';
+	$: waitingText = joinPickup ? 'รอรับพร้อม Pre-order' : 'รอส่งพร้อม Pre-order';
 	$: waitingShipMsgOf = (item: TCartItem): LineStockMessage | undefined =>
 		stockMsgOf(item) ??
-		(shipTogether ? { kind: 'wait', tone: 'preorder', text: 'รอส่งพร้อม Pre-order' } : undefined);
-	const joinsPreorder = (bucket: { kind: DeliveryGroupKind; addressId?: string }) =>
+		(shipTogether ? { kind: 'wait', tone: 'preorder', text: waitingText } : undefined);
+	const joinsPreorder = (bucket: {
+		kind: DeliveryGroupKind;
+		pickupStoreId?: string;
+		addressId?: string;
+	}) =>
 		joinedPreorderItems.length > 0 &&
-		bucket.kind === DeliveryGroupKind.Shipping &&
-		!bucket.addressId;
+		bucket.kind === preorderJoinKind &&
+		atSaleDefault(bucket.kind, bucket);
 	$: normalItems = items.filter((i) => !i.linePreorder);
 
 	function preorderKindsOf(item: TCartItem): DeliveryGroupKind[] {
@@ -701,7 +721,12 @@
 	/>
 	{#if joinedPreorderItems.length}
 		{@const joinedEdit = () =>
-			onEditPile?.(DeliveryGroupKind.Shipping, undefined, undefined, preorderOptions)}
+			onEditPile?.(
+				preorderJoinKind ?? DeliveryGroupKind.Shipping,
+				undefined,
+				undefined,
+				preorderOptions
+			)}
 		<div class="joined-preorder" data-testid="sales.cart.preorder.joined">
 			<div class="joined-preorder-head">
 				<ssk-icon name="outline-clock" size="xs"></ssk-icon>
@@ -885,10 +910,16 @@
 	leadDays={splitMove?.leadDays ?? 0}
 	kinds={splitKinds}
 	kind={splitItem ? preorderKindFor(splitItem) : ''}
-	keptShips={!!splitItem && kindOf(splitItem) === DeliveryGroupKind.Shipping}
+	keptKind={splitItem &&
+	atSaleDefault(kindOf(splitItem), {
+		pickupStoreId: splitItem.linePickupStoreId,
+		addressId: splitItem.lineAddressId
+	})
+		? kindOf(splitItem)
+		: ''}
 	{showDate}
 	{shipTogether}
-	shippingKind={DeliveryGroupKind.Shipping}
+	pickupKind={DeliveryGroupKind.PickupLater}
 	onConfirm={confirmSplit}
 	onCancel={cancelSplit}
 />

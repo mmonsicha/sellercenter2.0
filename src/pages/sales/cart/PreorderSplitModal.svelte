@@ -18,11 +18,12 @@
 	/** รับที่ร้านภายหลัง / จัดส่ง, as the line allows */
 	export let kinds: { value: string; label: string }[] = [];
 	export let kind = '';
-	/** the in-stock part ships too: splitting means two deliveries, two fees */
-	export let keptShips = false;
-	/** the sale ships in-stock and pre-order lines to one address together (default) */
+	/** how the in-stock part is collected, when at the sale's own address / branch (else '');
+	 *  the same as the waiting part means one group: together or in two rounds */
+	export let keptKind = '';
+	/** the sale collects in-stock and pre-order lines together (default) */
 	export let shipTogether = true;
-	export let shippingKind = '';
+	export let pickupKind = '';
 	export let onConfirm: (mode: 'split' | 'together', kind: string) => void = () => {};
 	export let onCancel: () => void = () => {};
 
@@ -59,7 +60,8 @@
 			hintTone: 'preorder' as const
 		}
 	];
-	$: twoDeliveries = mode === 'split' && keptShips && chosenKind === shippingKind;
+	$: twoDeliveries = mode === 'split' && !!keptKind && chosenKind === keptKind;
+	$: pickup = chosenKind === pickupKind;
 	$: cancelText = keepQty > 0 ? `ไม่สั่งจอง (เหลือ ${keepQty} ชิ้น)` : 'ไม่สั่งจอง (เอาออก)';
 </script>
 
@@ -110,9 +112,14 @@
 					size="sm"
 				></ssk-icon>
 				<ssk-text size="sm" color="warning.800">
-					{#if shipTogether}
+					{#if shipTogether && pickup}
+						รอรับพร้อมกันเมื่อของครบ ลูกค้ามารับครั้งเดียว ถ้าลูกค้าอยากรับของที่มีก่อน
+						เปลี่ยนได้ที่ปากกาของกลุ่มรับที่ร้านภายหลัง
+					{:else if shipTogether}
 						ส่งพร้อมกันเมื่อของครบ รอบเดียว ค่าส่งครั้งเดียว ถ้าลูกค้าอยากได้ของที่มีก่อน
 						เปลี่ยนได้ที่ปากกาของกลุ่มจัดส่ง
+					{:else if pickup}
+						ลูกค้ารับของที่มีไปก่อน ส่วน Pre-order มารับอีกรอบเมื่อของมา แจ้งลูกค้าก่อนยืนยัน
 					{:else}
 						สินค้าที่มีของจัดส่งไปก่อน ส่วน Pre-order จัดส่งอีกรอบ คิดค่าจัดส่ง 2 ครั้ง
 						แจ้งลูกค้าก่อนยืนยัน

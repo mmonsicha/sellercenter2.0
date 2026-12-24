@@ -590,21 +590,34 @@
 		editingPickupStoreId = undefined;
 		editingAddressId = undefined;
 	}
-	// The in-stock part of the sale ships to that address too: ship once when everything is
-	// in (default) or the in-stock part first and the pre-order part later. A draft until
-	// บันทึก, like the drawer's other fields.
+	// The in-stock part of the sale is collected the same way too (ships to that address, or
+	// waits at the sale's branch): once when everything is in (default), or the in-stock
+	// part first and the pre-order part later. A draft until บันทึก, like the drawer's other
+	// fields. PO, 24 ธ.ค.: รับที่ร้านภายหลัง gets the same choice as จัดส่ง.
 	let draftShipMode: PreorderShipMode = 'together';
-	const SHIP_MODES: { value: PreorderShipMode; label: string; hint: string }[] = [
-		{ value: 'together', label: 'ส่งพร้อมกันเมื่อของครบ', hint: '1 รอบ · ค่าส่งครั้งเดียว' },
-		{ value: 'split', label: 'ส่งของที่มีไปก่อน', hint: '2 รอบ · ค่าส่ง 2 ครั้ง' }
-	];
+	$: editingPickup = editingKind === DeliveryGroupKind.PickupLater;
+	$: SHIP_MODES = (
+		editingPickup
+			? [
+					{ value: 'together', label: 'รอรับพร้อมกันเมื่อของครบ', hint: 'มารับครั้งเดียว' },
+					{ value: 'split', label: 'รับของที่มีไปก่อน', hint: 'มารับ 2 ครั้ง' }
+				]
+			: [
+					{ value: 'together', label: 'ส่งพร้อมกันเมื่อของครบ', hint: '1 รอบ · ค่าส่งครั้งเดียว' },
+					{ value: 'split', label: 'ส่งของที่มีไปก่อน', hint: '2 รอบ · ค่าส่ง 2 ครั้ง' }
+				]
+	) as { value: PreorderShipMode; label: string; hint: string }[];
 	$: preorderShipsTwice =
 		editingPreorderKinds.length > 0 &&
-		editingKind === DeliveryGroupKind.Shipping &&
+		(editingKind === DeliveryGroupKind.Shipping || editingPickup) &&
 		liveGroups.some(
 			(g) =>
-				g.kind === DeliveryGroupKind.Shipping &&
-				cartList.some((c) => !c.linePreorder && !!c.lineId && g.itemIds.includes(c.lineId))
+				g.kind === editingKind &&
+				(!editingPickup || g.pickupStoreId === pickupStoreId) &&
+				cartList.some(
+					(c) =>
+						!c.linePreorder && !c.linePickupStoreId && !!c.lineId && g.itemIds.includes(c.lineId)
+				)
 		);
 	const runFromSettings = (action: () => void) => {
 		editingKind = undefined;
@@ -1603,11 +1616,11 @@
 					{/each}
 				</div>
 				{#if preorderShipsTwice}
-					<ssk-text size="md">รอบการจัดส่ง</ssk-text>
+					<ssk-text size="md">{editingPickup ? 'รอบการรับสินค้า' : 'รอบการจัดส่ง'}</ssk-text>
 					<div
 						class="preorder-kinds ship-modes"
 						role="radiogroup"
-						aria-label="รอบการจัดส่ง"
+						aria-label={editingPickup ? 'รอบการรับสินค้า' : 'รอบการจัดส่ง'}
 						data-testid="sales.fulfilment.settings.ship-mode"
 					>
 						{#each SHIP_MODES as mode}
@@ -1632,8 +1645,9 @@
 						>
 							<ssk-icon name="outline-exclamation-triangle" size="sm"></ssk-icon>
 							<ssk-text size="sm">
-								สินค้าที่มีของจัดส่งไปก่อน ส่วน Pre-order จัดส่งอีกรอบ คิดค่าจัดส่ง 2 ครั้ง
-								แจ้งลูกค้าก่อนยืนยัน
+								{editingPickup
+									? 'ลูกค้ารับของที่มีไปก่อน ส่วน Pre-order มารับอีกรอบเมื่อของมา แจ้งลูกค้าก่อนยืนยัน'
+									: 'สินค้าที่มีของจัดส่งไปก่อน ส่วน Pre-order จัดส่งอีกรอบ คิดค่าจัดส่ง 2 ครั้ง แจ้งลูกค้าก่อนยืนยัน'}
 							</ssk-text>
 						</div>
 					{/if}
