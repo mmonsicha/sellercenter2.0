@@ -93,6 +93,8 @@
 	// PAT-2888 — a marketplace sale may go over พร้อมขาย (flagged); every other channel
 	// may not, unless the variant takes pre-orders.
 	export let marketplace: boolean = false;
+	// online sales also say the day pre-order stock is expected (PO, 24 ธ.ค.)
+	$: showDate = lineCtx.channel !== 'pos';
 
 	// PickupInStore is the only hard, system-decided kind with nothing of its own to set.
 	// Digital has one thing to manage — where it's sent — same as every other kind here.
@@ -399,13 +401,13 @@
 	$: joinedPreorderMsgOf = (item: TCartItem): LineStockMessage | undefined => ({
 		kind: 'wait',
 		tone: 'preorder',
-		text: `Pre-order · รอของประมาณ ${waitText($stockStore.byKey[item.product_id]?.leadDays ?? 0)}`
+		text: `Pre-order · รอของประมาณ ${waitText($stockStore.byKey[item.product_id]?.leadDays ?? 0, showDate)}`
 	});
 	// Ship together (default): the in-stock lines of that จัดส่ง group wait for the pre-order
 	// stock too, and say so; split: they go now and the pre-order part follows.
 	$: shipTogether = $preorderShipMode === 'together';
 	$: joinedHeading = shipTogether
-		? `ส่งพร้อมกันเมื่อของครบ · ประมาณ ${waitText(preorderLead)}`
+		? `ส่งพร้อมกันเมื่อของครบ · ประมาณ ${waitText(preorderLead, showDate)}`
 		: 'จัดส่งแยกอีกรอบเมื่อของมา';
 	$: waitingShipMsgOf = (item: TCartItem): LineStockMessage | undefined =>
 		stockMsgOf(item) ??
@@ -488,7 +490,7 @@
 	$: preorderMsgOf = (item: TCartItem): LineStockMessage | undefined => {
 		const lead = $stockStore.byKey[item.product_id]?.leadDays;
 		if (lead === undefined || lead === preorderLead) return undefined;
-		return { kind: 'wait', tone: 'preorder', text: `รอของประมาณ ${waitText(lead)}` };
+		return { kind: 'wait', tone: 'preorder', text: `รอของประมาณ ${waitText(lead, showDate)}` };
 	};
 
 	const PREORDER_KIND_LABEL: Partial<Record<DeliveryGroupKind, string>> = {
@@ -828,7 +830,7 @@
 				</span>
 				<span class="preorder-eta">
 					<span>{PREORDER_KIND_LABEL[preorderKind] ?? basicCategoryLabel(preorderKind)} ·</span>
-					<span class="nowrap">รอของประมาณ {waitText(preorderLead)}</span>
+					<span class="nowrap">รอของประมาณ {waitText(preorderLead, showDate)}</span>
 				</span>
 			</span>
 			<span class="pile-badge-count">{sectionPreorderItems.length} รายการ</span>
@@ -866,6 +868,7 @@
 	kinds={splitKinds}
 	kind={splitItem ? preorderKindFor(splitItem) : ''}
 	keptShips={!!splitItem && kindOf(splitItem) === DeliveryGroupKind.Shipping}
+	{showDate}
 	{shipTogether}
 	shippingKind={DeliveryGroupKind.Shipping}
 	onConfirm={confirmSplit}

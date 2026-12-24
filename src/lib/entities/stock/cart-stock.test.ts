@@ -80,6 +80,13 @@ describe('cartStockMessages', () => {
 	it('waitText gives the lead time in days, no date', () => {
 		expect(waitText(14)).toBe('14 วัน');
 	});
+
+	it('waitText adds the expected day for online sales', () => {
+		const today = new Date(2026, 11, 24);
+		expect(waitText(5, true, today)).toBe('5 วัน (29 ธ.ค.)');
+		expect(waitText(14, true, today)).toBe('14 วัน (7 ม.ค. 70)');
+		expect(waitText(0, true, today)).toBe('0 วัน');
+	});
 });
 
 describe('preorderOverflow', () => {

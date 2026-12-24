@@ -40,10 +40,30 @@ export type CartStockCtx = {
 
 const PILE_ORDER: Record<StockPile, number> = { now: 0, later: 1, ship: 2 };
 
-/** "14 วัน" — how long pre-order stock is expected to take. Days only, never a calendar
- *  date (PO, 23 ธ.ค.: the lead time is an estimate, a date reads like a promise). */
-export function waitText(leadDays: number): string {
-	return `${leadDays} วัน`;
+const TH_MONTHS = [
+	'ม.ค.',
+	'ก.พ.',
+	'มี.ค.',
+	'เม.ย.',
+	'พ.ค.',
+	'มิ.ย.',
+	'ก.ค.',
+	'ส.ค.',
+	'ก.ย.',
+	'ต.ค.',
+	'พ.ย.',
+	'ธ.ค.'
+];
+
+/** "14 วัน" — how long pre-order stock is expected to take (PO, 23 ธ.ค.: the lead time is
+ *  an estimate). Online sales add the day it lands, "14 วัน (7 ม.ค.)", so the admin
+ *  can answer the chat without counting (PO, 24 ธ.ค.); the year shows only when it differs. */
+export function waitText(leadDays: number, withDate = false, today: Date = new Date()): string {
+	const days = `${leadDays} วัน`;
+	if (!withDate || leadDays <= 0) return days;
+	const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + leadDays);
+	const year = d.getFullYear() === today.getFullYear() ? '' : ` ${(d.getFullYear() + 543) % 100}`;
+	return `${days} (${d.getDate()} ${TH_MONTHS[d.getMonth()]}${year})`;
 }
 
 function messageFor(

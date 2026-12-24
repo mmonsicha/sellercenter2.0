@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import Modal from '$components/modal/Modal.svelte';
 	import RadioGroup from '$components/RadioGroup.svelte';
+	import { waitText } from '$lib/entities/stock/cart-stock';
 
 	// PAT-2888 (PO, 23 ธ.ค.) — a pre-order variant asked for beyond พร้อมขาย: the customer
 	// takes what is in stock now and the rest later, or waits and takes everything together.
@@ -12,6 +13,8 @@
 	export let totalQty = 0;
 	export let keepQty = 0;
 	export let leadDays = 0;
+	/** online: add the expected day to the wait */
+	export let showDate = false;
 	/** รับที่ร้านภายหลัง / จัดส่ง, as the line allows */
 	export let kinds: { value: string; label: string }[] = [];
 	export let kind = '';
@@ -38,7 +41,7 @@
 	}
 
 	$: waitQty = totalQty - keepQty;
-	$: wait = leadDays ? `รอของประมาณ ${leadDays} วัน` : 'รอของ';
+	$: wait = leadDays ? `รอของประมาณ ${waitText(leadDays, showDate)}` : 'รอของ';
 	$: modes = [
 		...(keepQty > 0
 			? [

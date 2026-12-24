@@ -415,9 +415,9 @@
 	// pickup-now items (no split, so nothing ever resets fullfilmentType itself) — the sale
 	// kept demanding a customer forever after, for what had become an ordinary walk-in sale.
 	// PAT-2888 — pieces waiting for pre-order stock need someone to tell when it arrives:
-	// a customer with a phone number (PO, DES-2262 comment 50626).
+	// a customer with a name and a phone number, required to pay or save (PO, 24 ธ.ค.).
 	$: hasPreorder = (cartList ?? []).some((i) => i.linePreorder);
-	$: preorderPhoneMissing = hasPreorder && !buyer?.phone;
+	$: preorderPhoneMissing = hasPreorder && (!buyer?.name || !buyer?.phone);
 	$: customerRequired =
 		hasPreorder ||
 		!isPos ||
@@ -1030,7 +1030,7 @@
 			: customerRequired
 				? !!buyer?.name
 				: true);
-	$: footerIsDeliveryLater = hasShip || hasOnSite || hasPickupLater;
+	$: footerIsDeliveryLater = hasShip || hasOnSite || hasPickupLater || hasPreorder;
 	// Single-bucket required-field flags — drive the red asterisk + error-styled trigger on
 	// ข้อมูลการจัดส่ง/ข้อมูลการจัดส่ง(OnSite) below, the visual half of the same gate
 	// footerIsBuyerValid enforces.
@@ -2480,10 +2480,10 @@
 						on:click={() => openCustomerDrawer('customer')}
 						data-testid="sales.customer.preorder-phone"
 					>
-						<ssk-icon name="outline-clock" size="xs"></ssk-icon>
+						<ssk-icon name="outline-exclamation-circle" size="xs"></ssk-icon>
 						<span
-							>{buyer?.name ? 'เพิ่มเบอร์โทรลูกค้า' : 'เลือกลูกค้าที่มีเบอร์โทร'} ไว้แจ้งเมื่อของ Pre-order
-							มาถึง</span
+							>{buyer?.name ? 'ต้องใส่เบอร์โทรลูกค้า' : 'ต้องใส่ชื่อและเบอร์โทรลูกค้า'} ไว้แจ้งเมื่อของ
+							Pre-order มาถึง</span
 						>
 					</button>
 				{/if}
@@ -3734,10 +3734,10 @@
 		min-height: 48px;
 		margin-top: 0.375rem;
 		padding: 0 0.75rem;
-		border: 1px solid var(--ssk-colors-amber-200, #fde68a);
+		border: 1px solid var(--ssk-colors-red-200, #fecaca);
 		border-radius: 8px;
-		background: var(--ssk-colors-amber-50, #fffbeb);
-		color: var(--ssk-colors-amber-700, #b45309);
+		background: var(--ssk-colors-red-50, #fef2f2);
+		color: var(--ssk-colors-red-700, #b91c1c);
 		font: inherit;
 		font-size: var(--ssk-font-size-sm);
 		text-align: left;
