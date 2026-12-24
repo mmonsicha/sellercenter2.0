@@ -14,6 +14,10 @@
 	export let onSelect: (branch: Store) => void;
 	export let close: () => void;
 	export let modalId: string = 'pickup-branch';
+	export let title: string = 'เลือกสาขาที่มารับสินค้า';
+	export let lead: string = 'ลูกค้าจะมารับสินค้าที่สาขานี้ — สาขาที่ขายยังเป็นผู้บันทึกคำสั่งซื้อ';
+	/** Extra labels for a branch beside สาขาที่ขาย, e.g. สาขาที่รับของที่มี. */
+	export let notesOf: (branch: Store) => string[] = () => [];
 	export let testIdPrefix: string = 'sales.pickup';
 
 	// Edits a draft, like the discount modal: "ยกเลิก" really cancels.
@@ -37,13 +41,13 @@
 <Modal
 	id={modalId}
 	ShowModal={show}
-	title="เลือกสาขาที่มารับสินค้า"
+	{title}
 	hPosition="left"
 	width="min(30rem, calc(100vw - 2.5rem))"
 	toggleModal={cancel}
 >
 	<div class="body" slot="body">
-		<p class="lead">ลูกค้าจะมารับสินค้าที่สาขานี้ — สาขาที่ขายยังเป็นผู้บันทึกคำสั่งซื้อ</p>
+		<p class="lead">{lead}</p>
 
 		<PickList
 			label="สาขาที่มารับสินค้า"
@@ -54,7 +58,9 @@
 			{#each branches as branch, index (branch.id ?? index)}
 				<PickCard
 					title={branch.name}
-					badge={branch.id === sellingStoreId ? 'สาขาที่ขาย' : ''}
+					badge={[branch.id === sellingStoreId ? 'สาขาที่ขาย' : '', ...notesOf(branch)]
+						.filter(Boolean)
+						.join(' · ')}
 					lines={[addressToDisplay(branch.address), branch.phone ? `โทร ${branch.phone}` : '']
 						.filter(Boolean)
 						.map(String)}

@@ -608,6 +608,19 @@
 		SetPreorderPickupStore(storeId);
 		return storeId;
 	}
+	// Which branch the branch modal is picking: the sale's own (the cart's สาขาที่รับ), a
+	// รับภายหลัง pile's (its pen), or the Pre-order section's (its pen).
+	let branchPickerFor: 'sale' | 'pile' | 'preorder' = 'sale';
+	function openBranchPicker(target: 'sale' | 'pile' | 'preorder') {
+		branchPickerFor = target;
+		showPickupModal = true;
+	}
+	$: branchPickerSelected =
+		branchPickerFor === 'preorder'
+			? preorderPickupStoreId ?? pickupStoreId
+			: branchPickerFor === 'pile'
+				? editingPickupBranch?.id ?? pickupStoreId
+				: singlePickupLaterGroup?.pickupStoreId ?? pickupStoreId;
 	function pickPreorderBranch(branch: Store) {
 		const next = preorderStoreKey(branch.id);
 		if (next === preorderPickupStoreId) return;
@@ -2148,56 +2161,30 @@
 				</div>
 			</div>
 		{:else if editingKind === DeliveryGroupKind.PickupLater}
-			{#if editingPreorderKinds.length > 0}
-				<!-- PAT-2888 (PO, 24 ธ.ค.) — any branch, the รับภายหลัง group's own included -->
-				{@const preorderBranchId = preorderPickupStoreId ?? pickupStoreId}
-				{@const pickable = branches.filter((b) => !!b.id)}
-				<div class="inline-settings" data-testid="sales.cart.preorder.branch">
-					<span class="field-label-row">
-						<span class="field-label">รับ Pre-order ที่สาขา<span class="required">*</span></span>
-					</span>
-					<PickList
-						label="รับ Pre-order ที่สาขา"
-						count={pickable.length}
-						selectedIndex={pickable.findIndex((b) => b.id === preorderBranchId)}
-						onMove={(i) => {
-							const next = pickable[i];
-							if (next) pickPreorderBranch(next);
-						}}
-					>
-						{#each pickable as branch (branch.id)}
-							<PickCard
-								title={branch.name ?? ''}
-								badge={[
-									branch.id === $currentStore?.id ? 'สาขาที่ขาย' : '',
-									inStockPickupBranchIds.has(branch.id ?? '') ? 'สาขาที่รับของที่มี' : ''
-								]
-									.filter(Boolean)
-									.join(' · ')}
-								selected={branch.id === preorderBranchId}
-								tabbable={branch.id === preorderBranchId}
-								onSelect={() => pickPreorderBranch(branch)}
-								testId={`sales.cart.preorder.branch.${branch.id}`}
-							/>
-						{/each}
-					</PickList>
-				</div>
-			{:else}
-				<button
-					type="button"
-					class="pile-row"
-					on:click={() => runFromSettings(() => (showPickupModal = true))}
-					data-testid="sales.pile.pickupLater.branch"
-				>
-					<ssk-icon name="outline-building-storefront" size="xs" themeColor="primary"></ssk-icon>
-					<span class="pile-row-label">รับที่สาขา</span>
-					<span class="pile-row-value"
-						>{editingPickupBranch ? editingPickupBranch.name : 'เลือกสาขา'}</span
-					>
-					<ssk-icon name="solid-chevron-right" size="xs" themeColor="stroke"></ssk-icon>
-				</button>
-			{/if}
+			<!-- One branch control everywhere: a field that opens the branch modal (the same one
+			     the cart's own สาขาที่รับ opens), over this drawer, which stays open. -->
 			<div class="inline-settings">
+				<div class="field">
+					<span class="field-label">สาขาที่รับ</span>
+					<button
+						type="button"
+						class="dest-trigger"
+						on:click={() => openBranchPicker(editingPreorderKinds.length > 0 ? 'preorder' : 'pile')}
+						data-testid="sales.pile.pickupLater.branch"
+					>
+						<ssk-icon name="outline-building-storefront" size="sm" themeColor="primary"></ssk-icon>
+						<span class="dest-trigger-value">
+							{branches.find(
+								(b) =>
+									b.id ===
+									(editingPreorderKinds.length > 0
+										? preorderPickupStoreId ?? pickupStoreId
+										: editingPickupBranch?.id)
+							)?.name ?? 'เลือกสาขาที่ลูกค้าจะมารับ'}
+						</span>
+						<ssk-icon name="solid-chevron-right" size="xs" themeColor="stroke"></ssk-icon>
+					</button>
+				</div>
 				<div class="pickup-date-field">
 					<span class="field-label">วันที่และเวลารับสินค้า<span class="required">*</span></span>
 					<ssk-date-picker
@@ -2305,10 +2292,19 @@
 
 <ModalPickupBranch
 	show={showPickupModal}
-	{branches}
-	selectedStoreId={pickupStoreId}
+	branches={branches.filter((b) => !!b.id)}
+	selectedStoreId={branchPickerSelected}
 	sellingStoreId={$currentStore?.id ?? ''}
-	onSelect={onSelectPickupBranch}
+	title={branchPickerFor === 'preorder' ? 'เลือกสาขาที่รับ Pre-order' : 'เลือกสาขาที่มารับสินค้า'}
+	lead={branchPickerFor === 'preorder'
+		? 'เลือกสาขาเดียวกับของที่มี ลูกค้าจะมารับครั้งเดียว'
+		: 'ลูกค้าจะมารับสินค้าที่สาขานี้ — สาขาที่ขายยังเป็นผู้บันทึกคำสั่งซื้อ'}
+	notesOf={(b) =>
+		branchPickerFor === 'preorder' && inStockPickupBranchIds.has(b.id ?? '')
+			? ['สาขาที่รับของที่มี']
+			: []}
+	onSelect={(b) =>
+		branchPickerFor === 'preorder' ? pickPreorderBranch(b) : onSelectPickupBranch(b)}
 	close={() => (showPickupModal = false)}
 />
 
@@ -2783,7 +2779,7 @@
 					<button
 						type="button"
 						class="dest-trigger"
-						on:click={() => (showPickupModal = true)}
+						on:click={() => openBranchPicker('sale')}
 						data-testid="sales.pickup.branch.open"
 					>
 						<ssk-icon name="outline-building-storefront" size="sm" themeColor="primary"></ssk-icon>
