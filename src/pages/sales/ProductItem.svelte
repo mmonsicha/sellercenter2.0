@@ -151,7 +151,7 @@
 						title="เปิด Pre-order"
 						data-testid="sales.product.preorder-mark"
 					>
-						<PreorderIcon size={18} />
+						<PreorderIcon size={14} />
 					</span>
 				{/if}
 			</span>
@@ -218,6 +218,9 @@
 	}
 	.icon-chip.preorder {
 		color: var(--ssk-colors-amber-600, #d97706);
+		/* the Pre-order mark is words, wider than tall: a pill, not a circle */
+		width: auto;
+		padding: 0 8px;
 	}
 
 	.card.sold-out {

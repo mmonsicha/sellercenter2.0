@@ -77,7 +77,7 @@
 	width="min(30rem, 92vw)"
 	title={keepQty > 0 ? `พร้อมขาย ${keepQty} จาก ${totalQty} ชิ้น` : `ยังไม่มีของ ${totalQty} ชิ้น`}
 >
-	<PreorderIcon slot="icon" size={28} />
+	<PreorderIcon slot="icon" size={18} />
 	<div slot="body" class="body" data-testid="sales.preorder-split.modal">
 		<ssk-text size="md" color="gray.600">
 			{productName} ส่วนที่ยังไม่มีของสั่งจอง (Pre-order) ได้ ลูกค้าจะรับแบบไหน
