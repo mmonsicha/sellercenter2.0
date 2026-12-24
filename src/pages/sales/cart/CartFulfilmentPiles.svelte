@@ -3,6 +3,8 @@
 	import {
 		MergeCartLines,
 		RemoveCartItem,
+		RestoreCartLine,
+		GetExistingCart,
 		SetCartItemFulfilment,
 		MoveToPreorder,
 		preorderShipMode,
@@ -466,12 +468,28 @@
 		if (preorderItems.length && kindOf(preorderItems[0]) !== kind) SetPreorderFulfilment(kind);
 	}
 
+	// ไม่สั่งจอง cuts the line to what is in stock (or takes it out) — a slip of the thumb
+	// must not lose the sale, so the toast offers เลิกทำ (persona test F4).
 	function cancelSplit(): void {
 		const m = splitMove;
 		splitMove = undefined;
 		if (!m) return;
+		const cart = GetExistingCart();
+		const index = cart.findIndex((i) => i.lineId === m.lineId);
+		const before = index >= 0 ? { ...cart[index] } : undefined;
 		if (m.keepQty > 0) UpdateCartItemQty(m.lineId, m.keepQty);
 		else RemoveCartItem(m.lineId);
+		if (!before) return;
+		toastStore.addToast({
+			message:
+				m.keepQty > 0
+					? `"${before.product_name}" เหลือ ${m.keepQty} ชิ้น ไม่สั่งจองส่วนที่เหลือ`
+					: `เอา "${before.product_name}" ออกแล้ว ไม่สั่งจอง`,
+			type: 'info',
+			timeout: 6000,
+			testId: 'sales.preorder-split.cancel.toast',
+			action: { label: 'เลิกทำ', onClick: () => RestoreCartLine(before, index) }
+		});
 	}
 
 	$: preorderLead = Math.max(

@@ -449,6 +449,16 @@ export function RemoveCartItem(id: string) {
 	setCartLocalAndCartStore(newCartList);
 }
 
+// PAT-2888 — "เลิกทำ" after ไม่สั่งจอง: puts the line back as it was, in its old place.
+// Over พร้อมขาย again, so the pre-order modal asks once more.
+export function RestoreCartLine(line: TCartItem, index: number) {
+	const localCart = GetExistingCart();
+	const at = localCart.findIndex((c) => c.lineId === line.lineId);
+	if (at >= 0) localCart[at] = { ...line };
+	else localCart.splice(Math.min(index, localCart.length), 0, { ...line });
+	setCartLocalAndCartStore(localCart);
+}
+
 export function ClearAllItem() {
 	cartListInfo.set({
 		data: [],

@@ -124,3 +124,28 @@ describe('AddCartItem', () => {
 		expect(lines[1].linePreorder).toBeUndefined();
 	});
 });
+
+// PAT-2888 — เลิกทำ after ไม่สั่งจอง (persona test F4)
+describe('RestoreCartLine', () => {
+	it('puts a removed line back in its old place', () => {
+		localStorage.setItem(key, JSON.stringify([line('a', 1), line('b', 4, { product_id: 'p2' })]));
+		const before = read()[1];
+		cart.RemoveCartItem('b');
+		localStorage.setItem(key, JSON.stringify([...read(), line('c', 1, { product_id: 'p3' })]));
+		cart.RestoreCartLine(before, 1);
+		expect(read().map((l) => [l.lineId, l.qty])).toEqual([
+			['a', 1],
+			['b', 4],
+			['c', 1]
+		]);
+	});
+
+	it('gives a cut-down line its quantity back', () => {
+		localStorage.setItem(key, JSON.stringify([line('a', 5)]));
+		const before = read()[0];
+		cart.UpdateCartItemQty('a', 3);
+		cart.RestoreCartLine(before, 0);
+		expect(read()).toHaveLength(1);
+		expect(read()[0].qty).toBe(5);
+	});
+});
