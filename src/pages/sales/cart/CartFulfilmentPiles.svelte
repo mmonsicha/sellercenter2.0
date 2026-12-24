@@ -380,6 +380,30 @@
 	// delivery group and settings for now — a separate shipment per section is a BE
 	// question (DES-2262).
 	$: preorderItems = items.filter((i) => i.linePreorder);
+	// PAT-2888 (PO, 24 ธ.ค.) — pre-order lines shipped to an address that in-stock lines ship
+	// to as well join that จัดส่ง group: one address, one set of shipping details. They stay
+	// marked Pre-order in it, with their wait and the second delivery said out loud.
+	// Pre-order lines take the sale's address (SetPreorderFulfilment clears lineAddressId).
+	$: shipsToSaleAddress = items.some(
+		(i) =>
+			!i.linePreorder && displayKindOf(kindOf(i)) === DeliveryGroupKind.Shipping && !i.lineAddressId
+	);
+	$: joinedPreorderItems =
+		shipsToSaleAddress &&
+		preorderItems[0] &&
+		kindOf(preorderItems[0]) === DeliveryGroupKind.Shipping
+			? preorderItems
+			: [];
+	$: sectionPreorderItems = joinedPreorderItems.length ? [] : preorderItems;
+	$: joinedPreorderMsgOf = (item: TCartItem): LineStockMessage | undefined => ({
+		kind: 'wait',
+		tone: 'preorder',
+		text: `Pre-order · รอของประมาณ ${waitText($stockStore.byKey[item.product_id]?.leadDays ?? 0)}`
+	});
+	const joinsPreorder = (bucket: { kind: DeliveryGroupKind; addressId?: string }) =>
+		joinedPreorderItems.length > 0 &&
+		bucket.kind === DeliveryGroupKind.Shipping &&
+		!bucket.addressId;
 	$: normalItems = items.filter((i) => !i.linePreorder);
 
 	function preorderKindsOf(item: TCartItem): DeliveryGroupKind[] {
@@ -645,6 +669,34 @@
 		{maxQtyOf}
 		onFixStockQty={fixStockQty}
 	/>
+	{#if joinedPreorderItems.length}
+		{@const joinedEdit = () =>
+			onEditPile?.(DeliveryGroupKind.Shipping, undefined, undefined, preorderOptions)}
+		<div class="joined-preorder" data-testid="sales.cart.preorder.joined">
+			<div class="joined-preorder-head">
+				<ssk-icon name="outline-clock" size="xs"></ssk-icon>
+				<span>Pre-order {joinedPreorderItems.length} รายการ · จัดส่งแยกอีกรอบเมื่อของมา</span>
+				{#if onEditPile}
+					<button
+						type="button"
+						class="pile-settings"
+						aria-label="ตั้งค่า Pre-order"
+						title="ตั้งค่า Pre-order"
+						on:click|stopPropagation={joinedEdit}
+						data-testid="sales.cart.preorder.settings"
+					>
+						<ssk-icon name="outline-pencil" size="xs"></ssk-icon>
+					</button>
+				{/if}
+			</div>
+			<CartItem
+				items={joinedPreorderItems}
+				instanceId="preorder-joined"
+				{fulfilmentOf}
+				stockMsgOf={joinedPreorderMsgOf}
+			/>
+		</div>
+	{/if}
 {:else}
 	{#each buckets as bucket (bucket.key)}
 		<div
@@ -685,7 +737,9 @@
 					</span>
 					{#if isActiveBucket(bucket)}<span class="pile-active-tag">กำลังเพิ่ม</span>{/if}
 					{#if bucket.incomplete}<span class="pile-incomplete-tag">ข้อมูลไม่ครบ</span>{/if}
-					<span class="pile-badge-count">{bucket.items.length} รายการ</span>
+					<span class="pile-badge-count"
+						>{bucket.items.length + (joinsPreorder(bucket) ? joinedPreorderItems.length : 0)} รายการ</span
+					>
 				</button>
 				{#if onEditPile && hasSettings(bucket.kind)}
 					<button
@@ -693,7 +747,13 @@
 						class="pile-settings"
 						aria-label={settingsLabel(bucket.kind)}
 						title={settingsLabel(bucket.kind)}
-						on:click|stopPropagation={() => onEditPile?.(bucket.kind, bucket.pickupStoreId, bucket.addressId)}
+						on:click|stopPropagation={() =>
+							onEditPile?.(
+								bucket.kind,
+								bucket.pickupStoreId,
+								bucket.addressId,
+								joinsPreorder(bucket) ? preorderOptions : undefined
+							)}
 						data-testid={`sales.cart.pile.${bucket.key}.settings`}
 					>
 						<ssk-icon name="outline-pencil" size="xs"></ssk-icon>
@@ -727,12 +787,26 @@
 						onFixStockQty={fixStockQty}
 					/>
 				{/if}
+				{#if joinsPreorder(bucket)}
+					<div class="joined-preorder" data-testid="sales.cart.preorder.joined">
+						<div class="joined-preorder-head">
+							<ssk-icon name="outline-clock" size="xs"></ssk-icon>
+							<span>Pre-order {joinedPreorderItems.length} รายการ · จัดส่งแยกอีกรอบเมื่อของมา</span>
+						</div>
+						<CartItem
+							items={joinedPreorderItems}
+							instanceId="preorder-joined"
+							{fulfilmentOf}
+							stockMsgOf={joinedPreorderMsgOf}
+						/>
+					</div>
+				{/if}
 			</div>
 		</div>
 	{/each}
 {/if}
 
-{#if preorderItems.length > 0}
+{#if sectionPreorderItems.length > 0}
 	<section class="preorder" aria-label="Pre-order" data-testid="sales.cart.preorder">
 		<div class="pile-badge preorder-badge" class:incomplete={preorderIncomplete}>
 			<ssk-icon name="outline-clock" size="xs"></ssk-icon>
@@ -747,8 +821,8 @@
 					<span class="nowrap">รอของประมาณ {waitText(preorderLead)}</span>
 				</span>
 			</span>
-			<span class="pile-badge-count">{preorderItems.length} รายการ</span>
-			{#if onEditPile && preorderItems.length > 0}
+			<span class="pile-badge-count">{sectionPreorderItems.length} รายการ</span>
+			{#if onEditPile && sectionPreorderItems.length > 0}
 				<button
 					type="button"
 					class="pile-settings"
@@ -764,7 +838,7 @@
 		</div>
 		<div class="pile-section">
 			<CartItem
-				items={preorderItems}
+				items={sectionPreorderItems}
 				instanceId="preorder"
 				{fulfilmentOf}
 				stockMsgOf={preorderMsgOf}
@@ -816,6 +890,23 @@
 	}
 	.preorder-eta {
 		font-size: var(--ssk-font-size-xs);
+	}
+	.joined-preorder {
+		margin-top: 0.5rem;
+		padding-top: 0.5rem;
+		border-top: 1px dashed var(--ssk-colors-warning-300, #fcd34d);
+	}
+	.joined-preorder-head {
+		display: flex;
+		align-items: center;
+		gap: 0.375rem;
+		margin-bottom: 0.375rem;
+		font-size: var(--ssk-font-size-xs);
+		font-weight: 600;
+		color: var(--ssk-colors-warning-700, #b45309);
+	}
+	.joined-preorder-head span {
+		flex: 1;
 	}
 	.preorder-eta .nowrap {
 		white-space: nowrap;

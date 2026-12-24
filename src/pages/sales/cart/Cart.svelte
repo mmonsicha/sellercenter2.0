@@ -1286,6 +1286,15 @@
 	// enforced where a line's legal kinds are decided at all (lineFulfilmentOptions), the
 	// same place the old per-line dropdown read it from.
 	$: hasOpenPile = (kind: DeliveryGroupKind) => $openFulfilmentPiles.some((p) => p.kind === kind);
+	// PAT-2888 — a จัดส่ง pile the cart shows: one with an in-stock line. Pre-order lines
+	// shipping to the address sit in the Pre-order section instead, so they must not use up
+	// the address: an in-stock item can still be shipped to the same place, sharing its
+	// address and shipping settings (PO, 24 ธ.ค. — same address, so they belong together).
+	$: hasShipPile = liveGroups.some(
+		(g) =>
+			g.kind === DeliveryGroupKind.Shipping &&
+			cartList.some((c) => !c.linePreorder && !!c.lineId && g.itemIds.includes(c.lineId))
+	);
 	// Online only offers 3 of these (PO brief): no rับทันที (no counter to hand anything
 	// over at online) and no digital pile (a digital line already gets its own group
 	// automatically regardless of what's opened here, same reasoning fullfilmentOptions'
@@ -1310,7 +1319,7 @@
 		{
 			kind: DeliveryGroupKind.Shipping,
 			label: 'จัดส่งจากหน้าร้าน',
-			hint: hasShip
+			hint: hasShipPile
 				? shippingAddressOptions.length === 0
 					? 'ลูกค้าไม่มีที่อยู่อื่นให้เลือก'
 					: 'จัดส่งไปอีกที่อยู่หนึ่ง'
@@ -1319,7 +1328,7 @@
 			// Once a Shipping pile already exists, a second one is about PICKING a different
 			// address, not about there being room for another plain pile — same reasoning
 			// pickupLaterBranchOptions.length === 0 already uses for PickupLater below.
-			disabled: hasShip
+			disabled: hasShipPile
 				? shippingAddressOptions.length === 0
 				: hasOpenPile(DeliveryGroupKind.Shipping)
 		},
@@ -1463,7 +1472,7 @@
 			// A second "จัดส่งจากหน้าร้าน" pile isn't a plain fulfilment pile at all — it's a
 			// second ADDRESS, picked from the customer's own address book (see
 			// openAddShippingPile), the same way a second รับภายหลัง pile picks its own branch.
-			if (hasShip) {
+			if (hasShipPile) {
 				openAddShippingPile();
 			} else {
 				addOpenFulfilmentPile({ kind });
