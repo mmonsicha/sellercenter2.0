@@ -183,3 +183,37 @@ describe('SetPreorderAddress', () => {
 		expect(moved).toMatchObject({ qty: 2, lineAddressId: 'addr-2' });
 	});
 });
+
+// PAT-2888 (PO, 24 ธ.ค.) — the Pre-order section collected at any branch
+describe('SetPreorderPickupStore', () => {
+	it('moves only the pre-order lines to the branch', () => {
+		localStorage.setItem(
+			key,
+			JSON.stringify([
+				line('a', 1, { product_id: 'p1', lineFulfilment: 'pickupLater' }),
+				line('b', 2, { linePreorder: true, lineFulfilment: 'pickupLater' })
+			])
+		);
+		cart.SetPreorderPickupStore('store-2');
+		const [a, b] = read();
+		expect(a.linePickupStoreId).toBeUndefined();
+		expect(b.linePickupStoreId).toBe('store-2');
+	});
+
+	it('a new waiting piece takes the branch the section already has', () => {
+		localStorage.setItem(
+			key,
+			JSON.stringify([
+				line('a', 5, { product_id: 'p1' }),
+				line('b', 2, {
+					linePreorder: true,
+					lineFulfilment: 'pickupLater',
+					linePickupStoreId: 'store-2'
+				})
+			])
+		);
+		cart.MoveToPreorder('a', 3, 'pickupLater');
+		const moved = read().find((l) => l.product_id === 'p1' && l.linePreorder);
+		expect(moved).toMatchObject({ qty: 2, linePickupStoreId: 'store-2' });
+	});
+});

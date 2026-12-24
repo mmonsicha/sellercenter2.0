@@ -1,5 +1,10 @@
 <script lang="ts">
-	import { checkoutStockProblem, refreshStock, stockMarketplace } from '$stores/stock/stock';
+	import {
+		checkoutStockProblem,
+		refreshStock,
+		stockMarketplace,
+		stockStore
+	} from '$stores/stock/stock';
 	import {
 		calculateSummary,
 		calculateTotalPrice,
@@ -87,6 +92,7 @@
 		ResetPhysicalLineFulfilment,
 		SetPreorderFulfilment,
 		SetPreorderAddress,
+		SetPreorderPickupStore,
 		preorderShipMode,
 		type PreorderShipMode,
 		SetCartItemPickupStore,
@@ -577,16 +583,76 @@
 	let editingPreorderFrom: DeliveryGroupKind | undefined;
 	// the section's address when the drawer opened ('' = the sale's own), for ยกเลิก
 	let editingPreorderAddressFrom: string | undefined;
+	// the section's branch when the drawer opened ('' = the sale's own), for ยกเลิก
+	let editingPreorderPickupFrom: string | undefined;
 	$: if (!editingKind) {
 		editingPreorderKinds = [];
 		editingPreorderFrom = undefined;
 		editingPreorderAddressFrom = undefined;
+		editingPreorderPickupFrom = undefined;
 	}
 	function pickPreorderKind(kind: DeliveryGroupKind) {
 		if (kind === editingKind) return;
 		SetPreorderFulfilment(kind);
-		openEditingKind(kind, undefined, undefined, editingPreorderKinds);
+		const storeId = kind === DeliveryGroupKind.PickupLater ? setPreorderPickupDefault() : undefined;
+		openEditingKind(kind, storeId, undefined, editingPreorderKinds);
 	}
+	// PAT-2888 (PO, 24 ธ.ค.) — รับที่ร้านภายหลัง: the Pre-order section is collected at the
+	// selling branch by default; any branch can be picked in the pen, the รับภายหลัง group's
+	// own branch included (then both wait in one group). undefined = the sale's own branch.
+	$: preorderPickupStoreId = (cartList ?? []).find((c) => c.linePreorder)?.linePickupStoreId;
+	const preorderStoreKey = (storeId: string | undefined) =>
+		!storeId || storeId === pickupStoreId ? undefined : storeId;
+	function setPreorderPickupDefault(): string | undefined {
+		const storeId = preorderStoreKey($currentStore?.id);
+		SetPreorderPickupStore(storeId);
+		return storeId;
+	}
+	function pickPreorderBranch(branch: Store) {
+		const next = preorderStoreKey(branch.id);
+		if (next === preorderPickupStoreId) return;
+		SetPreorderPickupStore(next);
+		openEditingKind(DeliveryGroupKind.PickupLater, next, undefined, editingPreorderKinds);
+	}
+	// วันที่รับ starts at the day the Pre-order stock is due (today + its longest lead
+	// time), unless the cashier already set one. Not when the group also holds in-stock
+	// lines collected first (รับของที่มีไปก่อน): that date is the in-stock pickup.
+	// branches an in-stock รับภายหลัง pile is collected at
+	$: inStockPickupBranchIds = new Set(
+		(cartList ?? [])
+			.filter(
+				(c) =>
+					!c.linePreorder &&
+					!!c.lineId &&
+					liveGroups.some(
+						(g) => g.kind === DeliveryGroupKind.PickupLater && g.itemIds.includes(c.lineId ?? '')
+					)
+			)
+			.map((c) => c.linePickupStoreId || pickupStoreId)
+	);
+	$: preorderLeadDays = Math.max(
+		0,
+		...(cartList ?? [])
+			.filter((c) => c.linePreorder)
+			.map((c) => $stockStore.byKey[c.product_id]?.leadDays ?? 0)
+	);
+	$: preorderPickupGroup = liveGroups.find(
+		(g) =>
+			g.kind === DeliveryGroupKind.PickupLater &&
+			(cartList ?? []).some((c) => c.linePreorder && !!c.lineId && g.itemIds.includes(c.lineId))
+	);
+	const preorderDueIso = () => {
+		const due = new Date();
+		due.setDate(due.getDate() + preorderLeadDays);
+		return formatDateToIsoLocal(due);
+	};
+	$: preorderDateDefaults =
+		$preorderShipMode === 'together' ||
+		!(cartList ?? []).some(
+			(c) => !c.linePreorder && !!c.lineId && !!preorderPickupGroup?.itemIds.includes(c.lineId)
+		);
+	$: if (preorderPickupGroup && !preorderPickupGroup.pickupDate && preorderDateDefaults)
+		updateDeliveryGroup(preorderPickupGroup.id, { pickupDate: preorderDueIso() });
 	// PAT-2888 (PO, 24 ธ.ค.) — pre-order shipped to another address of the customer's
 	// address book (a new one is added there first). Moves the section right away, like
 	// pickPreorderKind, so that address's shipping settings show below; ยกเลิก moves it back.
@@ -606,6 +672,11 @@
 			editingPreorderAddressFrom !== (preorderAddressId ?? '')
 		)
 			SetPreorderAddress(editingPreorderAddressFrom || undefined);
+		if (
+			editingPreorderPickupFrom !== undefined &&
+			editingPreorderPickupFrom !== (preorderPickupStoreId ?? '')
+		)
+			SetPreorderPickupStore(editingPreorderPickupFrom || undefined);
 		editingKind = undefined;
 		editingPickupStoreId = undefined;
 		editingAddressId = undefined;
@@ -851,6 +922,7 @@
 			if (!editingKind) {
 				editingPreorderFrom = kind;
 				editingPreorderAddressFrom = preorderAddressId ?? '';
+				editingPreorderPickupFrom = preorderPickupStoreId ?? '';
 				draftShipMode = $preorderShipMode;
 			}
 			editingPreorderKinds = preorderKinds;
@@ -876,7 +948,9 @@
 		} else if (kind === DeliveryGroupKind.PickupLater) {
 			editingPickupStoreId = pickupStoreId;
 			const group = pickupLaterGroupFor(pickupStoreId);
-			draftPickupDate = group?.pickupDate ?? '';
+			draftPickupDate =
+				group?.pickupDate ??
+				(preorderKinds?.length && preorderDateDefaults ? preorderDueIso() : '');
 			draftPickupTimeSlot = group?.pickupTimeSlot ?? '';
 		}
 		editingKind = kind;
@@ -2074,19 +2148,55 @@
 				</div>
 			</div>
 		{:else if editingKind === DeliveryGroupKind.PickupLater}
-			<button
-				type="button"
-				class="pile-row"
-				on:click={() => runFromSettings(() => (showPickupModal = true))}
-				data-testid="sales.pile.pickupLater.branch"
-			>
-				<ssk-icon name="outline-building-storefront" size="xs" themeColor="primary"></ssk-icon>
-				<span class="pile-row-label">รับที่สาขา</span>
-				<span class="pile-row-value"
-					>{editingPickupBranch ? editingPickupBranch.name : 'เลือกสาขา'}</span
+			{#if editingPreorderKinds.length > 0}
+				<!-- PAT-2888 (PO, 24 ธ.ค.) — any branch, the รับภายหลัง group's own included -->
+				{@const preorderBranchId = preorderPickupStoreId ?? pickupStoreId}
+				{@const pickable = branches.filter((b) => !!b.id)}
+				<div class="inline-settings" data-testid="sales.cart.preorder.branch">
+					<span class="field-label-row">
+						<span class="field-label">รับ Pre-order ที่สาขา<span class="required">*</span></span>
+					</span>
+					<PickList
+						label="รับ Pre-order ที่สาขา"
+						count={pickable.length}
+						selectedIndex={pickable.findIndex((b) => b.id === preorderBranchId)}
+						onMove={(i) => {
+							const next = pickable[i];
+							if (next) pickPreorderBranch(next);
+						}}
+					>
+						{#each pickable as branch (branch.id)}
+							<PickCard
+								title={branch.name ?? ''}
+								badge={[
+									branch.id === $currentStore?.id ? 'สาขาที่ขาย' : '',
+									inStockPickupBranchIds.has(branch.id ?? '') ? 'สาขาที่รับของที่มี' : ''
+								]
+									.filter(Boolean)
+									.join(' · ')}
+								selected={branch.id === preorderBranchId}
+								tabbable={branch.id === preorderBranchId}
+								onSelect={() => pickPreorderBranch(branch)}
+								testId={`sales.cart.preorder.branch.${branch.id}`}
+							/>
+						{/each}
+					</PickList>
+				</div>
+			{:else}
+				<button
+					type="button"
+					class="pile-row"
+					on:click={() => runFromSettings(() => (showPickupModal = true))}
+					data-testid="sales.pile.pickupLater.branch"
 				>
-				<ssk-icon name="solid-chevron-right" size="xs" themeColor="stroke"></ssk-icon>
-			</button>
+					<ssk-icon name="outline-building-storefront" size="xs" themeColor="primary"></ssk-icon>
+					<span class="pile-row-label">รับที่สาขา</span>
+					<span class="pile-row-value"
+						>{editingPickupBranch ? editingPickupBranch.name : 'เลือกสาขา'}</span
+					>
+					<ssk-icon name="solid-chevron-right" size="xs" themeColor="stroke"></ssk-icon>
+				</button>
+			{/if}
 			<div class="inline-settings">
 				<div class="pickup-date-field">
 					<span class="field-label">วันที่และเวลารับสินค้า<span class="required">*</span></span>
@@ -2883,6 +2993,7 @@
 <div class={`cart-item${cartList.length > 0 ? '' : '-no-scroll'}`}>
 	{#if cartList.length > 0}
 		<CartFulfilmentPiles
+			onPreorderPickupDefault={setPreorderPickupDefault}
 			bind:bucketCount={pileBucketCount}
 			bind:blockingLines={stockBlockingLines}
 			bind:soleKind={pileSoleKind}

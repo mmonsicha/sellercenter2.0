@@ -409,13 +409,13 @@ export function MoveToPreorder(id: string, keepQty: number, kind: string) {
 	const target = localCart.find(
 		(c) => c.lineId !== id && c.product_id === source.product_id && c.linePreorder
 	);
-	// the section ships to one address: a new waiting piece takes the one it already has
+	// the section goes to one address / branch: a new waiting piece takes the one it has
 	const section = localCart.find((c) => c.linePreorder && c.lineFulfilment === kind);
 	const waiting = {
 		linePreorder: true,
 		lineFulfilment: kind,
 		receiveMode: undefined,
-		linePickupStoreId: undefined,
+		linePickupStoreId: section?.linePickupStoreId,
 		lineAddressId: section?.lineAddressId
 	};
 	let result = localCart.map((c) => {
@@ -450,6 +450,15 @@ export function SetPreorderAddress(addressId: string | undefined) {
 	const localCart = GetExistingCart();
 	setCartLocalAndCartStore(
 		localCart.map((c) => (c.linePreorder ? { ...c, lineAddressId: addressId } : c))
+	);
+}
+
+// PAT-2888 (PO, 24 ธ.ค.) — the branch the Pre-order section is collected at (รับที่ร้าน
+// ภายหลัง); undefined is the sale's own pickup branch.
+export function SetPreorderPickupStore(storeId: string | undefined) {
+	const localCart = GetExistingCart();
+	setCartLocalAndCartStore(
+		localCart.map((c) => (c.linePreorder ? { ...c, linePickupStoreId: storeId } : c))
 	);
 }
 

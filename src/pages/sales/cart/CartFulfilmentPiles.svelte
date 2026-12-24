@@ -95,6 +95,8 @@
 	// PAT-2888 — a marketplace sale may go over พร้อมขาย (flagged); every other channel
 	// may not, unless the variant takes pre-orders.
 	export let marketplace: boolean = false;
+	/** sets a new รับที่ร้านภายหลัง Pre-order section to the selling branch */
+	export let onPreorderPickupDefault: (() => void) | undefined = undefined;
 	// online sales also say the day pre-order stock is expected (PO, 24 ธ.ค.)
 	$: showDate = lineCtx.channel !== 'pos';
 
@@ -392,6 +394,7 @@
 	// out loud. SetPreorderFulfilment clears lineAddressId and linePickupStoreId.
 	$: preorderJoinKind = preorderItems[0] ? kindOf(preorderItems[0]) : undefined;
 	$: preorderAddressId = preorderItems[0]?.lineAddressId;
+	$: preorderPickupStoreId = preorderItems[0]?.linePickupStoreId;
 	$: joinPickup = preorderJoinKind === DeliveryGroupKind.PickupLater;
 	$: atSaleDefault = (
 		kind: DeliveryGroupKind,
@@ -399,7 +402,8 @@
 	) =>
 		kind === DeliveryGroupKind.Shipping
 			? (place.addressId ?? '') === (preorderAddressId ?? '')
-			: kind === DeliveryGroupKind.PickupLater && !place.pickupStoreId;
+			: kind === DeliveryGroupKind.PickupLater &&
+				(place.pickupStoreId ?? '') === (preorderPickupStoreId ?? '');
 	$: joinedPreorderItems =
 		preorderJoinKind &&
 		items.some(
@@ -484,7 +488,10 @@
 		const m = splitMove;
 		splitMove = undefined;
 		if (!m) return;
+		const newSection = !preorderItems.length;
 		MoveToPreorder(m.lineId, mode === 'split' ? m.keepQty : 0, kind);
+		// รับที่ร้านภายหลัง: collected at the selling branch by default (PO, 24 ธ.ค.)
+		if (newSection && kind === DeliveryGroupKind.PickupLater) onPreorderPickupDefault?.();
 		// the section is collected one way: a new choice applies to everything waiting
 		if (preorderItems.length && kindOf(preorderItems[0]) !== kind) SetPreorderFulfilment(kind);
 	}
@@ -524,14 +531,16 @@
 		PREORDER_KIND_LABEL[preorderKind] ?? basicCategoryLabel(preorderKind),
 		preorderKind === DeliveryGroupKind.Shipping && preorderAddressId
 			? truncate(addressLabel(preorderAddressId), ADDRESS_BADGE_MAX_CHARS)
-			: ''
+			: preorderKind === DeliveryGroupKind.PickupLater
+				? branchName(preorderPickupStoreId)
+				: ''
 	]
 		.filter(Boolean)
 		.join(' · ');
 	$: preorderIncomplete = bucketIncomplete(
 		preorderKind === DeliveryGroupKind.Shipping
 			? shippingGroupOf(preorderAddressId)
-			: pickupLaterGroupOf(undefined),
+			: pickupLaterGroupOf(preorderPickupStoreId),
 		preorderItems.length > 0
 	);
 	// Each waiting line names its own day only when the section holds different waits.
@@ -733,7 +742,7 @@
 		{@const joinedEdit = () =>
 			onEditPile?.(
 				preorderJoinKind ?? DeliveryGroupKind.Shipping,
-				undefined,
+				preorderPickupStoreId,
 				preorderAddressId,
 				preorderOptions
 			)}
@@ -894,7 +903,7 @@
 					aria-label={settingsLabel(preorderKind)}
 					title={settingsLabel(preorderKind)}
 					on:click|stopPropagation={() =>
-						onEditPile?.(preorderKind, undefined, preorderAddressId, preorderOptions)}
+						onEditPile?.(preorderKind, preorderPickupStoreId, preorderAddressId, preorderOptions)}
 					data-testid="sales.cart.preorder.settings"
 				>
 					<ssk-icon name="outline-pencil" size="xs"></ssk-icon>
