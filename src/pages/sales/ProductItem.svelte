@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PreorderIcon from '$components/PreorderIcon.svelte';
 	import type { SaleProduct, SaleVariant } from '$lib/entities/sale/sale';
 	import type { TCartOptions } from '$stores/cart';
 	import { AddCartItem } from '$stores/cart/cart';
@@ -150,7 +151,7 @@
 						title="เปิด Pre-order"
 						data-testid="sales.product.preorder-mark"
 					>
-						<ssk-icon name="outline-clock" size="sm"></ssk-icon>
+						<PreorderIcon size={18} />
 					</span>
 				{/if}
 			</span>

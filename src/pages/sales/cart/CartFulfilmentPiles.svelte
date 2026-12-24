@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PreorderIcon from '$components/PreorderIcon.svelte';
 	import type { TCartItem } from '$stores/cart';
 	import {
 		MergeCartLines,
@@ -748,7 +749,7 @@
 			)}
 		<div class="joined-preorder" data-testid="sales.cart.preorder.joined">
 			<div class="joined-preorder-head">
-				<ssk-icon name="outline-clock" size="xs"></ssk-icon>
+				<PreorderIcon />
 				<span>Pre-order {joinedPreorderItems.length} รายการ · {joinedHeading}</span>
 				{#if onEditPile}
 					<button
@@ -864,7 +865,7 @@
 				{#if joinsPreorder(bucket)}
 					<div class="joined-preorder" data-testid="sales.cart.preorder.joined">
 						<div class="joined-preorder-head">
-							<ssk-icon name="outline-clock" size="xs"></ssk-icon>
+							<PreorderIcon />
 							<span>Pre-order {joinedPreorderItems.length} รายการ · {joinedHeading}</span>
 						</div>
 						<CartItem
@@ -883,7 +884,7 @@
 {#if sectionPreorderItems.length > 0}
 	<section class="preorder" aria-label="Pre-order" data-testid="sales.cart.preorder">
 		<div class="pile-badge preorder-badge" class:incomplete={preorderIncomplete}>
-			<ssk-icon name="outline-clock" size="xs"></ssk-icon>
+			<PreorderIcon />
 			<!-- Two lines: the cart column is too narrow for the day beside the title. -->
 			<span class="preorder-title">
 				<span class="preorder-name">

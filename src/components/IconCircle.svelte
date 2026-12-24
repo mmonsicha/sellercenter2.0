@@ -68,7 +68,8 @@
 		class={`container layers`}
 	>
 		<div style="--circle-size2: {circleSize2[iconSize]}; --bg-color: {bgColor2}" class="layer2">
-			<ssk-icon size={iconSize} name={iconName} color={iconColor} />
+			<!-- a custom mark in place of the ssk-icon, e.g. PreorderIcon -->
+			<slot><ssk-icon size={iconSize} name={iconName} color={iconColor} /></slot>
 		</div>
 	</div>
 {:else}
